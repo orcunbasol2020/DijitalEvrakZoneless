@@ -19,8 +19,11 @@ import type { TDocumentDefinitions } from 'pdfmake/interfaces';
 
 pdfMake.vfs = pdfFonts.vfs;
 
-/** Etiket kâğıdı: A4'te 4 × 16 = 64 ya da 4 × 10 = 40 etiket; kullanıcının son seçimi tarayıcıda hatırlanır. */
-export type SheetKind = '64' | '40';
+/**
+ * Etiket kâğıdı: A4'te 4 × 16 = 64 ya da 4 × 10 = 40 etiket, ya da tekli etiket yazıcısı (TSC, rulo 50 × 30 mm;
+ * her etiket ayrı sayfa). Kullanıcının son seçimi tarayıcıda hatırlanır.
+ */
+export type SheetKind = '64' | '40' | 'tsc';
 const SHEET_STORAGE_KEY = 'qrlist.sheet';
 
 /**
@@ -38,6 +41,14 @@ const SHEET_STORAGE_KEY = 'qrlist.sheet';
 interface SheetLayout {
   /** Ekranda ve yazdırma notunda görünen ad */
   name: string;
+  /** Sayfa ölçüsü (mm); verilmezse A4 (210 × 297) */
+  pageWidthMm?: number;
+  pageHeightMm?: number;
+  /**
+   * Tekli etiket yazıcısı: sayfa = tek etiket. A4 kâğıt için deneme baskılarıyla bulunan satır/sütun kaydırmaları
+   * (COLUMN_SHIFT_PT, ROW_*) uygulanmaz; önizlemede sayfa sayfa değil hepsi bir arada gösterilir.
+   */
+  single?: boolean;
   columns: number;
   rows: number;
   marginXMm: number;
@@ -64,11 +75,21 @@ const SHEETS: Record<SheetKind, SheetLayout> = {
     name: "40'lık", columns: 4, rows: 10, marginXMm: 0, marginYMm: 0,
     qrSizeMm: 15, qrPadXMm: 5, qrTextGapMm: 2.5, qrCaptionPt: 7.15, qrNumberPt: 10.45,
     barcodeMaxWidthMm: 41.5, barcodeHeightMm: 12, barcodeTextPt: 9
+  },
+  // TSC tekli etiket yazıcısı (rulo): 50 × 30 mm etiket, her etiket ayrı sayfa. İçerik ölçüleri 40'lık etiketle
+  // (52,5 × 29,7) aynı; barkod 0,33 mm çubukla ~44 mm tutar, iki yanda ~3 mm sessiz boşluk kalır.
+  'tsc': {
+    name: 'TSC tekli', pageWidthMm: 50, pageHeightMm: 30, single: true,
+    columns: 1, rows: 1, marginXMm: 0, marginYMm: 0,
+    qrSizeMm: 15, qrPadXMm: 3.5, qrTextGapMm: 2.5, qrCaptionPt: 7.15, qrNumberPt: 10.45,
+    barcodeMaxWidthMm: 44, barcodeHeightMm: 12, barcodeTextPt: 9
   }
 };
 
-const labelWidthMm = (s: SheetLayout) => (210 - 2 * s.marginXMm) / s.columns;
-const labelHeightMm = (s: SheetLayout) => (297 - 2 * s.marginYMm) / s.rows;
+const pageWidthMm = (s: SheetLayout) => s.pageWidthMm ?? 210;
+const pageHeightMm = (s: SheetLayout) => s.pageHeightMm ?? 297;
+const labelWidthMm = (s: SheetLayout) => (pageWidthMm(s) - 2 * s.marginXMm) / s.columns;
+const labelHeightMm = (s: SheetLayout) => (pageHeightMm(s) - 2 * s.marginYMm) / s.rows;
 
 const BARCODE_MAX_MODULE_MM = 0.33;
 const BARCODE_TEXT_SPACING_PT = 1.6;
@@ -138,6 +159,14 @@ const MIN_COUNT = 1;
 const RESERVE_CHUNK = 100;
 /** Tek seferde en fazla bu kadar tam sayfa (64'lükte 320, 40'lıkta 200 etiket) */
 const MAX_PAGES = 5;
+/** TSC tekli QR etiketinde QR, A4 etiketteki ölçüsünün (QR_BASE_MM × QR_SCALE ≈ 13,3 mm) bu katı (≈ 14,7 mm) */
+const SINGLE_QR_GROW = 1.1;
+/** TSC tekli QR etiketinde QR ile altındaki numara arası (mm) */
+const SINGLE_QR_TEXT_GAP_MM = 1.8;
+/** Tekli etiket yazıcısında tek seferde en fazla bu kadar etiket */
+const MAX_SINGLE = 100;
+/** Tekli etiket önizlemesinde yan yana gösterilen etiket (yalnızca ekranda) */
+const SINGLE_PREVIEW_COLUMNS = 4;
 
 /** Etiket biçimi: QR kod ya da Code 128 barkod; kullanıcının son seçimi tarayıcıda hatırlanır. */
 export type LabelFormat = 'qr' | 'barkod';
@@ -153,7 +182,8 @@ function readFormat(): LabelFormat {
 
 function readSheet(): SheetKind {
   try {
-    return localStorage.getItem(SHEET_STORAGE_KEY) === '40' ? '40' : '64';
+    const v = localStorage.getItem(SHEET_STORAGE_KEY);
+    return v === '40' || v === 'tsc' ? v : '64';
   } catch {
     return '64';
   }
@@ -226,6 +256,8 @@ export default class Qrlist implements OnInit {
   setSheet(kind: SheetKind) {
     if (kind === this.sheetKind()) return;
     this.sheetKind.set(kind);
+    // Tekli etikette sayfa birimi yok: miktar adetle girilir
+    if (SHEETS[kind].single) this.unit.set('adet');
     try {
       localStorage.setItem(SHEET_STORAGE_KEY, kind);
     } catch {
@@ -235,13 +267,16 @@ export default class Qrlist implements OnInit {
     this.amount.set(Math.min(Math.max(Number(this.amount()) || 1, this.minAmount), this.maxAmount()));
   }
 
-  /** Bir A4 sayfadaki etiket sayısı (4 × 16 = 64 ya da 4 × 10 = 40) */
-  readonly columns = computed(() => this.layout().columns);
+  /** Bir sayfadaki etiket sayısı (4 × 16 = 64, 4 × 10 = 40 ya da tekli etikette 1) */
+  readonly single = computed(() => !!this.layout().single);
+  /** Önizlemedeki sütun sayısı; tekli etiketler ekranda yan yana dizilir */
+  readonly columns = computed(() => this.single() ? SINGLE_PREVIEW_COLUMNS : this.layout().columns);
   readonly labelsPerPage = computed(() => this.layout().columns * this.layout().rows);
   /** Önizlemede etiket oranı (genişlik / yükseklik) */
   readonly labelRatio = computed(() => labelWidthMm(this.layout()) / labelHeightMm(this.layout()));
   /** Önizlemede QR yüksekliği, etiket yüksekliğine oranla (baskıdaki gibi) */
-  readonly qrHeight = computed(() => `${Math.round(this.layout().qrSizeMm / labelHeightMm(this.layout()) * 100)}%`);
+  readonly qrHeight = computed(() => `${Math.round(this.layout().qrSizeMm * (this.single() ? SINGLE_QR_GROW : 1)
+    / labelHeightMm(this.layout()) * 100)}%`);
   /** Yazdırma notunda etiket ölçüsü, ör. "50,5 × 17,7" */
   readonly labelSizeText = computed(() => {
     const f = (v: number) => (Math.round(v * 10) / 10).toString().replace('.', ',');
@@ -252,10 +287,11 @@ export default class Qrlist implements OnInit {
    * Miktar adet ya da tam sayfa olarak girilir; sayfa × sayfadaki etiket istenir. Tek seferde en fazla MAX_PAGES
    * sayfa; adet sınırı da o kadar sayfanın etiketi.
    */
-  readonly unit = signal<'adet' | 'sayfa'>('sayfa');
+  readonly unit = signal<'adet' | 'sayfa'>(this.layout().single ? 'adet' : 'sayfa');
   readonly maxPages = MAX_PAGES;
   readonly minAmount = MIN_COUNT;
-  readonly maxAmount = computed(() => this.unit() === 'sayfa' ? MAX_PAGES : MAX_PAGES * this.labelsPerPage());
+  readonly maxAmount = computed(() => this.single() ? MAX_SINGLE
+    : this.unit() === 'sayfa' ? MAX_PAGES : MAX_PAGES * this.labelsPerPage());
 
   /** Girilen miktar (birime göre adet ya da sayfa); numaralar yalnızca "Numara Al" ile istenir. */
   readonly amount = signal(1);
@@ -343,6 +379,8 @@ export default class Qrlist implements OnInit {
   /** Önizleme yaprakları: basılacak (iptal edilmemiş) numaralar, baskıdaki sırayla sayfa sayfa. */
   readonly sheets = computed(() => {
     const nos = this.activeLabels().map(x => x.no);
+    // Tekli etiket: her etiket ayrı sayfa basılır ama ekranda tek grupta gösterilir
+    if (this.single()) return nos.length ? [nos] : [];
     const pages: string[][] = [];
     for (let i = 0; i < nos.length; i += this.labelsPerPage()) pages.push(nos.slice(i, i + this.labelsPerPage()));
     return pages;
@@ -492,6 +530,10 @@ export default class Qrlist implements OnInit {
     if (documents.length === 0) return;
 
     const s = this.layout();
+    if (s.single) {
+      this.#printSingleLabels(documents, s);
+      return;
+    }
     const labelHeight = mm(labelHeightMm(s)) - ROW_HEIGHT_SLACK_PT;
     const labelWidth = mm(labelWidthMm(s));
     // pdfmake hücre içeriğini dikey ortalamaz; üst boşluklar elle hesaplanır.
@@ -557,12 +599,13 @@ export default class Qrlist implements OnInit {
       // Sayfadaki satır sırası: her satırın içeriği bir üsttekinden ROW_STEP_MM daha aşağı (ilk satır yerinde).
       // relativePosition satır yüksekliğini değiştirmez; ızgara ve sayfa sonu yerinde kalır.
       const r = (i / s.columns) % s.rows;
-      const dy = mm(ROW_STEP_MM) * r + (r >= ROW_EXTRA_FROM - 1 ? mm(ROW_EXTRA_MM) : 0)
+      // Kaydırmalar A4 kâğıt içindir; tekli etiket yazıcısında içerik yerinde kalır
+      const dy = s.single ? 0 : mm(ROW_STEP_MM) * r + (r >= ROW_EXTRA_FROM - 1 ? mm(ROW_EXTRA_MM) : 0)
         + mm(ROW_RAMP_STEP_MM) * Math.max(0, r - (ROW_RAMP_FROM - 2))
         - (r < ROW_TOP_COUNT ? mm(ROW_TOP_UP_MM) : 0)
         + mm(ROW_BOTTOM_STEP_MM) * Math.max(0, r - (s.rows - 1 - ROW_BOTTOM_COUNT));
       const row: any[] = documents.slice(i, i + s.columns)
-        .map((no, col) => ({ stack: [cell(no, COLUMN_SHIFT_PT[col] ?? 0)], relativePosition: { x: 0, y: dy } }));
+        .map((no, col) => ({ stack: [cell(no, s.single ? 0 : COLUMN_SHIFT_PT[col] ?? 0)], relativePosition: { x: 0, y: dy } }));
       while (row.length < s.columns) row.push({ text: '' });
       rows.push(row);
     }
@@ -593,13 +636,102 @@ export default class Qrlist implements OnInit {
 
     const marginX = mm(s.marginXMm);
     const marginY = mm(s.marginYMm);
+    const pageWidth = mm(pageWidthMm(s));
+    const pageHeight = mm(pageHeightMm(s));
     const docDefinition: TDocumentDefinitions = {
-      pageSize: 'A4',
+      // pdfmake dikey yönde genişliği yükseklikten büyük sayfayı çevirir; yatay etikette yön açıkça verilir
+      pageSize: s.pageWidthMm ? { width: pageWidth, height: pageHeight } : 'A4',
+      pageOrientation: pageWidth > pageHeight ? 'landscape' : 'portrait',
       pageMargins: [marginX, marginY, marginX, marginY],
       content
     };
 
     pdfMake.createPdf(docDefinition).print();
+    this.printed.set(true);
+    this.#saveLastList();
+  }
+
+  /**
+   * Tekli etiket yazıcısı (TSC): PDF yerine sayfa ölçüsü CSS ile sabitlenmiş (@page) bir belge yazdırılır.
+   * PDF'te Chrome yatay sayfayı "Dikey" düzende döndürüp etiketi iki etikete yayıyordu; @page size verilince
+   * yazdırma penceresi yönü ve kâğıt ölçüsünü belgeden alır. Her etiket ayrı sayfadır.
+   */
+  #printSingleLabels(nos: string[], s: SheetLayout) {
+    const width = labelWidthMm(s);
+    const height = labelHeightMm(s);
+    const esc = (t: string) => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
+
+    // QR: modül başına 1 birimlik viewBox; ardışık koyu modüller tek dikdörtgen
+    const qrSvg = (no: string) => {
+      const { modules } = createQr(no, { errorCorrectionLevel: 'L' });
+      const n = modules.size;
+      let rects = '';
+      for (let row = 0; row < n; row++) {
+        for (let col = 0; col < n; col++) {
+          if (!modules.get(row, col)) continue;
+          const start = col;
+          while (col + 1 < n && modules.get(row, col + 1)) col++;
+          rects += `<rect x="${start}" y="${row}" width="${col - start + 1}" height="1"/>`;
+        }
+      }
+      const size = QR_BASE_MM * QR_SCALE * SINGLE_QR_GROW;
+      return `<svg class="qr" viewBox="0 0 ${n} ${n}" width="${size}mm" height="${size}mm" shape-rendering="crispEdges">${rects}</svg>`;
+    };
+
+    // Barkod: en ince çubuk en fazla BARCODE_MAX_MODULE_MM, toplam en fazla barcodeMaxWidthMm
+    const barcodeSvg = (no: string) => {
+      const { bars, modules } = code128Bars(no);
+      const module = Math.min(BARCODE_MAX_MODULE_MM, s.barcodeMaxWidthMm / modules);
+      const rects = bars.map(b => `<rect x="${b.x}" y="0" width="${b.w}" height="1"/>`).join('');
+      return `<svg viewBox="0 0 ${modules} 1" preserveAspectRatio="none" width="${modules * module}mm" height="${s.barcodeHeightMm}mm" shape-rendering="crispEdges">${rects}</svg>`;
+    };
+
+    // QR: kod üstte ortalı, altında yalnızca numara ("Belge Numarası" başlığı yok); ölçüler A4 etiketteki gibi
+    const label = (no: string) => this.format() === 'barkod'
+      ? `<div class="label barcode">${barcodeSvg(no)}<div class="bc-no">${esc(no)}</div></div>`
+      : `<div class="label stacked">${qrSvg(no)}<div class="no">${esc(no)}</div></div>`;
+
+    const html = `<!doctype html><html><head><meta charset="utf-8"><title>Etiket</title><style>
+      @page { size: ${width}mm ${height}mm; margin: 0; }
+      html, body { margin: 0; padding: 0; }
+      body { font-family: Roboto, Arial, sans-serif; color: #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .label { box-sizing: border-box; width: ${width}mm; height: ${height}mm; overflow: hidden;
+        display: flex; align-items: center; justify-content: center; gap: ${s.qrTextGapMm}mm;
+        break-after: page; page-break-after: always; }
+      .label:last-child { break-after: auto; page-break-after: auto; }
+      .label.barcode { flex-direction: column; gap: ${BARCODE_TEXT_GAP_MM}mm; }
+      .label.stacked { flex-direction: column; gap: ${SINGLE_QR_TEXT_GAP_MM}mm; }
+      .label.stacked .no { margin-top: 0; line-height: 1; white-space: nowrap; }
+      .qr { flex: 0 0 auto; }
+      .text { text-align: center; line-height: ${LINE_HEIGHT}; white-space: nowrap; }
+      .caption { font-size: ${s.qrCaptionPt}pt; font-weight: 700; color: #444; letter-spacing: 0.4pt; }
+      .no { font-size: ${s.qrNumberPt}pt; font-weight: 700; margin-top: 0.6mm; }
+      .bc-no { font-size: ${s.barcodeTextPt}pt; letter-spacing: ${BARCODE_TEXT_SPACING_PT}pt; line-height: 1; white-space: nowrap; }
+      rect { fill: #000; }
+    </style></head><body>${nos.map(label).join('')}</body></html>`;
+
+    // Gizli çerçevede yazdırılır; pencere kapanınca çerçeve kaldırılır
+    const frame = document.createElement('iframe');
+    frame.setAttribute('aria-hidden', 'true');
+    frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden';
+    document.body.appendChild(frame);
+    const win = frame.contentWindow;
+    const doc = frame.contentDocument;
+    if (!win || !doc) {
+      frame.remove();
+      return;
+    }
+    doc.open();
+    doc.write(html);
+    doc.close();
+    const remove = () => setTimeout(() => frame.remove(), 1000);
+    win.addEventListener('afterprint', remove, { once: true });
+    // Yazı tipi ve SVG yerleşsin diye kısa bekleme
+    setTimeout(() => {
+      win.focus();
+      win.print();
+    }, 150);
+
     this.printed.set(true);
     this.#saveLastList();
   }

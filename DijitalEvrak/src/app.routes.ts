@@ -48,7 +48,7 @@ export const routes: Routes = [
                 canActivate: [roleGuard],
                 // Yazdırılmamış numara varken çıkılırsa sorar; bileşen dosyası lazy kalsın diye guard burada
                 canDeactivate: [(c: { canDeactivate?: () => boolean }) => c.canDeactivate?.() ?? true],
-                data: { roles: ["Gelen Evrak"] }
+                data: { roles: ["Gelen Evrak", "Yönetici"] }
             },
             {
                 path: "zimmet",

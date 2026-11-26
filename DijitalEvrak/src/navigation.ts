@@ -198,7 +198,7 @@ export const navigations: NavigationModel[] = [
         title: "Etiket Oluştur",
         url: "/qrlist",
         icon: "qr_code",
-        roles: ["Gelen Evrak"]
+        roles: ["Gelen Evrak", "Yönetici"]
     },
     {
         title: "Birimler",

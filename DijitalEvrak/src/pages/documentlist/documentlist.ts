@@ -353,10 +353,10 @@ export default class Documentlist {
     date: this.dateFrom() || this.dateTo() ? 1 : 0
   }));
 
-  readonly deliveryOptions: readonly { value: DeliveryView; label: string; tone?: 'ok' | 'wait' }[] = [
-    { value: 'all', label: 'Tümü' },
-    { value: 'delivered', label: 'Teslim edildi', tone: 'ok' },
-    { value: 'undelivered', label: 'Beklemede', tone: 'wait' }
+  readonly deliveryOptions: readonly { value: DeliveryView; label: string; tone?: 'ok' | 'wait'; hint: string }[] = [
+    { value: 'all', label: 'Tümü', hint: 'Tüm evrakları göster' },
+    { value: 'delivered', label: 'Teslim edildi', tone: 'ok', hint: 'Birime teslim edilen evraklar' },
+    { value: 'undelivered', label: 'Aktarımda', tone: 'wait', hint: 'Aktarım kuyruğundaki evraklar' }
   ];
 
   // ---- Hazır belge tarihi aralıkları ----
@@ -506,12 +506,15 @@ export default class Documentlist {
     return d.status === STATUS_DELIVERED;
   }
 
-  // Teslim sütunu: evrak birime teslim edildi mi (akış durumu 3); edilmediyse "Beklemede"
-  deliveryView(d: IncomingDocumentModel): { label: string; tone: 'ok' | 'wait' } {
-    return this.isDelivered(d) ? { label: 'Teslim edildi', tone: 'ok' } : { label: 'Beklemede', tone: 'wait' };
+  // Durum sütunu: evrak birime teslim edildi mi (akış durumu 3); edilmediyse "Aktarımda".
+  // hint, etiketin üzerine gelince görünen açıklamadır.
+  deliveryView(d: IncomingDocumentModel): { label: string; tone: 'ok' | 'wait'; hint: string } {
+    return this.isDelivered(d)
+      ? { label: 'Teslim edildi', tone: 'ok', hint: 'Evrak birime teslim edildi' }
+      : { label: 'Aktarımda', tone: 'wait', hint: 'Evrak aktarım kuyruğunda' };
   }
 
-  // Teslim sütununun sırası: teslim edildi, beklemede
+  // Durum sütununun sırası: teslim edildi, aktarımda
   private deliveryRank(d: IncomingDocumentModel): number {
     return this.isDelivered(d) ? 0 : 1;
   }

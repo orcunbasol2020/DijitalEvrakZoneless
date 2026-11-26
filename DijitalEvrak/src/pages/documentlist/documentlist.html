@@ -34,8 +34,10 @@
     </div>
   </section>
 
-  <!-- Arama ve süzgeçler: listeden ayrı kart; Filtre ile kriterler paneli bu kartın altında açılır -->
-  <section class="sq-panel dl-filterbar" aria-label="Arama ve süzgeçler">
+  <section class="sq-panel dl-list-panel">
+  <!-- Arama ve süzgeçler: liste kartının başlık şeridi (Ön Kayıtlar'daki kart başlığı gibi);
+       Filtre ile kriterler paneli şeridin altında, tablonun üstünde açılır -->
+  <div class="dl-filterbar" role="search" aria-label="Arama ve süzgeçler">
     <!-- Araç çubuğu: arama ve süzgeçler solda, işlemler sağda -->
     <div class="sq-toolbar">
       <!-- Arama da bir süzgeç: etiketli alan, doluyken seçili süzgeçler gibi vurgulanır -->
@@ -77,7 +79,7 @@
         <div class="dl-segment" role="radiogroup" aria-label="Teslim durumu">
           @for (o of deliveryOptions; track o.value) {
             <button type="button" role="radio" [class.is-active]="deliveryFilter() === o.value" [class.dl-seg-wide]="!!o.tone"
-              [attr.aria-checked]="deliveryFilter() === o.value" (click)="setFilter(deliveryFilter, o.value)">
+              [attr.aria-checked]="deliveryFilter() === o.value" [title]="o.hint" (click)="setFilter(deliveryFilter, o.value)">
               @if (o.tone) {
                 <i class="dl-delivery-dot" [attr.data-tone]="o.tone"></i>
               }
@@ -254,9 +256,8 @@
         </div>
       </div>
     }
-  </section>
+  </div>
 
-  <section class="sq-panel dl-list-panel">
     <!-- Aşama / yayın durumuna göre süzgeç (şimdilik gizli; açmak için statusFilterVisible).
          Sıralama sütun başlıklarından yapılır. -->
     @if (statusFilterVisible) {
@@ -341,12 +342,6 @@
               <tr [class.is-attention]="isAttention(item)" [attr.data-tier]="urgencyTier" (click)="openInfo(item)">
                 <td class="dl-col-no">
                   <div class="dl-no">{{ item.qrCode || '—' }}</div>
-                  <!-- Varsa orijinal belge no -->
-                  @if (item.orginalNo) {
-                    <div class="dl-sub" [title]="'Orijinal belge no: ' + item.orginalNo">
-                      <span class="dl-num dl-orig">{{ item.orginalNo }}</span>
-                    </div>
-                  }
                 </td>
                 <td class="dl-col-main">
                   <div class="dl-from" [class.is-empty]="!from" [title]="from">{{ clip(from) || 'Kurum belirtilmemiş' }}</div>
@@ -355,7 +350,10 @@
                   <span class="dl-text dl-to" [class.is-empty]="!toCell(item)" [title]="toTitle(item)">{{ clip(toCell(item)) || '—' }}</span>
                 </td>
                 <td class="dl-col-date">
-                  <span class="dl-text dl-num">{{ item.documentDate ? (item.documentDate | date:'dd.MM.yyyy') : '—' }}</span>
+                  <span class="zl-date">
+                    <span class="material-symbols-outlined">calendar_today</span>
+                    {{ item.documentDate ? (item.documentDate | date:'dd.MM.yyyy') : '—' }}
+                  </span>
                 </td>
                 <td class="dl-col-urgency">
                   <!-- İvedilik: baş harfli renkli rozet (Gelen Evraklar listesindekiyle aynı);
@@ -375,12 +373,15 @@
                 </td>
                 <td class="dl-col-delivery">
                   @let dv = deliveryView(item);
-                  <span class="dl-delivery" [attr.data-tone]="dv.tone">{{ dv.label }}</span>
+                  <span class="dl-delivery" [attr.data-tone]="dv.tone" [title]="dv.hint">
+                    <i class="dl-delivery-mark" aria-hidden="true"></i>{{ dv.label }}
+                  </span>
                 </td>
                 <td class="dl-col-actions" (click)="$event.stopPropagation()">
                   <div class="dl-actions">
-                    <button type="button" class="dl-btn" title="Evrakın PDF'ini görüntüle" (click)="openPdf(item)">
-                      Görüntüle
+                    <button type="button" class="dl-btn dl-btn-icon" title="Evrakın PDF'ini görüntüle"
+                      aria-label="Evrakın PDF'ini görüntüle" (click)="openPdf(item)">
+                      <span class="material-symbols-outlined">folder_open</span>
                     </button>
                     <button type="button" class="dl-icon-btn" title="Diğer işlemler" aria-haspopup="menu"
                       [class.is-open]="menu()?.id === item.id" (click)="toggleMenu(item, $event)">

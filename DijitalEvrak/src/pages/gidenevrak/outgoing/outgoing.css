@@ -633,16 +633,24 @@
     color: #e2e8f0;
 }
 
-/* ---- "Nereye" sütunu: çoklu dağıtım ----
-   Alıcılar küçük fontla, virgülle ayrılmış tek satırda gösterilir; sığmayan
-   kısım üç nokta ile kesilir, tam liste title (üzerine gelince) ile açılır. */
-.outgoing-recipient-cell {
-    display: block;
-    max-width: 100%;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-    font-size: 0.76rem;
-    line-height: 1.35;
-    cursor: default;
+/* ---- Liste ----
+   Üst kart, süzgeç şeridi, tablo, sayfalama ve satır menüsü Gelen Evraklar ile ortak
+   (documentlist.css, dl-). Burada yalnızca bu listeye özgü "og-" ayarları var. */
+.sp-hero.zl-hero.dl-hero.og-hero::after {
+    content: "outbox";
 }
+
+/* Satıra tıklama işlemi yok: imleç normal */
+.dl-table.og-table tbody tr { cursor: default; }
+
+/* Konu ve Nereye kalan alanı paylaşır; Nereden (birim kısa adı) sabit genişlikte */
+.og-col-from { width: 150px; }
+
+/* Satır menüsünde Sil: kırmızı */
+.dl-menu button.og-menu-danger,
+.dl-menu button.og-menu-danger .material-symbols-outlined { color: #b91c1c; }
+.dl-menu button.og-menu-danger:hover { background: #fef2f2; color: #991b1b; }
+
+[data-theme="dark"] .dl-menu button.og-menu-danger,
+[data-theme="dark"] .dl-menu button.og-menu-danger .material-symbols-outlined { color: #fca5a5; }
+[data-theme="dark"] .dl-menu button.og-menu-danger:hover { background: rgba(239, 68, 68, 0.14); color: #fecaca; }

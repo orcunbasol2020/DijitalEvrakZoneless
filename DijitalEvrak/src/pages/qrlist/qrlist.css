@@ -641,6 +641,15 @@
     gap: 2px;
 }
 
+/* TSC tekli: QR üstte ortalı, altında yalnızca numara */
+.et-label.is-stacked {
+    flex-direction: column;
+    justify-content: center;
+    gap: 6%;
+}
+
+.et-label.is-stacked .et-label-text { margin-left: 0; }
+
 /* QR yüksekliği etikete oranla baskıdaki gibi (--et-qr): kart daralınca etiketle birlikte küçülür, taşmaz */
 .et-label qrcode {
     display: block;

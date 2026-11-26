@@ -43,12 +43,15 @@
                 (click)="setSheet('64')" title="A4'te 4 × 16 = 64 etiket">64'lük</button>
         <button type="button" [class.is-active]="sheetKind() === '40'" [attr.aria-pressed]="sheetKind() === '40'"
                 (click)="setSheet('40')" title="A4'te 4 × 10 = 40 etiket">40'lık</button>
+        <button type="button" [class.is-active]="sheetKind() === 'tsc'" [attr.aria-pressed]="sheetKind() === 'tsc'"
+                (click)="setSheet('tsc')" title="TSC etiket yazıcısı: 50 × 30 mm tekli etiket, her etiket ayrı sayfa">TSC tekli</button>
       </div>
     </div>
 
     <div class="et-field">
       <span class="et-field-label" id="et-amount-label">Miktar</span>
       <div class="et-amount">
+        @if (!single()) {
         <div class="et-segment" role="group" aria-labelledby="et-amount-label">
           <button type="button" [class.is-active]="unit() === 'sayfa'" [attr.aria-pressed]="unit() === 'sayfa'"
                   [disabled]="reserving()" (click)="setUnit('sayfa')"
@@ -56,6 +59,7 @@
           <button type="button" [class.is-active]="unit() === 'adet'" [attr.aria-pressed]="unit() === 'adet'"
                   [disabled]="reserving()" (click)="setUnit('adet')">Adet</button>
         </div>
+        }
         <!-- Miktar: − kutu + ; tarayıcının kendi okları gizli -->
         <div class="et-stepper" [class.is-disabled]="reserving()">
           <button type="button" class="et-step" (click)="stepAmount(-1)"
@@ -107,7 +111,7 @@
       </button>
       <button type="button" class="et-btn" [class.et-btn-primary]="printReady()" [class.et-btn-secondary]="!printReady()"
               (click)="printQrList()" [disabled]="activeLabels().length === 0"
-              [title]="'Etiketleri ' + (format() === 'barkod' ? 'barkod' : 'QR kod') + ' olarak A4 sayfalara yazdırır'">
+              [title]="'Etiketleri ' + (format() === 'barkod' ? 'barkod' : 'QR kod') + (single() ? ' olarak TSC yazıcıya tek tek yazdırır' : ' olarak A4 sayfalara yazdırır')">
         <span class="material-symbols-outlined" aria-hidden="true">print</span>
         Yazdır
       </button>
@@ -146,7 +150,7 @@
           <ol class="et-steps">
             <li>
               <span class="et-step-no">1</span>
-              <span><strong>Biçim, kâğıt ve miktarı seçin</strong>QR kod ya da barkod; 64'lük ya da 40'lık kâğıt; adet ya da tam sayfa</span>
+              <span><strong>Biçim, kâğıt ve miktarı seçin</strong>QR kod ya da barkod; 64'lük, 40'lık kâğıt ya da TSC tekli etiket; adet ya da tam sayfa</span>
             </li>
             <li>
               <span class="et-step-no">2</span>
@@ -161,13 +165,18 @@
       } @else {
         @for (sheet of sheets(); track $index; let i = $index) {
           <div class="et-sheet-head">
-            <span>Sayfa {{ i + 1 }} / {{ sheets().length }}</span>
-            <span class="et-sheet-count">{{ sheet.length }} / {{ labelsPerPage() }} etiket</span>
+            @if (single()) {
+              <span>{{ sheet.length }} etiket</span>
+              <span class="et-sheet-count">her etiket ayrı basılır</span>
+            } @else {
+              <span>Sayfa {{ i + 1 }} / {{ sheets().length }}</span>
+              <span class="et-sheet-count">{{ sheet.length }} / {{ labelsPerPage() }} etiket</span>
+            }
           </div>
           <!-- Baskıdaki yerleşim: seçili kâğıdın sütun sayısı ve etiket oranı -->
           <div class="et-sheet" [style.--et-cols]="columns()" [style.--et-ratio]="labelRatio()" [style.--et-qr]="qrHeight()">
             @for (no of sheet; track no) {
-              <div class="et-label" [class.is-barcode]="format() === 'barkod'">
+              <div class="et-label" [class.is-barcode]="format() === 'barkod'" [class.is-stacked]="single() && format() !== 'barkod'">
                 @if (format() === 'barkod') {
                   <div class="et-barcode">
                     <app-barcode128 [value]="no" [height]="26" />
@@ -176,7 +185,10 @@
                 } @else {
                   <qrcode [qrdata]="no" [width]="128" [margin]="0" [errorCorrectionLevel]="'M'"></qrcode>
                   <span class="et-label-text">
-                    <span class="et-label-caption">Belge Numarası</span>
+                    <!-- TSC tekli: başlık yok, QR üstte numara altta -->
+                    @if (!single()) {
+                      <span class="et-label-caption">Belge Numarası</span>
+                    }
                     <span class="et-label-no">{{ no }}</span>
                   </span>
                 }
@@ -215,9 +227,15 @@
   <footer class="et-foot">
     <span class="material-symbols-outlined" aria-hidden="true">print</span>
     <span>
-      <strong>{{ layout().name }} etiket kâğıdına</strong> (etiket {{ labelSizeText() }} mm, sayfada {{ labelsPerPage() }} etiket) göre basılır.
-      Yazdırma penceresinde ölçeği <strong>Gerçek boyut</strong> (ya da Özel: %100) seçin;
-      "Sayfaya sığdır" seçilirse etiketler kâğıttaki yerlerinden kayar.
+      @if (single()) {
+        <strong>TSC etiket yazıcısına</strong> {{ labelSizeText() }} mm tekli etiket olarak, her etiket ayrı sayfa basılır.
+        Yazdırma penceresinde TSC yazıcıyı seçin; kenar boşluğu <strong>Yok</strong>, ölçek <strong>%100</strong> olsun.
+        TSC sürücüsünde kâğıt (stok) <strong>50 × 30 mm</strong> tanımlı olmalı.
+      } @else {
+        <strong>{{ layout().name }} etiket kâğıdına</strong> (etiket {{ labelSizeText() }} mm, sayfada {{ labelsPerPage() }} etiket) göre basılır.
+        Yazdırma penceresinde ölçeği <strong>Gerçek boyut</strong> (ya da Özel: %100) seçin;
+        "Sayfaya sığdır" seçilirse etiketler kâğıttaki yerlerinden kayar.
+      }
     </span>
   </footer>
 
