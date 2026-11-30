@@ -1,0 +1,58 @@
+/* ---- Zarflar listesi ----
+   Üst kart, süzgeç şeridi, tablo, sayfalama ve satır menüsü Gelen / Giden Evraklar ile ortak
+   (documentlist.css, dl-). Burada yalnızca bu listeye özgü "ev-" ayarları var. Kargo Bilgisi
+   popup'ının stilleri (ship-) styles.css'te. */
+.sp-hero.zl-hero.dl-hero.ev-hero::after {
+    content: "mail";
+}
+
+/* Ana işlemi olmayan satır (ör. Birim Evrak Sorumlusu için teslim edilmiş zarf): imleç normal */
+.dl-table.ev-table tbody tr.is-static { cursor: default; }
+
+/* Gideceği Yer kalan alanı kullanır; Ekleyen (birim kısa adı), Evrak ve Durum sabit genişlikte */
+.ev-col-from { width: 150px; }
+.ev-col-count { width: 90px; text-align: center; }
+.ev-col-status { width: 140px; }
+.dl-table td.ev-col-status { padding-left: 6px; padding-right: 6px; }
+
+/* Evrak sayısı: sade, tablo rakamı; boş zarfta soluk */
+.ev-count {
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: #1e293b;
+}
+
+.ev-count.is-empty { color: #94a3b8; font-weight: 500; }
+
+[data-theme="dark"] .ev-count { color: #e2e8f0; }
+[data-theme="dark"] .ev-count.is-empty { color: #64748b; }
+
+/* Durum: Gelen Evraklar'daki Durum etiketiyle aynı (nötr zemin, renk yalnızca noktada).
+   ok (Teslim Edildi) ve wait (Evrak Birimde) tonları documentlist.css'te; diğerleri burada. */
+.dl-delivery.ev-status[data-tone="new"] .dl-delivery-mark {
+    background: #2563eb;
+    box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+}
+
+.dl-delivery.ev-status[data-tone="move"] .dl-delivery-mark {
+    background: #7c3aed;
+    box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.14);
+}
+
+.dl-delivery.ev-status[data-tone="ship"] .dl-delivery-mark {
+    background: #0891b2;
+    box-shadow: 0 0 0 3px rgba(8, 145, 178, 0.14);
+}
+
+[data-theme="dark"] .dl-delivery.ev-status[data-tone="new"] .dl-delivery-mark { background: #60a5fa; box-shadow: 0 0 0 3px rgba(96, 165, 250, 0.16); }
+[data-theme="dark"] .dl-delivery.ev-status[data-tone="move"] .dl-delivery-mark { background: #a78bfa; box-shadow: 0 0 0 3px rgba(167, 139, 250, 0.16); }
+[data-theme="dark"] .dl-delivery.ev-status[data-tone="ship"] .dl-delivery-mark { background: #22d3ee; box-shadow: 0 0 0 3px rgba(34, 211, 238, 0.16); }
+
+/* Satır menüsünde Sil: kırmızı */
+.dl-menu button.ev-menu-danger,
+.dl-menu button.ev-menu-danger .material-symbols-outlined { color: #b91c1c; }
+.dl-menu button.ev-menu-danger:hover { background: #fef2f2; color: #991b1b; }
+
+[data-theme="dark"] .dl-menu button.ev-menu-danger,
+[data-theme="dark"] .dl-menu button.ev-menu-danger .material-symbols-outlined { color: #fca5a5; }
+[data-theme="dark"] .dl-menu button.ev-menu-danger:hover { background: rgba(239, 68, 68, 0.14); color: #fecaca; }

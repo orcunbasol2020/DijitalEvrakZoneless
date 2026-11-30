@@ -5,7 +5,7 @@
 /* Üst şerit: düz mavi kenarlık yerine sekmelerle aynı gradient bant */
 .envelope-label:not(.envelope-label-no-accent) {
     border-top: 0;
-    padding-top: 20px;
+    padding-top: 16px;
 }
 
 .envelope-label:not(.envelope-label-no-accent)::before {
@@ -33,13 +33,93 @@
     color: #1c2b4a;
 }
 
+/* İç boşluklar 80 × 40 mm etikete göre daraltıldı */
+.envelope-label {
+    padding: 10px;
+}
+
+.envelope-label .label-box {
+    padding: 6px 8px;
+}
+
+/* Üst satır: "Gönderen: Dışişleri Bakanlığı / Birim" */
+.envelope-label .sender-box {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    margin-bottom: 6px;
+}
+
+.envelope-label .sender-box .label-title {
+    flex: 0 0 auto;
+    margin-bottom: 0;
+}
+
+.envelope-label .sender-box .label-content {
+    min-width: 0;
+}
+
+/* Birim, bakanlık adıyla aynı satırda; kalın olmayan yazıyla ayrılır */
+.envelope-label .sender-department {
+    font-weight: 400;
+}
+
+/* Alt satır: solda alıcı kutusu, sağda ayırıcı çizgiyle ayrılmış QR alanı */
+.envelope-label .label-bottom {
+    display: flex;
+    align-items: stretch;
+}
+
+/* Alıcı içeriği üstte başlar; QR kendi alanında dikeyde ortalı kalır */
+.envelope-label .label-bottom .receiver-box {
+    flex: 1;
+    min-width: 0;
+    margin-bottom: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+}
+
+/* QR ve numarası kendi alanında yatayda ortalı */
+.envelope-label .label-qr {
+    flex: 0 0 110px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    margin-left: 8px;
+    padding-left: 8px;
+    border-left: 1px solid #c7d7ea;
+}
+
+/* Numara QR'ın hemen altında: çerçeve ve iç boşluk yok */
+.envelope-label .label-qr .qr-section {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+}
+
+.envelope-label .label-qr qrcode canvas,
+.envelope-label .label-qr qrcode img {
+    display: block;
+}
+
+.envelope-label .label-qr .label-number {
+    margin: 0;
+    font-size: calc(11px - 1pt);
+    letter-spacing: 1px;
+    white-space: nowrap;
+}
+
 .envelope-label.is-draft .qr-section {
     border-style: dashed;
 }
 
 .qr-placeholder {
-    width: 100px;
-    height: 100px;
+    width: 58px;
+    height: 58px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -49,7 +129,7 @@
 }
 
 .qr-placeholder .material-symbols-outlined {
-    font-size: 56px;
+    font-size: 32px;
 }
 
 .label-number.is-placeholder {
@@ -62,4 +142,11 @@
     color: #94a3b8;
     font-weight: 500;
     font-style: italic;
+}
+
+/* Alıcı kişi gideceği yerle aynı satırda ve aynı boyda; kalın olmayan yazıyla ayrılır */
+.envelope-label .label-External .labelDepartment {
+    font-size: inherit;
+    font-weight: 400;
+    color: inherit;
 }

@@ -55,15 +55,15 @@ const emptyTab = <T>(): TabState<T> => ({ rows: [], loading: false, error: null,
 
 /**
  * Atlas Aktarım: yayınlanan gelen evrakların EYP paketi olarak Atlas'a aktarımını izleme ve
- * müdahale ekranı (yalnızca yönetici). Üstte tek satırlık servis özeti (ayrıntılar aç/kapa) ve
- * kritik ön koşul uyarıları (GetStatus, yoklanır); altında sekme işlevi gören sayı kartları
- * (Sırada / Hatalı / Yayınlandı → Son Denemeler) ve seçili liste (açılınca ve işlemlerden sonra
- * yüklenir). Evrak numarasına tıklanınca aktarım detayı penceresi açılır.
+ * müdahale ekranı (yalnızca yönetici). Üstte tek satırlık durum kartı; hedef servis (Test / Canlı)
+ * ve teknik ayrıntılar "Ayarlar" altında aç/kapa (GetStatus, yoklanır). Altında sayılı sekmeler
+ * (Hatalı / Sırada / Geçmiş) ve seçili liste (açılınca ve işlemlerden sonra yüklenir). Evrak
+ * numarasına tıklanınca aktarım detayı penceresi açılır.
  */
 @Component({
   imports: [GenericModel, DatePipe, AtlasTransferDetail],
   templateUrl: './atlas-aktarim.html',
-  // Üst şerit ve sayı kartları (ad-*) Kontrol Paneli ile, rozet ve durumlar (aa-*) aktarım detayıyla ortak
+  // Üst şerit (ad-*) Kontrol Paneli ile, rozet ve durumlar (aa-*) aktarım detayıyla ortak
   styleUrls: [
     '../home/dashboard.css',
     '../../../components/atlas-transfer-detail/atlas-transfer-detail.css',
@@ -120,8 +120,19 @@ export default class AtlasAktarim implements OnInit {
     return run.result.failed > 0 ? 'warn' : 'ok';
   });
 
+  /** Durum kartının başlığı: en önemli durum öne çıkar (engel > çalışıyor > son tur hatası > açık/kapalı). */
+  readonly health = computed<'blocked' | 'running' | 'lastRunError' | 'auto' | 'manual'>(() => {
+    const s = this.status();
+    if (this.failedChecks().length) return 'blocked';
+    if (s?.isRunning) return 'running';
+    if (this.lastRunTone() === 'error') return 'lastRunError';
+    return s?.autoTransferEnabled ? 'auto' : 'manual';
+  });
+
   // ---- Sekmeler ----
   readonly tab = signal<TransferTab>('sirada');
+  // Sekme bağlantıdan gelmediyse ve elle seçilmediyse, hatalı evrak varken Hatalı sekmesi açılır
+  #tabChosen = false;
   readonly queue = signal<TabState<AtlasTransferQueueItem>>(emptyTab());
   readonly failed = signal<TabState<AtlasTransferFailure>>(emptyTab());
   readonly attempts = signal<TabState<AtlasTransferAttempt>>(emptyTab());
@@ -150,7 +161,10 @@ export default class AtlasAktarim implements OnInit {
 
   ngOnInit(): void {
     const requested = this.#route.snapshot.queryParamMap.get('tab') as TransferTab | null;
-    if (requested && TABS.includes(requested)) this.tab.set(requested);
+    if (requested && TABS.includes(requested)) {
+      this.tab.set(requested);
+      this.#tabChosen = true;
+    }
 
     // Tarayıcı sekmesi arka plandayken yoklama durur, öne gelince hemen yenilenir
     const onVisibility = () => {
@@ -177,8 +191,10 @@ export default class AtlasAktarim implements OnInit {
     this.statusLoading.set(true);
     this.#statusSub = this.#service.getStatus().subscribe({
       next: s => {
+        const first = this.status() === null;
         const wasRunning = this.status()?.isRunning ?? false;
         this.status.set(s);
+        if (first && !this.#tabChosen && this.tab() === 'sirada' && s.counts.failed > 0) this.selectTab('hatali');
         this.statusError.set(null);
         this.statusLoading.set(false);
         this.lastUpdated.set(new Date());
@@ -226,6 +242,7 @@ export default class AtlasAktarim implements OnInit {
   // ---------- Sekmeler ----------
 
   selectTab(tab: TransferTab): void {
+    this.#tabChosen = true;
     if (this.tab() !== tab) {
       this.tab.set(tab);
       // Bağlantı paylaşılabilsin ve geri tuşu sekmeyi korusun

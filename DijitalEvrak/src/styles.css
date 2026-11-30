@@ -10138,7 +10138,7 @@ button.user-dropdown-avatar:focus-visible .user-dropdown-avatar-edit {
   color: #0f172a;
 }
 .label-External{
-  font-size:17px;
+  font-size: calc(17px - 2pt);
   font-weight:800;
   color: #0f172a;
   margin-bottom: 4px;
@@ -10169,14 +10169,14 @@ button.user-dropdown-avatar:focus-visible .user-dropdown-avatar-edit {
   margin-bottom: 2px;
 }
 .labelAddress{
-  font-size:12.5px;
+  font-size: calc(12.5px + 1pt);
   font-weight:500;
   color: #475569;
   line-height: 1.4;
   margin-bottom: 3px;
 }
 .labelDepartment{
-  font-size:13px;
+  font-size: 13px;
   font-weight:600;
   color: #1e293b;
   margin-bottom: 3px;
@@ -10204,29 +10204,15 @@ button.user-dropdown-avatar:focus-visible .user-dropdown-avatar-edit {
   position: relative;
   text-align:center;
   font-family: 'Courier New', monospace;
-  font-size:13px;
+  font-size: calc(13px + 1pt);
   font-weight:700;
   letter-spacing:3px;
   color: #0f172a;
   margin-bottom:10px;
 }
 
-.label-number::before{
-  content: "";
-  display: block;
-  height: 14px;
-  width: 78%;
-  margin: 0 auto 6px;
-  background-image: repeating-linear-gradient(
-    90deg,
-    #0f172a 0, #0f172a 2px,
-    transparent 2px, transparent 4px,
-    #0f172a 4px, #0f172a 7px,
-    transparent 7px, transparent 9px,
-    #0f172a 9px, #0f172a 10px,
-    transparent 10px, transparent 13px
-  );
-  opacity: .85;
+.sender-box .label-content{
+  font-weight: 700;
 }
 
 .sender-box{
