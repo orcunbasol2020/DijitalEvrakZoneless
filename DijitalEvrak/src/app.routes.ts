@@ -36,16 +36,25 @@ export const routes: Routes = [
                 data: { roles: ["Gelen Evrak", "Ön Kayıt"] }
             },
             {
+                // Taranmış evrakların art arda hızlı kaydı (QR okutmadan); bkz. backend seri_kayit_ekrani.md
+                path: "seri-kayit",
+                loadComponent: () => import("./pages/seri-kayit/seri-kayit"),
+                canActivate: [roleGuard],
+                data: { roles: ["Gelen Evrak", "Yönetici"] }
+            },
+            {
                 path: "qrlist",
                 loadComponent: () => import("./pages/qrlist/qrlist"),
                 canActivate: [roleGuard],
-                data: { roles: ["Gelen Evrak"] }
+                // Yazdırılmamış numara varken çıkılırsa sorar; bileşen dosyası lazy kalsın diye guard burada
+                canDeactivate: [(c: { canDeactivate?: () => boolean }) => c.canDeactivate?.() ?? true],
+                data: { roles: ["Gelen Evrak", "Yönetici"] }
             },
             {
                 path: "zimmet",
                 loadComponent: () => import("./pages/zimmet/zimmet"),
                 canActivate: [roleGuard],
-                data: { roles: ["Gelen Evrak", "Birim Evrak Sorumlusu", "Birim Yöneticisi", "Ön Kayıt"] }
+                data: { roles: ["Yönetici", "Gelen Evrak", "Birim Evrak Sorumlusu", "Birim Yöneticisi", "Ön Kayıt"] }
             },
             {
                 path: 'scanlist',

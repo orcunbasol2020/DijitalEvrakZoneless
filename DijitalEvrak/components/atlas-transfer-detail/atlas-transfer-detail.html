@@ -39,6 +39,13 @@
         </button>
       </div>
 
+      @if (duplicateWarning()) {
+        <div class="aa-dup-warning">
+          <span class="material-symbols-outlined">warning</span>
+          <span>Evrak numarası Atlas'ta kullanılıyor; evrak daha önce aktarılmış olabilir.
+            <strong>Yeniden Dene'den önce Atlas'ta kontrol edin.</strong></span>
+        </div>
+      }
       @if (canRetry()) {
         <div class="aa-retry-row">
           <span class="aa-muted">Hatanın nedeni giderildiyse evrak güncel bilgileriyle yeni bir paketle sıraya alınır.</span>
@@ -59,7 +66,64 @@
           </span>
         </div>
       }
+      <div class="aa-mapping-note">
+        <span class="material-symbols-outlined">info</span>
+        <span>{{ mappingNote }}</span>
+      </div>
     </div>
+
+    <!-- Doğrulama: paket gönderilmeden Atlas doğrulama servisinde kontrol edilir; sonuç kaydedilmez -->
+    <section class="aa-section">
+      <h6 class="aa-section-title">
+        <span class="material-symbols-outlined">fact_check</span>
+        Doğrulama
+        <button type="button" class="aa-download ms-auto" [disabled]="validating()"
+          title="Evrakın kayıtlı bilgileriyle paket üretip Atlas'ta kontrol ettirir; Atlas'ta evrak oluşmaz, aktarımı etkilemez"
+          (click)="validate()">
+          @if (validating()) {
+            <span class="spinner-border aa-spinner" aria-hidden="true"></span>
+            Doğrulanıyor…
+          } @else {
+            <span class="material-symbols-outlined">fact_check</span>
+            Atlas'ta Doğrula
+          }
+        </button>
+      </h6>
+      @if (validating()) {
+        <div class="aa-state">
+          <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+          Paket hazırlanıp Atlas'a kontrol ettiriliyor; büyük dosyada birkaç dakika sürebilir.
+        </div>
+      } @else if (validationError(); as err) {
+        <div class="aa-state is-error">
+          <span class="material-symbols-outlined">error</span>
+          <span>{{ err }}</span>
+        </div>
+      } @else if (validation(); as v) {
+        @let view = validationView()!;
+        <div class="aa-validation" [class]="'aa-validation aa-badge-' + view.tone" role="status">
+          <div class="aa-validation-head">
+            <span class="material-symbols-outlined">{{ view.icon }}</span>
+            <strong>{{ view.title }}</strong>
+            @if (v.isSimulated) { <span class="aa-validation-sim">(simülasyon)</span> }
+          </div>
+          @if (v.errors.length) {
+            <ul class="aa-validation-errors">
+              @for (e of v.errors; track $index) { <li>{{ e }}</li> }
+            </ul>
+          }
+          @if (v.usedPlaceholderContent) {
+            <div class="aa-validation-note">Evrakın dosyası olmadığı için üst yazı olarak fiziki gönderim sayfası kullanıldı.</div>
+          }
+          <div class="aa-validation-meta">
+            {{ utc(v.checkedAt) | date:'dd.MM.yyyy HH:mm:ss' }}
+            @if (v.packageSize) { <span class="aa-sep">·</span> Paket {{ size(v.packageSize) }} }
+          </div>
+        </div>
+      } @else {
+        <div class="aa-muted">Evrakın kayıtlı bilgileriyle doğrulanır; kaydedilmemiş değişiklikler dikkate alınmaz.</div>
+      }
+    </section>
 
     <!-- Paketler -->
     <section class="aa-section">
@@ -132,7 +196,7 @@
                   <div><dt>Sonraki deneme</dt><dd>{{ utc(p.nextAttemptAt) | date:'dd.MM.yyyy HH:mm' }}</dd></div>
                 }
                 @if (p.atlasReferenceId) {
-                  <div class="is-wide"><dt>Atlas referansı</dt><dd class="aa-mono">{{ p.atlasReferenceId }}</dd></div>
+                  <div class="is-wide"><dt>Atlas belge no</dt><dd class="aa-mono">{{ p.atlasReferenceId }}</dd></div>
                 }
               </dl>
               @if (p.lastError) {
@@ -169,7 +233,7 @@
                   {{ a.attemptNo }}. deneme
                 </div>
                 @if (a.isSuccess && a.atlasReferenceId) {
-                  <div class="aa-mono aa-muted">{{ a.atlasReferenceId }}</div>
+                  <div class="aa-mono aa-muted">Atlas belge no: {{ a.atlasReferenceId }}</div>
                 } @else if (a.error) {
                   <div class="aa-error-text">{{ a.error }}</div>
                 }

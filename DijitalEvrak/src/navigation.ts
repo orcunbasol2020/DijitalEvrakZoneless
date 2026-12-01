@@ -5,6 +5,8 @@ export interface NavigationModel {
     roles?: string[];
     excludeRoles?: string[];
     category?: string;
+    /** false: menüde gösterilmez (sayfa ve rota yerinde kalır) */
+    visible?: boolean;
 }
 
 /**
@@ -45,6 +47,12 @@ export const navigations: NavigationModel[] = [
         roles: ["Gelen Evrak", "Ön Kayıt"]
     },
     {
+        title: "Seri Kayıt",
+        url: "/seri-kayit",
+        icon: "playlist_play",
+        roles: ["Gelen Evrak", "Yönetici"]
+    },
+    {
         title: "Gelen Evraklar",
         url: "/scanlist",
         icon: "add_notes",
@@ -76,7 +84,7 @@ export const navigations: NavigationModel[] = [
         title: "Zimmet",
         url: "/zimmet",
         icon: "contract_edit",
-        roles: ["Gelen Evrak", "Birim Evrak Sorumlusu", "Birim Yöneticisi", "Ön Kayıt"]
+        roles: ["Yönetici", "Gelen Evrak", "Birim Evrak Sorumlusu", "Birim Yöneticisi", "Ön Kayıt"]
     },
     {
         // Rol kısıtı yok: her kullanıcıya evrak devredilebilir
@@ -88,13 +96,17 @@ export const navigations: NavigationModel[] = [
         title: "Havale (AI)",
         url: "/havale",
         icon: "neurology",
-        excludeRoles: LIMITED_ROLES
+        excludeRoles: LIMITED_ROLES,
+        // Şimdilik menüde gizli
+        visible: false
     },
     {
         title: "OCR Takip",
         url: "/ocrtakip",
         icon: "document_scanner",
-        roles: ["Gelen Evrak", "Yönetici"]
+        roles: ["Gelen Evrak", "Yönetici"],
+        // Şimdilik menüde gizli
+        visible: false
     },
     {
         title: "Dijitalleştirme Takip",
@@ -183,10 +195,10 @@ export const navigations: NavigationModel[] = [
         icon: undefined
     },
     {
-        title: "QR Oluştur",
+        title: "Etiket Oluştur",
         url: "/qrlist",
         icon: "qr_code",
-        roles: ["Gelen Evrak"]
+        roles: ["Gelen Evrak", "Yönetici"]
     },
     {
         title: "Birimler",
@@ -242,5 +254,23 @@ export const navigations: NavigationModel[] = [
         url: "/nota-raporlari",
         icon: "public",
         excludeRoles: LIMITED_ROLES
+    },
+
+    // Herkese açık (rol koşulu yok); önceden alt bilgideki (footer) bağlantılardı
+    {
+        category: "Yardım",
+        title: undefined,
+        url: undefined,
+        icon: undefined
+    },
+    {
+        title: "Destek",
+        url: "/support",
+        icon: "support_agent"
+    },
+    {
+        title: "Dokümanlar",
+        url: "/documents",
+        icon: "menu_book"
     }
 ];

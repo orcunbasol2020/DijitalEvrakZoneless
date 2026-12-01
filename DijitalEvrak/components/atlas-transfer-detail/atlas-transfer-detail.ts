@@ -2,13 +2,17 @@ import { ChangeDetectionStrategy, Component, ViewEncapsulation, computed, effect
 import { DatePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { FlexiToastService } from 'flexi-toast';
+import { HttpErrorResponse } from '@angular/common/http';
 import { Subscription } from 'rxjs';
 import {
+  AtlasEypValidation,
   AtlasTransferAttempt,
   AtlasTransferDocument,
   AtlasTransferPackage,
   AtlasTransferService,
+  ATLAS_MAPPING_NOTE,
   attemptOutcome,
+  isAtlasDuplicateError,
   utc
 } from '../../src/services/atlas-transfer';
 import { incomingErrorMessage } from '../../src/services/incomingdocument';
@@ -27,9 +31,16 @@ export const TRANSFER_STATUS_TONE: Record<PublishStatusEnum, { tone: string; ico
 
 const TEST_PACKAGE = 'test';
 
+/** Doğrulama sonucunun kutu tonu, simgesi ve başlığı. */
+const VALIDATION_VIEW: Record<AtlasEypValidation['result'], { tone: string; icon: string; title: string }> = {
+  Valid: { tone: 'ok', icon: 'verified', title: 'Paket Atlas\'a gönderilmeye uygun.' },
+  Invalid: { tone: 'error', icon: 'error', title: 'Paket Atlas\'a gönderilmeye uygun değil.' },
+  ServiceError: { tone: 'warn', icon: 'cloud_off', title: 'Doğrulama yapılamadı. Daha sonra tekrar deneyin.' },
+};
+
 /**
  * Gelen evrakın Atlas aktarım detayı: yayın durumu, EYP paketleri (indirilebilir) ve gönderim
- * denemeleri; durum Aktarım Hatalı ise Yeniden Dene. Atlas Aktarım sayfasındaki pencerede ve
+ * denemeleri; durum Aktarım Hatalı ise Yeniden Dene; paketi göndermeden Atlas'ta Doğrula. Atlas Aktarım sayfasındaki pencerede ve
  * Evrak Kayıt ekranının Aktarım sekmesinde kullanılır. Paket evrakın içeriğini taşıdığı için
  * bileşen yalnızca yönetici ekranlarında gösterilir. Stiller aa-* (atlas-transfer-detail.css).
  */
@@ -63,6 +74,14 @@ export class AtlasTransferDetail {
   // İndirilmekte olan paketin id'si; test paketi üretilirken TEST_PACKAGE
   readonly downloading = signal<string | null>(null);
   readonly testPackage = TEST_PACKAGE;
+  // Atlas'ta Doğrula: sonuç kalıcı değildir, evrak değişince ya da sayfa yenilenince silinir
+  readonly validating = signal(false);
+  readonly validation = signal<AtlasEypValidation | null>(null);
+  readonly validationError = signal<string | null>(null);
+  readonly validationView = computed(() => {
+    const v = this.validation();
+    return v ? VALIDATION_VIEW[v.result] ?? VALIDATION_VIEW.ServiceError : null;
+  });
 
   readonly utc = utc;
   readonly outcome = attemptOutcome;
@@ -74,8 +93,13 @@ export class AtlasTransferDetail {
   readonly statusTone = computed(() => TRANSFER_STATUS_TONE[this.status()] ?? TRANSFER_STATUS_TONE[PublishStatusEnum.Yayinlanmadi]);
   readonly canRetry = computed(() => this.status() === PublishStatusEnum.AktarimHatali);
   readonly isTransferring = computed(() => this.status() === PublishStatusEnum.Aktariliyor);
+  readonly mappingNote = ATLAS_MAPPING_NOTE;
+  // Etkin paketin son hatası 409 ise Yeniden Dene'den önce Atlas'ta bakılmalı
+  readonly duplicateWarning = computed(() =>
+    this.canRetry() && isAtlasDuplicateError(this.detail()?.packages.find(p => p.isActive)?.lastError));
 
   #sub?: Subscription;
+  #validateSub?: Subscription;
 
   constructor() {
     effect(() => {
@@ -83,6 +107,10 @@ export class AtlasTransferDetail {
       untracked(() => {
         this.retryError.set(null);
         this.detail.set(null);
+        this.#validateSub?.unsubscribe();
+        this.validating.set(false);
+        this.validation.set(null);
+        this.validationError.set(null);
         if (id) this.load();
       });
     });
@@ -153,6 +181,29 @@ export class AtlasTransferDetail {
     } finally {
       this.downloading.set(null);
     }
+  }
+
+  // Evrakın kayıtlı bilgileriyle paketi gönderilmeden doğrulatır; kuyruk ve yayın durumu değişmez
+  validate(): void {
+    const id = this.documentId();
+    if (!id || this.validating()) return;
+    this.validating.set(true);
+    this.validation.set(null);
+    this.validationError.set(null);
+    this.#validateSub = this.#service.validate(id).subscribe({
+      next: v => {
+        this.validation.set(v);
+        this.validating.set(false);
+      },
+      error: (err: HttpErrorResponse) => {
+        // 504 / bağlantı kopması: istek ara katmandaki (route / proxy) zaman aşımına takıldı
+        const timedOut = err?.status === 504 || err?.status === 0;
+        this.validationError.set(timedOut
+          ? 'Doğrulama uzun sürdü, sonuç alınamadı. Daha sonra tekrar deneyin.'
+          : incomingErrorMessage(err, 'Doğrulama yapılamadı.'));
+        this.validating.set(false);
+      }
+    });
   }
 
   trackAttempt(a: AtlasTransferAttempt): string {

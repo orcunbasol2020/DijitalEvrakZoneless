@@ -44,14 +44,6 @@
     </div>
 </section>
 
-<!-- Aktarımı durduran ön koşul eksikleri: her zaman görünür -->
-@for (c of failedChecks(); track c.code) {
-    <div class="aa-alert" role="alert">
-        <span class="material-symbols-outlined">report</span>
-        <span>Aktarım şu anda çalışamıyor: <strong>{{ c.name }}</strong> — {{ c.message }}</span>
-    </div>
-}
-
 @if (statusError() && !status()) {
     <div class="aa-state is-error mb-3">
         <span class="material-symbols-outlined">cloud_off</span>
@@ -60,65 +52,79 @@
     </div>
 }
 
-<!-- Servis durumu: tek satır özet, ayrıntılar aç/kapa -->
+<!-- Servis durumu: tek satır; ayarlar (Test / Canlı) ve teknik ayrıntılar aç/kapa -->
 @if (status(); as s) {
-    <section class="card premium-card aa-summary mb-3">
-        <div class="aa-summary-bar">
-            <div class="aa-summary-main">
-                @if (s.isRunning) {
-                    <span class="aa-badge aa-badge-info">
-                        <span class="spinner-border aa-spinner" aria-hidden="true"></span>
-                        Tur çalışıyor
-                    </span>
-                } @else if (s.autoTransferEnabled) {
-                    <span class="aa-badge aa-badge-ok"><span class="aa-dot"></span>Otomatik aktarım açık</span>
-                } @else {
-                    <span class="aa-badge aa-badge-muted"><span class="aa-dot"></span>Otomatik aktarım kapalı</span>
+    <section class="card premium-card aa-health mb-3" [class]="'card premium-card aa-health mb-3 is-' + health()">
+        <div class="aa-health-row">
+            <span class="aa-health-icon">
+                @switch (health()) {
+                    @case ('running') { <span class="spinner-border aa-spinner" aria-hidden="true"></span> }
+                    @case ('blocked') { <span class="material-symbols-outlined">block</span> }
+                    @case ('lastRunError') { <span class="material-symbols-outlined">error</span> }
+                    @case ('auto') { <span class="material-symbols-outlined">check_circle</span> }
+                    @default { <span class="material-symbols-outlined">pause_circle</span> }
                 }
+            </span>
 
-                <span class="aa-summary-item">
-                    <span class="aa-summary-key">Sonraki tur</span>
-                    @if (s.nextRunAt) {
-                        <strong>{{ utc(s.nextRunAt) | date:'HH:mm' }}</strong>
-                    } @else {
-                        <span class="aa-muted">{{ s.autoTransferEnabled ? 'Belirlenmedi' : 'Elle çalıştırılır' }}</span>
+            <div class="aa-health-text">
+                <div class="aa-health-title" role="status">
+                    @switch (health()) {
+                        @case ('blocked') { Aktarım şu anda çalışamıyor }
+                        @case ('running') { Aktarım turu çalışıyor }
+                        @case ('lastRunError') { Son aktarım turu hatayla bitti }
+                        @case ('auto') { Otomatik aktarım açık }
+                        @default { Otomatik aktarım kapalı }
                     }
-                </span>
-
-                <span class="aa-summary-item">
-                    <span class="aa-summary-key">Son başarılı</span>
-                    @if (s.lastSuccessAt) {
-                        <strong>{{ utc(s.lastSuccessAt) | date:'dd.MM HH:mm' }}</strong>
-                    } @else {
-                        <span class="aa-muted">Henüz yok</span>
+                    @if (s.testMode) {
+                        <span class="aa-test-tag" title="Paketler yalnızca kontrol edilir, Atlas'ta evrak oluşmaz">TEST MODU</span>
                     }
-                </span>
-
-                <!-- Yalnızca dikkat gerektiren durumlar özette görünür -->
-                @if (lastRunTone() === 'error' || lastRunTone() === 'warn') {
-                    <span class="aa-badge" [class]="'aa-badge aa-badge-' + lastRunTone()">
-                        <span class="material-symbols-outlined">history</span>
-                        {{ lastRunTone() === 'error' ? 'Son tur hatalı' : 'Son turda hata var' }}
-                    </span>
-                }
-                @if (checkWarnings() > 0) {
-                    <span class="aa-badge aa-badge-warn">
-                        <span class="material-symbols-outlined">warning</span>
-                        {{ checkWarnings() }} kontrol uyarısı
-                    </span>
-                }
+                </div>
+                <div class="aa-health-sub">
+                    @switch (health()) {
+                        @case ('blocked') {
+                            @for (c of failedChecks(); track c.code) {
+                                <span class="aa-health-reason">{{ c.name }}: {{ c.message }}</span>
+                            }
+                        }
+                        @case ('lastRunError') { {{ s.lastRun?.error || s.lastRun?.result?.message || 'Sonuç bildirilmedi.' }} }
+                        @case ('running') {
+                            @if (s.runningSince) { {{ utc(s.runningSince) | date:'HH:mm' }}'den beri çalışıyor. }
+                        }
+                        @case ('manual') { Sıradaki evraklar yalnızca "Şimdi Çalıştır" ile aktarılır. }
+                        @default {
+                            @if (s.nextRunAt) { Sonraki tur {{ utc(s.nextRunAt) | date:'HH:mm' }}. }
+                            Son başarılı aktarım {{ s.lastSuccessAt ? (utc(s.lastSuccessAt) | date:'dd.MM HH:mm') : 'henüz yok' }}.
+                        }
+                    }
+                </div>
             </div>
 
             <button type="button" class="aa-toggle" [attr.aria-expanded]="detailsOpen()" aria-controls="aa-details"
                 (click)="toggleDetails()">
-                {{ detailsOpen() ? 'Gizle' : 'Ayrıntılar' }}
-                <span class="material-symbols-outlined" [class.is-open]="detailsOpen()">expand_more</span>
+                <span class="material-symbols-outlined">tune</span>
+                Ayarlar
+                @if (!detailsOpen() && checkWarnings() > 0) { <span class="aa-toggle-dot" [title]="checkWarnings() + ' uyarı'"></span> }
+                <span class="material-symbols-outlined aa-chevron" [class.is-open]="detailsOpen()">expand_more</span>
             </button>
         </div>
 
         @if (detailsOpen()) {
             <div id="aa-details" class="aa-details">
                 <dl class="aa-details-grid">
+                    <div>
+                        <dt>Hedef servis</dt>
+                        <dd>
+                            <span class="aa-mode-seg" role="radiogroup" aria-label="Hedef servis">
+                                <button type="button" class="aa-mode-btn" role="radio" [class.is-active]="s.testMode"
+                                    [attr.aria-checked]="s.testMode" [disabled]="modeSaving()" (click)="selectMode(true)">Test</button>
+                                <button type="button" class="aa-mode-btn is-live" role="radio" [class.is-active]="!s.testMode"
+                                    [attr.aria-checked]="!s.testMode" [disabled]="modeSaving()" (click)="selectMode(false)">Canlı</button>
+                            </span>
+                            <div class="aa-hint">
+                                @if (s.testMode) { Paketler yalnızca kontrol edilir, Atlas'ta evrak oluşmaz. } @else { Evraklar Atlas'a kaydedilir. }
+                            </div>
+                        </dd>
+                    </div>
                     <div>
                         <dt>Çalışma aralığı</dt>
                         <dd>
@@ -130,48 +136,17 @@
                         </dd>
                     </div>
                     <div>
-                        <dt>Şu an</dt>
+                        <dt>Son tur</dt>
                         <dd>
-                            @if (s.isRunning) {
-                                Çalışıyor @if (s.runningSince) { ({{ utc(s.runningSince) | date:'HH:mm:ss' }}'den beri) }
+                            @if (s.lastRun; as run) {
+                                {{ utc(run.finishedAt) | date:'dd.MM HH:mm' }} ({{ run.manual ? 'elle' : 'otomatik' }})
+                                <div class="aa-hint">{{ run.error || run.result?.message || 'Sonuç bildirilmedi.' }}</div>
                             } @else {
-                                Beklemede
+                                Sunucu açıldığından beri çalışmadı
                             }
                         </dd>
                     </div>
-                    <div>
-                        <dt>Son başarılı aktarım</dt>
-                        <dd>{{ s.lastSuccessAt ? (utc(s.lastSuccessAt) | date:'dd.MM.yyyy HH:mm') : 'Henüz yok' }}</dd>
-                    </div>
-                    <div>
-                        <dt>Yayınlanmamış evrak</dt>
-                        <dd>{{ counts()?.notPublished ?? '—' }}</dd>
-                    </div>
                 </dl>
-
-                <div class="aa-lastrun" [class]="'aa-lastrun aa-lastrun-' + lastRunTone()">
-                    <span class="material-symbols-outlined">history</span>
-                    @if (s.lastRun; as run) {
-                        <div class="aa-lastrun-body">
-                            <div class="aa-lastrun-head">
-                                Son tur: {{ utc(run.finishedAt) | date:'dd.MM.yyyy HH:mm:ss' }}
-                                <span class="aa-sep">·</span>
-                                {{ run.manual ? 'elle' : 'otomatik' }}
-                            </div>
-                            <div class="aa-lastrun-msg">{{ run.error || run.result?.message || 'Sonuç bildirilmedi.' }}</div>
-                        </div>
-                    } @else {
-                        <div class="aa-lastrun-body">
-                            <div class="aa-lastrun-head">Son tur</div>
-                            <div class="aa-lastrun-msg">
-                                Sunucu yeniden başladıktan sonra henüz çalışmadı.
-                                @if (s.lastAttemptAt) {
-                                    Son gönderim denemesi: {{ utc(s.lastAttemptAt) | date:'dd.MM.yyyy HH:mm' }}.
-                                }
-                            </div>
-                        </div>
-                    }
-                </div>
 
                 @if (s.checks.length) {
                     <div class="aa-checks">
@@ -189,51 +164,28 @@
     </section>
 }
 
-<!-- Sayı kartları aynı zamanda liste sekmeleridir -->
-<div id="aa-tabs" class="ad-stats aa-stats" role="tablist" aria-label="Evrak listeleri">
-    <button type="button" class="ad-stat" role="tab" [class.is-active]="tab() === 'sirada'"
-        [attr.aria-selected]="tab() === 'sirada'" (click)="selectTab('sirada')">
-        <div class="ad-stat-body">
-            <div class="ad-stat-label">SIRADA</div>
-            <div class="ad-stat-value">{{ queueCount() ?? '—' }}</div>
-            <div class="ad-stat-foot">
-                <span class="ad-stat-period">
-                    @if ((counts()?.transferring ?? 0) > 0) {
-                        {{ counts()!.transferring }} evrak aktarılıyor
-                    } @else {
-                        Aktarım turunu bekliyor
-                    }
-                </span>
-            </div>
-        </div>
-        <span class="ad-stat-icon"><span class="material-symbols-outlined">hourglass_top</span></span>
-    </button>
-
-    <button type="button" class="ad-stat" role="tab" [class.is-active]="tab() === 'hatali'"
-        [class.is-alarm]="(counts()?.failed ?? 0) > 0"
-        [attr.aria-selected]="tab() === 'hatali'" (click)="selectTab('hatali')">
-        <div class="ad-stat-body">
-            <div class="ad-stat-label">HATALI</div>
-            <div class="ad-stat-value">{{ counts()?.failed ?? '—' }}</div>
-            <div class="ad-stat-foot"><span class="ad-stat-period">Müdahale bekliyor</span></div>
-        </div>
-        <span class="ad-stat-icon"><span class="material-symbols-outlined">cloud_off</span></span>
-    </button>
-
-    <button type="button" class="ad-stat" role="tab" [class.is-active]="tab() === 'denemeler'"
-        [attr.aria-selected]="tab() === 'denemeler'" (click)="selectTab('denemeler')">
-        <div class="ad-stat-body">
-            <div class="ad-stat-label">YAYINLANDI</div>
-            <div class="ad-stat-value">{{ counts()?.succeeded ?? '—' }}</div>
-            <div class="ad-stat-foot"><span class="ad-stat-period">Son denemeleri gör</span></div>
-        </div>
-        <span class="ad-stat-icon"><span class="material-symbols-outlined">verified</span></span>
-    </button>
-</div>
-
-<!-- Seçili liste -->
-<div class="card premium-card orders-card mb-4" role="tabpanel">
-    <div class="card-body p-0">
+<!-- Evrak listeleri: sade sekme çubuğu -->
+<div class="card premium-card orders-card mb-4">
+    <div id="aa-tabs" class="aa-tabs" role="tablist" aria-label="Evrak listeleri">
+        <button type="button" role="tab" class="aa-tab" [class.is-active]="tab() === 'hatali'"
+            [attr.aria-selected]="tab() === 'hatali'" (click)="selectTab('hatali')">
+            Hatalı
+            <span class="aa-count" [class.is-alarm]="(counts()?.failed ?? 0) > 0">{{ counts()?.failed ?? '—' }}</span>
+        </button>
+        <button type="button" role="tab" class="aa-tab" [class.is-active]="tab() === 'sirada'"
+            [attr.aria-selected]="tab() === 'sirada'" (click)="selectTab('sirada')">
+            Sırada
+            <span class="aa-count">{{ queueCount() ?? '—' }}</span>
+        </button>
+        <button type="button" role="tab" class="aa-tab" [class.is-active]="tab() === 'denemeler'"
+            [attr.aria-selected]="tab() === 'denemeler'" (click)="selectTab('denemeler')">
+            Geçmiş
+        </button>
+        @if (tab() === 'hatali' && (counts()?.failed ?? 0) > 0) {
+            <span class="aa-tabs-hint">Hatayı giderip <strong>Yeniden Dene</strong>'ye basın.</span>
+        }
+    </div>
+    <div class="card-body p-0" role="tabpanel">
         <div class="table-responsive">
             @switch (tab()) {
                 <!-- ===== Sırada ===== -->
@@ -244,15 +196,13 @@
                             <tr>
                                 <th scope="col">EVRAK</th>
                                 <th scope="col">DURUM</th>
-                                <th scope="col" class="text-end">DENEME</th>
-                                <th scope="col">SON HATA</th>
                             </tr>
                         </thead>
                         <tbody>
                             @if (q.loading && !q.loaded) {
-                                <tr><td colspan="4" class="aa-cell-state">Yükleniyor…</td></tr>
+                                <tr><td colspan="2" class="aa-cell-state">Yükleniyor…</td></tr>
                             } @else if (q.error) {
-                                <tr><td colspan="4" class="aa-cell-state is-error">{{ q.error }}</td></tr>
+                                <tr><td colspan="2" class="aa-cell-state is-error">{{ q.error }}</td></tr>
                             } @else {
                                 @for (row of q.rows; track row.documentId) {
                                     <tr>
@@ -277,25 +227,22 @@
                                                     </span>
                                                 }
                                                 @if (row.nextAttemptAt) {
-                                                    <span class="aa-date" title="Geçici hata sonrası bekliyor">
-                                                        Sonraki deneme {{ utc(row.nextAttemptAt) | date:'dd.MM HH:mm' }}
+                                                    <span class="aa-date">
+                                                        {{ row.tryCount }}. deneme başarısız · sonraki deneme {{ utc(row.nextAttemptAt) | date:'dd.MM HH:mm' }}
                                                     </span>
                                                 } @else if (row.statusUpdatedAt) {
-                                                    <span class="aa-date" [title]="row.status === 3 ? 'Aktarımın başladığı zaman' : 'Sıraya (yeniden) alınma zamanı'">
-                                                        {{ utc(row.statusUpdatedAt) | date:'dd.MM HH:mm' }}
+                                                    <span class="aa-date">
+                                                        {{ row.status === 3 ? 'Başladı' : 'Sıraya alındı' }} {{ utc(row.statusUpdatedAt) | date:'dd.MM HH:mm' }}
                                                     </span>
+                                                }
+                                                @if (row.lastError) {
+                                                    <span class="aa-clamp aa-queue-error" [title]="row.lastError">{{ row.lastError }}</span>
                                                 }
                                             </div>
                                         </td>
-                                        <td class="text-end">{{ row.tryCount }}</td>
-                                        <td class="aa-error-cell">
-                                            @if (row.lastError) {
-                                                <span class="aa-clamp" [title]="row.lastError">{{ row.lastError }}</span>
-                                            } @else { <span class="aa-muted">—</span> }
-                                        </td>
                                     </tr>
                                 } @empty {
-                                    <tr><td colspan="4"><div class="aa-empty">
+                                    <tr><td colspan="2"><div class="aa-empty">
                                         <span class="material-symbols-outlined">task_alt</span>
                                         Sırada bekleyen evrak yok.
                                     </div></td></tr>
@@ -313,15 +260,14 @@
                             <tr>
                                 <th scope="col">EVRAK</th>
                                 <th scope="col">HATA</th>
-                                <th scope="col" class="text-end">DENEME</th>
                                 <th scope="col" class="text-end"></th>
                             </tr>
                         </thead>
                         <tbody>
                             @if (f.loading && !f.loaded) {
-                                <tr><td colspan="4" class="aa-cell-state">Yükleniyor…</td></tr>
+                                <tr><td colspan="3" class="aa-cell-state">Yükleniyor…</td></tr>
                             } @else if (f.error) {
-                                <tr><td colspan="4" class="aa-cell-state is-error">{{ f.error }}</td></tr>
+                                <tr><td colspan="3" class="aa-cell-state is-error">{{ f.error }}</td></tr>
                             } @else {
                                 @for (row of f.rows; track row.documentId) {
                                     <tr class="attention-row tone-critical">
@@ -332,14 +278,18 @@
                                                 @if (row.subject) { <span class="aa-doc-subject" [title]="row.subject">{{ row.subject }}</span> }
                                             </div>
                                         </td>
-                                        <td class="aa-error-cell"><span class="aa-clamp aa-error-text" [title]="row.lastError || ''">{{ row.lastError || 'Neden bildirilmedi.' }}</span></td>
-                                        <td class="text-end">
-                                            <div class="aa-stack is-end">
-                                                <span>{{ row.tryCount }}</span>
-                                                @if (row.lastAttemptAt) {
-                                                    <span class="aa-date" title="Son deneme">{{ utc(row.lastAttemptAt) | date:'dd.MM HH:mm' }}</span>
-                                                }
-                                            </div>
+                                        <td class="aa-error-cell">
+                                            <span class="aa-error-text">{{ row.lastError || 'Neden bildirilmedi.' }}</span>
+                                            @if (isDuplicate(row.lastError)) {
+                                                <span class="aa-dup-hint">
+                                                    <span class="material-symbols-outlined">warning</span>
+                                                    Yeniden Dene'den önce Atlas'ta kontrol edin.
+                                                </span>
+                                            }
+                                            <span class="aa-date aa-meta">
+                                                {{ row.tryCount }} deneme
+                                                @if (row.lastAttemptAt) { · son {{ utc(row.lastAttemptAt) | date:'dd.MM HH:mm' }} }
+                                            </span>
                                         </td>
                                         <td class="text-end">
                                             <button type="button" class="aa-retry" [disabled]="isRetrying(row.documentId)" (click)="retry(row)"
@@ -350,7 +300,7 @@
                                         </td>
                                     </tr>
                                 } @empty {
-                                    <tr><td colspan="4"><div class="aa-empty">
+                                    <tr><td colspan="3"><div class="aa-empty">
                                         <span class="material-symbols-outlined">task_alt</span>
                                         Aktarımı hatalı evrak yok.
                                     </div></td></tr>
@@ -369,7 +319,7 @@
                                 <th scope="col">ZAMAN</th>
                                 <th scope="col">EVRAK</th>
                                 <th scope="col">SONUÇ</th>
-                                <th scope="col">ATLAS REFERANSI / HATA</th>
+                                <th scope="col">ATLAS BELGE NO / HATA</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -453,6 +403,30 @@
     </div>
 }
 
+<!-- Canlı servise geçiş onayı -->
+@if (liveConfirmOpen()) {
+    <div class="modal-overlay" (click)="liveConfirmOpen.set(false)">
+        <div class="modal-box ship-modal aa-modal aa-confirm" role="dialog" aria-modal="true" aria-labelledby="aa-live-title"
+            (click)="$event.stopPropagation()">
+            <div class="ship-head">
+                <span class="ship-head-icon"><span class="material-symbols-outlined">warning</span></span>
+                <div class="ship-head-text">
+                    <h5 id="aa-live-title" class="ship-head-title">Canlı servise geçilsin mi?</h5>
+                    <div class="ship-head-sub">Bir sonraki aktarım turunda geçerli olur</div>
+                </div>
+            </div>
+            <div class="ship-body">
+                <p class="mb-2">{{ liveConfirmText }}</p>
+                <p class="aa-muted mb-0">Test'te uygun bulunan evraklar kendiliğinden gitmez; yeniden Yayınla'nmaları gerekir.</p>
+            </div>
+            <div class="ship-foot">
+                <button type="button" class="btn btn-secondary" (click)="liveConfirmOpen.set(false)">Vazgeç</button>
+                <button type="button" class="btn btn-danger" (click)="confirmLive()">Canlı'ya geç</button>
+            </div>
+        </div>
+    </div>
+}
+
 <!-- Nasıl çalışır? -->
 @if (infoOpen()) {
     <div class="modal-overlay" (click)="infoOpen.set(false)">
@@ -479,7 +453,7 @@
                     <li>Evrak numarası (QR kod)</li>
                     <li>Konu</li>
                     <li>Evrak tarihi</li>
-                    <li>Gizlilik derecesi (Kişiye Özel'in EYP karşılığı henüz belirlenmediği için bu derecedeki evrak yayınlanamaz)</li>
+                    <li>Gizlilik derecesi</li>
                     <li>Gönderen kurum</li>
                 </ul>
 
@@ -497,7 +471,9 @@
                                 gizlilik dereceli evraklar) yerine "Bu Belge Fiziki Olarak Gönderilecektir." yazan standart sayfa konur.</li>
                             <li><strong>Ekler:</strong> yüklenen elektronik ekler (PDF) dosyalarıyla; fiziki ek varsa açıklamasıyla.</li>
                             <li><strong>Evrak bilgileri:</strong> konu, evrak tarihi, gönderen kurumun evrak sayısı (girilmemişse
-                                Atlas evrak numarası), gizlilik derecesi, ivedilik.</li>
+                                Atlas evrak numarası), gizlilik derecesi, ivedilik. Atlas yalnızca birkaç değer kabul
+                                ettiği için gizlilik Tasnif Dışı değilse <strong>Hizmete Özel</strong>, ivedilik
+                                Normal/Günlüdür değilse <strong>Acele</strong> olarak aktarılır.</li>
                             <li><strong>Gönderen:</strong> gönderen kurum, DETSİS kodu ve iletişim bilgileri. DETSİS kodu olmayan
                                 gönderenlere (yabancı misyonlar, dilekçeler) <code>99999999</code> yazılır; bilinmeyen iletişim
                                 bilgisi <code>-</code> olarak geçer.</li>
@@ -507,6 +483,16 @@
                     </li>
                     <li><strong>Paket Atlas'a gönderilir.</strong> Paket ayrıca arşiv için sistemde saklanır.</li>
                 </ol>
+
+                <h6>Test / Canlı</h6>
+                <ul>
+                    <li><strong>Test</strong> (varsayılan): paket Atlas test servisinde yalnızca kontrol edilir, Atlas'ta evrak
+                        oluşmaz. Uygun bulunan evrak <strong>Yayınlanmadı</strong>'ya döner; deneme "Test: uygun" olarak görünür.
+                        Uygun bulunmazsa evrak <strong>Aktarım Hatalı</strong> olur, nedenler hata mesajında yazar.</li>
+                    <li><strong>Canlı:</strong> evrak Atlas'a kaydedilir ve <strong>Yayınlandı</strong> olur.</li>
+                    <li>Test'te uygun bulunan evrak Canlı'ya geçince kendiliğinden gitmez; yeniden <strong>Yayınla</strong>nmalıdır.
+                        Seçim bir sonraki turda geçerli olur.</li>
+                </ul>
 
                 <h6>Durumlar</h6>
                 <dl class="aa-info-dl">
@@ -523,6 +509,8 @@
                         aralıklarla (1, 5, 15, 60 dakika) yeniden denenir. Varsayılan 5 denemeden sonra <strong>Aktarım Hatalı</strong> olur.</li>
                     <li><strong>Kalıcı hata</strong> (paket hazırlanamadı, örneğin evrak dosyası bulunamadı; ya da Atlas paketi
                         reddetti): evrak hemen <strong>Aktarım Hatalı</strong> olur, tekrar denenmez.</li>
+                    <li><strong>Evrak numarası Atlas'ta kullanılıyor (409):</strong> evrak daha önce aktarılmış olabilir;
+                        <strong>Yeniden Dene</strong>'den önce Atlas'ta kontrol edin.</li>
                     <li><strong>Takılı kalan evrak:</strong> bir evrak 30 dakikadan uzun <strong>Aktarılıyor</strong> durumunda
                         kalırsa (ör. sunucu işlem sırasında yeniden başladı) kendiliğinden sıraya geri alınır.</li>
                 </ul>
@@ -539,6 +527,7 @@
                         <thead><tr><th>Ayar</th><th>Varsayılan</th><th>Açıklama</th></tr></thead>
                         <tbody>
                             <tr><td><code>AtlasTransferEnabled</code></td><td>kapalı</td><td>Otomatik aktarım. Kapalıyken sıradaki evraklar yalnızca "Şimdi Çalıştır" ile aktarılır.</td></tr>
+                            <tr><td><code>AtlasEypTestMode</code></td><td>Test</td><td>Hedef servis. Test: yalnızca kontrol; Canlı: evrak Atlas'a kaydedilir.</td></tr>
                             <tr><td><code>AtlasTransferIntervalSeconds</code></td><td>60</td><td>İki tur arası süre (en az 10 saniye).</td></tr>
                             <tr><td><code>AtlasTransferBatchSize</code></td><td>10</td><td>Bir turda en fazla kaç evrak aktarılır (en fazla 100).</td></tr>
                             <tr><td><code>AtlasTransferMaxTryCount</code></td><td>5</td><td>Geçici hatada kaç kez denendikten sonra Aktarım Hatalı olur.</td></tr>

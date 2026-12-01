@@ -13,7 +13,7 @@ export interface CreateAllocationPendingData {
 
 export type CreateAllocationOutcome =
   | { kind: 'allocated' }
-  | { kind: 'pending' }
+  | { kind: 'pending'; requestId: string | null }
   | { kind: 'failed'; reason: string };
 
 @Injectable({ providedIn: 'root' })
@@ -111,7 +111,7 @@ export class DocumentAllocation {
     res: MessageResponse<CreateAllocationPendingData | unknown> | null | undefined
   ): CreateAllocationOutcome {
     const data = res?.data as CreateAllocationPendingData | null | undefined;
-    if (data?.isPendingApproval) return { kind: 'pending' };
+    if (data?.isPendingApproval) return { kind: 'pending', requestId: data.requestId ?? null };
     if (res?.message === DocumentAllocation.CREATE_SUCCESS_MESSAGE) return { kind: 'allocated' };
     return { kind: 'failed', reason: res?.message || 'Zimmet kaydedilemedi' };
   }
@@ -137,4 +137,19 @@ export class DocumentAllocation {
       })
     );
   }
+
+  // Aktif zimmeti kendisinde olan kullanıcı evrakı teslim alır: zimmet Teslim Alındı (5),
+  // evrak Teslim Edildi (3) olur. Teslim yalnızca bu yolla yapılır (Zimmet ekranı hep Devir açar).
+  // Hata durumlarında da HTTP 200 döner; sonuç mesajla ayırt edilir. Başarısızsa mesaj döner,
+  // başarılıysa null.
+  receive(incomingDocumentId: string, userId: string): Observable<string | null> {
+    return this.httpService.post<MessageResponse<unknown>>(
+      `${this.baseUrl}/Receive`,
+      { incomingDocumentId, userId }
+    ).pipe(map(res => res?.message === DocumentAllocation.RECEIVE_SUCCESS_MESSAGE
+      ? null
+      : (res?.message || 'Evrak teslim alınamadı')));
+  }
+
+  private static readonly RECEIVE_SUCCESS_MESSAGE = 'Evrak teslim alındı';
 }

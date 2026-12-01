@@ -2,129 +2,387 @@
   [breadcrumbs]="[{title: 'Giden Evraklar', url: 'gidenevrak/outgoing', icon: ''}]">
 </app-generic>
 
-<div class="outgoing-grid" [class.show-filters]="showFilters">
-  <flexi-grid
-    [data]="gridData()"
-    [loading]="loading()"
-    [showCaption]="true"
-    captionTitle="Giden Evraklar"
-    [showExportExcelBtn]="true"
-    exportExcelFileName="TaranmisEvrakListesi"
-    [filterable]="true"
-    language="tr"
-    trMinHeight="39px"
-    (onRefresh)="loadDocuments()">
+<div class="sq-page dl-page og-page">
+  <!-- Üst kart: solda sayfa kimliği, sağda Excel, yeni kayıt ve yenile (Gelen Evraklar ile aynı düzen) -->
+  <section class="sp-hero zl-hero zl-hero-split zl-hero-slim dl-hero og-hero">
+    <div class="sp-hero-top">
+      <span class="sp-hero-icon">
+        <span class="material-symbols-outlined">outbox</span>
+      </span>
+      <div>
+        <h4 class="sp-hero-title">Giden Evraklar</h4>
+      </div>
+    </div>
 
-    <ng-template flexiGridCaptionCommandTemplate>
+    <div class="zl-hero-side">
+      <button type="button" class="st-hero-btn dl-hero-ghost dl-hero-export" title="Listeyi Excel'e aktar"
+        aria-label="Listeyi Excel'e aktar" [disabled]="!filteredRows().length" (click)="exportCsv()">
+        <span class="material-symbols-outlined">download</span>
+      </button>
+      <button type="button" class="st-hero-btn dl-hero-upload" (click)="goToCreate()">Giden Evrak Kaydı</button>
+      <button type="button" class="st-hero-btn dl-hero-ghost" [disabled]="loading()" (click)="loadDocuments()">
+        Yenile
+        <span class="material-symbols-outlined" [class.zl-spin]="loading()">refresh</span>
+      </button>
+    </div>
+  </section>
 
-      <flexi-button
-        btnIcon="filter_alt"
-        btnColor="light"
-        title="Filtre Aç/Kapat"
-        flexiTooltip
-        (click)="showFilters = !showFilters">
-      </flexi-button>
-      <flexi-button
-        btnIcon="add_box"
-        btnColor="dark"
-        title="Giden Evrak Kaydı"
-        flexiTooltip
-        (click)="goToCreate()">
-      </flexi-button>
+  <section class="sq-panel dl-list-panel">
+    <!-- Arama ve süzgeçler: liste kartının başlık şeridi; Filtre ile kriterler paneli şeridin altında açılır -->
+    <div class="dl-filterbar" role="search" aria-label="Arama ve süzgeçler">
+      <div class="sq-toolbar">
+        <label class="sq-search dl-search" [class.is-set]="!!search().trim()">
+          <span class="dl-search-label">
+            <span class="material-symbols-outlined">search</span>
+            Ara
+          </span>
+          <input type="search" placeholder="Belge no, konu, birim ya da alıcı"
+            [ngModel]="search()" (ngModelChange)="setFilter(search, $event)" aria-label="Ara" />
+          @if (search()) {
+            <button type="button" class="dl-search-clear" title="Aramayı temizle" aria-label="Aramayı temizle"
+              (click)="setFilter(search, '')">
+              <span class="material-symbols-outlined">close</span>
+            </button>
+          }
+        </label>
+
+        <div class="sq-filters">
+          <button type="button" class="sq-toggle sq-filter-btn" [class.is-on]="filtersOpen()"
+            [attr.aria-expanded]="filtersOpen()" aria-controls="og-criteria"
+            title="Kriterleri göster/gizle" (click)="filtersOpen.set(!filtersOpen())">
+            <span class="material-symbols-outlined">tune</span>
+            Filtre
+            @if (selectFilterCount()) {
+              <span class="sq-filter-count">{{ selectFilterCount() }}</span>
+            }
+          </button>
+          @if (hasActiveFilters()) {
+            <button type="button" class="sq-link" (click)="clearFilters()">
+              <span class="material-symbols-outlined">filter_alt_off</span>
+              Temizle
+            </button>
+          }
+        </div>
+      </div>
+
+      <!-- Kriterler paneli: Belge, Dağıtım, Tarih grupları -->
+      @if (filtersOpen()) {
+        <div class="dl-criteria" id="og-criteria" role="region" aria-label="Filtre kriterleri">
+          <div class="dl-groups">
+            <fieldset class="dl-group">
+              <legend class="dl-group-head">
+                <span class="dl-group-icon"><span class="material-symbols-outlined">description</span></span>
+                <span class="dl-group-title">Belge</span>
+                @if (groupCounts().document) {
+                  <span class="dl-group-count">{{ groupCounts().document }}</span>
+                }
+              </legend>
+              <div class="dl-group-body">
+                <label class="dl-field">
+                  <span class="dl-field-label">Türü</span>
+                  <select class="sq-select" [ngModel]="typeFilter()" (ngModelChange)="setFilter(typeFilter, $event)"
+                    [class.is-set]="typeFilter() != null">
+                    <option [ngValue]="null">Tümü</option>
+                    @for (o of typeOptions; track o.value) {
+                      <option [ngValue]="o.value">{{ o.label }}</option>
+                    }
+                  </select>
+                </label>
+                <div class="dl-field-row">
+                  <label class="dl-field">
+                    <span class="dl-field-label">İvedilik</span>
+                    <select class="sq-select" [ngModel]="urgencyFilter()" (ngModelChange)="setFilter(urgencyFilter, $event)"
+                      [class.is-set]="urgencyFilter() != null">
+                      <option [ngValue]="null">Tümü</option>
+                      @for (o of urgencyOptions; track o.value) {
+                        <option [ngValue]="o.value">{{ o.label }}</option>
+                      }
+                    </select>
+                  </label>
+                  <label class="dl-field">
+                    <span class="dl-field-label">Gizlilik</span>
+                    <select class="sq-select" [ngModel]="securityFilter()" (ngModelChange)="setFilter(securityFilter, $event)"
+                      [class.is-set]="securityFilter() != null">
+                      <option [ngValue]="null">Tümü</option>
+                      @for (o of securityOptions; track o.value) {
+                        <option [ngValue]="o.value">{{ o.label }}</option>
+                      }
+                    </select>
+                  </label>
+                </div>
+              </div>
+            </fieldset>
+
+            <fieldset class="dl-group">
+              <legend class="dl-group-head">
+                <span class="dl-group-icon"><span class="material-symbols-outlined">alt_route</span></span>
+                <span class="dl-group-title">Dağıtım</span>
+                @if (groupCounts().routing) {
+                  <span class="dl-group-count">{{ groupCounts().routing }}</span>
+                }
+              </legend>
+              <div class="dl-group-body">
+                @if (!isBirimEvrakSorumlusu()) {
+                  <label class="dl-field">
+                    <span class="dl-field-label">Nereden</span>
+                    <select class="sq-select" [ngModel]="departmentFilter()" (ngModelChange)="setFilter(departmentFilter, $event)"
+                      [class.is-set]="!!departmentFilter()">
+                      <option [ngValue]="null">Tüm birimler</option>
+                      @for (o of departmentOptions(); track o.id) {
+                        <option [ngValue]="o.id">{{ o.label }}</option>
+                      }
+                    </select>
+                  </label>
+                }
+                <!-- Nereye: alıcı adlarında geçen metne göre süzer -->
+                <label class="dl-field">
+                  <span class="dl-field-label">Nereye</span>
+                  <span class="dl-input-wrap">
+                    <input type="text" class="sq-select dl-input" placeholder="Tüm alıcılar" autocomplete="off"
+                      [ngModel]="toFilter()" (ngModelChange)="setFilter(toFilter, $event ?? '')"
+                      [class.is-set]="!!toFilter().trim()" />
+                    @if (toFilter()) {
+                      <button type="button" class="dl-input-clear" title="Temizle" aria-label="Nereye süzgecini temizle"
+                        (click)="setFilter(toFilter, '')">
+                        <span class="material-symbols-outlined">close</span>
+                      </button>
+                    }
+                  </span>
+                </label>
+              </div>
+            </fieldset>
+
+            <fieldset class="dl-group">
+              <legend class="dl-group-head">
+                <span class="dl-group-icon"><span class="material-symbols-outlined">calendar_month</span></span>
+                <span class="dl-group-title">Belge Tarihi</span>
+                @if (groupCounts().date) {
+                  <span class="dl-group-count">{{ groupCounts().date }}</span>
+                }
+              </legend>
+              <div class="dl-group-body">
+                <div class="dl-presets" role="group" aria-label="Hazır tarih aralıkları">
+                  @for (p of datePresets; track p.key) {
+                    <button type="button" class="dl-preset" [class.is-active]="activeDatePreset() === p.key"
+                      (click)="setDatePreset(p.key)">{{ p.label }}</button>
+                  }
+                </div>
+                <div class="dl-field-row">
+                  <label class="dl-field">
+                    <span class="dl-field-label">Başlangıç</span>
+                    <input type="date" class="sq-select" [ngModel]="dateFrom()" (ngModelChange)="setFilter(dateFrom, $event || '')"
+                      [class.is-set]="!!dateFrom()" [attr.max]="dateTo() || null" />
+                  </label>
+                  <label class="dl-field">
+                    <span class="dl-field-label">Bitiş</span>
+                    <input type="date" class="sq-select" [ngModel]="dateTo()" (ngModelChange)="setFilter(dateTo, $event || '')"
+                      [class.is-set]="!!dateTo()" [attr.min]="dateFrom() || null" />
+                  </label>
+                </div>
+              </div>
+            </fieldset>
+          </div>
+
+          <div class="dl-criteria-foot">
+            <span class="dl-criteria-summary">
+              @if (selectFilterCount()) {
+                <b>{{ selectFilterCount() }}</b> kriter uygulandı · <b>{{ filteredRows().length }}</b> evrak
+              } @else {
+                Kriter seçilmedi
+              }
+            </span>
+            <div class="dl-criteria-actions">
+              @if (selectFilterCount()) {
+                <button type="button" class="sq-link" (click)="clearCriteria()">
+                  <span class="material-symbols-outlined">filter_alt_off</span>Kriterleri temizle
+                </button>
+              }
+              <button type="button" class="sq-tool" (click)="filtersOpen.set(false)">
+                <span class="material-symbols-outlined">expand_less</span>Kapat
+              </button>
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+
+    <!-- Liste: Gelen Evraklar ile aynı sade tablo; ikincil işlemler satır sonundaki menüde -->
+    <div class="dl-table-wrap" [class.is-busy]="loading() && rows().length">
+      @if (loading() && !rows().length) {
+        <div class="sq-list">
+          @for (s of [1, 2, 3, 4, 5]; track s) {
+            <div class="sq-row is-skeleton"><span></span><span></span><span></span></div>
+          }
+        </div>
+      } @else if (loadFailed() && !rows().length) {
+        <div class="sq-empty is-error">
+          <span class="sq-empty-icon"><span class="material-symbols-outlined">cloud_off</span></span>
+          <div class="sq-empty-title">Giden evraklar alınamadı</div>
+          <div class="sq-empty-desc">Bağlantıyı kontrol edip yeniden deneyin.</div>
+          <button type="button" class="sq-tool" (click)="loadDocuments()">
+            <span class="material-symbols-outlined">refresh</span>Yeniden dene
+          </button>
+        </div>
+      } @else if (!filteredRows().length) {
+        <div class="sq-empty">
+          <span class="sq-empty-icon"><span class="material-symbols-outlined">outbox</span></span>
+          <div class="sq-empty-title">{{ emptyText().title }}</div>
+          <div class="sq-empty-desc">{{ emptyText().desc }}</div>
+          @if (hasActiveFilters()) {
+            <button type="button" class="sq-tool" (click)="clearFilters()">
+              <span class="material-symbols-outlined">filter_alt_off</span>Kriterleri temizle
+            </button>
+          }
+        </div>
+      } @else {
+        <table class="dl-table og-table">
+          <thead>
+            <tr>
+              <th scope="col" class="dl-col-no" [attr.aria-sort]="sortAria('no')">
+                <ng-container *ngTemplateOutlet="sortHead; context: { key: 'no', label: 'BELGE NO' }" />
+              </th>
+              <th scope="col" class="og-col-subject" [attr.aria-sort]="sortAria('subject')">
+                <ng-container *ngTemplateOutlet="sortHead; context: { key: 'subject', label: 'KONU' }" />
+              </th>
+              @if (!isBirimEvrakSorumlusu()) {
+                <th scope="col" class="og-col-from" [attr.aria-sort]="sortAria('from')">
+                  <ng-container *ngTemplateOutlet="sortHead; context: { key: 'from', label: 'NEREDEN' }" />
+                </th>
+              }
+              <th scope="col" class="og-col-to" [attr.aria-sort]="sortAria('to')">
+                <ng-container *ngTemplateOutlet="sortHead; context: { key: 'to', label: 'NEREYE' }" />
+              </th>
+              <th scope="col" class="dl-col-date" [attr.aria-sort]="sortAria('documentDate')">
+                <ng-container *ngTemplateOutlet="sortHead; context: { key: 'documentDate', label: 'BELGE TARİHİ' }" />
+              </th>
+              <th scope="col" class="dl-col-urgency" [attr.aria-sort]="sortAria('urgency')">
+                <ng-container *ngTemplateOutlet="sortHead; context: { key: 'urgency', label: 'İVEDİLİK' }" />
+              </th>
+              <th scope="col" class="dl-col-urgency" [attr.aria-sort]="sortAria('security')">
+                <ng-container *ngTemplateOutlet="sortHead; context: { key: 'security', label: 'GİZLİLİK' }" />
+              </th>
+              <th scope="col" class="dl-col-actions"><span class="visually-hidden">İşlemler</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of pagedRows(); track item.id) {
+              @let urgencyTier = urgencyDegreeBadgeClassMap[item.urgencyDegree!] || 'degree-tier-1';
+              <tr [class.is-attention]="isAttention(item)" [attr.data-tier]="urgencyTier">
+                <td class="dl-col-no">
+                  <div class="dl-no">{{ item.qrCode || '—' }}</div>
+                </td>
+                <td class="og-col-subject">
+                  <span class="dl-text" [class.is-empty]="!item.subject" [title]="item.subject || ''">{{ clip(item.subject) || 'Konu girilmemiş' }}</span>
+                </td>
+                @if (!isBirimEvrakSorumlusu()) {
+                  <td class="og-col-from">
+                    <span class="dl-text" [class.is-empty]="!item.departmentName" [title]="item.departmentTitle">{{ item.departmentName || '—' }}</span>
+                  </td>
+                }
+                <td class="og-col-to">
+                  <span class="dl-text dl-to" [class.is-empty]="!item.externalInstitutionName" [title]="item.recipientTitle">{{ clip(item.externalInstitutionName) || '—' }}</span>
+                </td>
+                <td class="dl-col-date">
+                  <span class="zl-date">
+                    <span class="material-symbols-outlined">calendar_today</span>
+                    {{ item.documentDate ? (item.documentDate | date:'dd.MM.yyyy') : '—' }}
+                  </span>
+                </td>
+                <td class="dl-col-urgency">
+                  <span class="degree-badge-circle urgency-badge dl-urgency-badge {{ urgencyTier }}"
+                    [title]="urgencyDegreeMap[item.urgencyDegree!] || 'İvedilik belirtilmemiş'">
+                    {{ urgencyDegreeInitialMap[item.urgencyDegree!] || '-' }}
+                  </span>
+                </td>
+                <td class="dl-col-urgency">
+                  <span class="degree-badge-circle security-badge dl-security-badge {{ securityDegreeBadgeClassMap[item.securityDegree!] || 'degree-tier-1' }}"
+                    [title]="securityDegreeMap[item.securityDegree!] || 'Gizlilik belirtilmemiş'">
+                    {{ securityDegreeInitialMap[item.securityDegree!] || '-' }}
+                  </span>
+                </td>
+                <td class="dl-col-actions">
+                  <div class="dl-actions">
+                    <!-- Zimmet geçmişi tüm roller için; Birim Evrak Sorumlusu zimmetleme ekranına gidemediğinden tek erişimi budur -->
+                    <button type="button" class="dl-btn dl-btn-icon" title="Zimmet Geçmişi" aria-label="Zimmet Geçmişi"
+                      (click)="openZimmetHistory(item)">
+                      <span class="material-symbols-outlined">history</span>
+                    </button>
+                    <button type="button" class="dl-icon-btn" title="Diğer işlemler" aria-haspopup="menu"
+                      [class.is-open]="menu()?.id === item.id" (click)="toggleMenu(item, $event)">
+                      <span class="material-symbols-outlined">more_horiz</span>
+                    </button>
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    </div>
+
+    <!-- Sıralanabilir sütun başlığı -->
+    <ng-template #sortHead let-key="key" let-label="label">
+      <button type="button" class="dl-sort" [class.is-active]="sortKey() === key"
+        [title]="label + ' sütununa göre sırala'" (click)="sortByColumn(key)">
+        {{ label }}
+        <span class="material-symbols-outlined">{{ sortIcon(key) }}</span>
+      </button>
     </ng-template>
-    <flexi-grid-column field="qrCode" title="Belge No" />
-    <flexi-grid-column field="documentTypeLabel" title="Türü" textAlign="left" width="100px"
-      filterType="select" [filterData]="documentTypeFilterData()">
-      <ng-template flexiGridCellTemplate let-item>
-        {{ item.documentTypeLabel }}
-      </ng-template>
-    </flexi-grid-column>
-    <flexi-grid-column field="documentDate" title="Tarihi" width="100px" filterType="date">
-      <ng-template flexiGridCellTemplate let-item>
-        {{ item.documentDate | date:'dd.MM.yyyy' }}
-      </ng-template>
-    </flexi-grid-column>
-    <flexi-grid-column field="securityDegreeLabel" title="Gizlilik Der." textAlign="center" width="110px"
-      filterType="select" [filterData]="securityDegreeFilterData()">
-      <ng-template flexiGridCellTemplate let-item>
-        <span class="degree-badge-circle security-badge {{ securityDegreeBadgeClassMap[item.securityDegree] || 'degree-tier-1' }}"
-          [title]="securityDegreeMap[item.securityDegree] || '-'">
-          <span class="material-symbols-outlined">{{ securityDegreeIconMap[item.securityDegree] || 'help' }}</span>
+
+    <!-- Satır menüsü: tablonun kaydırma alanına takılmaması için sabit konumda açılır -->
+    @if (menu(); as m) {
+      <div class="dl-menu" role="menu" [style.top.px]="m.top" [style.left.px]="m.left" (click)="$event.stopPropagation()">
+        @if (!isBirimEvrakSorumlusu()) {
+          <button type="button" role="menuitem" (click)="runMenu('zimmet')">
+            <span class="material-symbols-outlined">article_person</span>Zimmetleme
+          </button>
+        }
+        @if (m.item.source === 1) {
+          <button type="button" role="menuitem" (click)="runMenu('edit')">
+            <span class="material-symbols-outlined">edit_document</span>Güncelle
+          </button>
+        }
+        <button type="button" role="menuitem" class="og-menu-danger" (click)="runMenu('delete')">
+          <span class="material-symbols-outlined">delete</span>Sil
+        </button>
+      </div>
+    }
+
+    <!-- Sayfalama: sayfa başına 10 evrak; tek sayfada da kayıt aralığı görünür -->
+    @if (filteredRows().length) {
+      <nav class="dl-pager" aria-label="Sayfalama">
+        <span class="dl-pager-range">
+          Toplam <b>{{ filteredRows().length }}</b> evraktan <b>{{ rangeStart() }}–{{ rangeEnd() }}</b> arası gösteriliyor
         </span>
-      </ng-template>
-    </flexi-grid-column>
-    <flexi-grid-column field="subject" title="Konu" textAlign="left" width="200px">
-      <ng-template flexiGridCellTemplate let-item>
-        {{ item.subject || '-' }}
-      </ng-template>
-    </flexi-grid-column>
-    <flexi-grid-column field="urgencyDegreeLabel" title="İvedilik" textAlign="center" width="90px"
-      filterType="select" [filterData]="urgencyDegreeFilterData()">
-      <ng-template flexiGridCellTemplate let-item>
-        <span class="degree-badge-circle urgency-badge {{ urgencyDegreeBadgeClassMap[item.urgencyDegree] || 'degree-tier-1' }}"
-          [title]="urgencyDegreeMap[item.urgencyDegree] || '-'">
-          {{ urgencyDegreeInitialMap[item.urgencyDegree] || '-' }}
-        </span>
-      </ng-template>
-    </flexi-grid-column>
-    <flexi-grid-column field="departmentName" title="Nereden" textAlign="left" width="150px"
-      [visible]="!isBirimEvrakSorumlusu()"
-      filterType="select" [filterData]="departmentFilterData()">
-      <ng-template flexiGridCellTemplate let-item>
-        <span class="outgoing-recipient-cell" [title]="item.departmentTitle">{{ item.departmentName }}</span>
-      </ng-template>
-    </flexi-grid-column>
-    <!-- Çoklu dağıtım: alıcılar virgülle ayrılmış tek satırda (iç birimler kısa adla);
-         üzerine gelince tam adlar listelenir. Birden fazla ad birleşik tutulduğundan seçim filtresi
-         yerine metin (içerir) filtresi kullanılır. -->
-    <flexi-grid-column field="externalInstitutionName" title="Nereye" textAlign="left" width="170px">
-      <ng-template flexiGridCellTemplate let-item>
-        <span class="outgoing-recipient-cell" [title]="item.recipientTitle">{{ item.externalInstitutionName }}</span>
-      </ng-template>
-    </flexi-grid-column>
-    <flexi-grid-column title="Zimmet" textAlign="center" width="96px" [visible]="!isBirimEvrakSorumlusu()" [filterable]="false" [sortable]="false">
-      <ng-template flexiGridCellTemplate let-item>
-        <flexi-button
-          btnIcon="article_person"
-          title="Zimmetleme"
-          btnColor="primary"
-          (click)="goToZimmet(item.id)">
-        </flexi-button>
-      </ng-template>
-    </flexi-grid-column>
-    <!-- Zimmet geçmişi tüm roller için görünür; Birim Evrak Sorumlusu zimmetleme ekranına gidemediğinden tek erişimi budur. -->
-    <flexi-grid-column title="Geçmiş" textAlign="center" width="70px" [filterable]="false" [sortable]="false">
-      <ng-template flexiGridCellTemplate let-item>
-        <flexi-button
-          btnIcon="history"
-          title="Zimmet Geçmişi"
-          btnColor="light"
-          (click)="openZimmetHistory(item)">
-        </flexi-button>
-      </ng-template>
-    </flexi-grid-column>
-    <flexi-grid-column title="" textAlign="center" width="80px" [filterable]="false" [sortable]="false">
-      <ng-template flexiGridCellTemplate let-item>
-        <flexi-button
-          *ngIf="item.source === 1"
-          btnIcon="expand_circle_right"
-          title="Giden Evrakı Güncelle"
-          btnColor="info"
-          (click)="goToEdit(item)">
-        </flexi-button>
-      </ng-template>
-    </flexi-grid-column>
-    <flexi-grid-column title="" textAlign="center" width="60px" [filterable]="false" [sortable]="false">
-      <ng-template flexiGridCellTemplate let-item>
-        <flexi-button
-          btnIcon="delete"
-          title="Taranmış Evrakı Sil"
-          btnColor="warning"
-          (click)="delete(item.id)">
-        </flexi-button>
-      </ng-template>
-    </flexi-grid-column>
-  </flexi-grid>
+        @if (pageCount() > 1) {
+          <div class="dl-pager-btns">
+            <button type="button" class="dl-pg" title="İlk sayfa" [disabled]="currentPage() === 1" (click)="goToPage(1)">
+              <span class="material-symbols-outlined">first_page</span>
+            </button>
+            <button type="button" class="dl-pg" title="Önceki sayfa" [disabled]="currentPage() === 1" (click)="goToPage(currentPage() - 1)">
+              <span class="material-symbols-outlined">chevron_left</span>
+            </button>
+            @if (pageNumbers()[0] > 1) {
+              <span class="dl-pg-gap">…</span>
+            }
+            @for (p of pageNumbers(); track p) {
+              <button type="button" class="dl-pg" [class.is-active]="p === currentPage()"
+                [attr.aria-current]="p === currentPage() ? 'page' : null" (click)="goToPage(p)">{{ p }}</button>
+            }
+            @if (pageNumbers()[pageNumbers().length - 1] < pageCount()) {
+              <span class="dl-pg-gap">…</span>
+            }
+            <button type="button" class="dl-pg" title="Sonraki sayfa" [disabled]="currentPage() === pageCount()" (click)="goToPage(currentPage() + 1)">
+              <span class="material-symbols-outlined">chevron_right</span>
+            </button>
+            <button type="button" class="dl-pg" title="Son sayfa" [disabled]="currentPage() === pageCount()" (click)="goToPage(pageCount())">
+              <span class="material-symbols-outlined">last_page</span>
+            </button>
+          </div>
+        }
+      </nav>
+    }
+  </section>
 </div>
 
 <!-- Zimmet Geçmişi Popup (tüm roller: evrakın mevcut ve geçmiş zimmetleri) -->

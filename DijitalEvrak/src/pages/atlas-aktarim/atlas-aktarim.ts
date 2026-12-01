@@ -12,9 +12,13 @@ import {
   AtlasTransferQueueItem,
   AtlasTransferService,
   AtlasTransferStatus,
+  ATLAS_LIVE_CONFIRM,
+  ATLAS_TEST_MODE_KEY,
   attemptOutcome,
+  isAtlasDuplicateError,
   utc
 } from '../../services/atlas-transfer';
+import { AppSettingsService } from '../../services/app-settings';
 import { incomingErrorMessage } from '../../services/incomingdocument';
 import { Common } from '../../services/common';
 
@@ -30,7 +34,8 @@ const POLL_RUNNING_MS = 5_000;
 const ATTEMPT_LIMITS = [50, 100, 200, 500];
 
 // Bunlardan biri kırmızıysa aktarım çalışmaz ya da paket hazırlanamaz; diğerleri bilgi amaçlı
-const CRITICAL_CHECKS = new Set(['Recipient', 'PhysicalDeliveryPdf']);
+// (AtlasTarget: seçili servisin — test / canlı — adresi tanımlı değil)
+const CRITICAL_CHECKS = new Set(['Recipient', 'PhysicalDeliveryPdf', 'AtlasTarget']);
 
 const DETAILS_STORAGE_KEY = 'atlasAktarim.detailsOpen';
 
@@ -50,15 +55,15 @@ const emptyTab = <T>(): TabState<T> => ({ rows: [], loading: false, error: null,
 
 /**
  * Atlas Aktarım: yayınlanan gelen evrakların EYP paketi olarak Atlas'a aktarımını izleme ve
- * müdahale ekranı (yalnızca yönetici). Üstte tek satırlık servis özeti (ayrıntılar aç/kapa) ve
- * kritik ön koşul uyarıları (GetStatus, yoklanır); altında sekme işlevi gören sayı kartları
- * (Sırada / Hatalı / Yayınlandı → Son Denemeler) ve seçili liste (açılınca ve işlemlerden sonra
- * yüklenir). Evrak numarasına tıklanınca aktarım detayı penceresi açılır.
+ * müdahale ekranı (yalnızca yönetici). Üstte tek satırlık durum kartı; hedef servis (Test / Canlı)
+ * ve teknik ayrıntılar "Ayarlar" altında aç/kapa (GetStatus, yoklanır). Altında sayılı sekmeler
+ * (Hatalı / Sırada / Geçmiş) ve seçili liste (açılınca ve işlemlerden sonra yüklenir). Evrak
+ * numarasına tıklanınca aktarım detayı penceresi açılır.
  */
 @Component({
   imports: [GenericModel, DatePipe, AtlasTransferDetail],
   templateUrl: './atlas-aktarim.html',
-  // Üst şerit ve sayı kartları (ad-*) Kontrol Paneli ile, rozet ve durumlar (aa-*) aktarım detayıyla ortak
+  // Üst şerit (ad-*) Kontrol Paneli ile, rozet ve durumlar (aa-*) aktarım detayıyla ortak
   styleUrls: [
     '../home/dashboard.css',
     '../../../components/atlas-transfer-detail/atlas-transfer-detail.css',
@@ -69,6 +74,7 @@ const emptyTab = <T>(): TabState<T> => ({ rows: [], loading: false, error: null,
 })
 export default class AtlasAktarim implements OnInit {
   readonly #service = inject(AtlasTransferService);
+  readonly #settings = inject(AppSettingsService);
   readonly #toast = inject(FlexiToastService);
   readonly #common = inject(Common);
   readonly #route = inject(ActivatedRoute);
@@ -78,6 +84,7 @@ export default class AtlasAktarim implements OnInit {
 
   readonly utc = utc;
   readonly outcome = attemptOutcome;
+  readonly isDuplicate = isAtlasDuplicateError;
 
   // ---- Durum (GetStatus) ----
   readonly status = signal<AtlasTransferStatus | null>(null);
@@ -113,8 +120,19 @@ export default class AtlasAktarim implements OnInit {
     return run.result.failed > 0 ? 'warn' : 'ok';
   });
 
+  /** Durum kartının başlığı: en önemli durum öne çıkar (engel > çalışıyor > son tur hatası > açık/kapalı). */
+  readonly health = computed<'blocked' | 'running' | 'lastRunError' | 'auto' | 'manual'>(() => {
+    const s = this.status();
+    if (this.failedChecks().length) return 'blocked';
+    if (s?.isRunning) return 'running';
+    if (this.lastRunTone() === 'error') return 'lastRunError';
+    return s?.autoTransferEnabled ? 'auto' : 'manual';
+  });
+
   // ---- Sekmeler ----
   readonly tab = signal<TransferTab>('sirada');
+  // Sekme bağlantıdan gelmediyse ve elle seçilmediyse, hatalı evrak varken Hatalı sekmesi açılır
+  #tabChosen = false;
   readonly queue = signal<TabState<AtlasTransferQueueItem>>(emptyTab());
   readonly failed = signal<TabState<AtlasTransferFailure>>(emptyTab());
   readonly attempts = signal<TabState<AtlasTransferAttempt>>(emptyTab());
@@ -128,6 +146,11 @@ export default class AtlasAktarim implements OnInit {
   // Yeniden sıraya alınmakta olan evraklar; istek sürerken satırın butonu pasiftir
   readonly retrying = signal<ReadonlySet<string>>(new Set());
 
+  // Test / Canlı geçişi: Canlı'ya geçmeden önce onay, istek sürerken düğme pasif
+  readonly liveConfirmOpen = signal(false);
+  readonly liveConfirmText = ATLAS_LIVE_CONFIRM;
+  readonly modeSaving = signal(false);
+
   // Evrak aktarım detayı ve "Nasıl çalışır?" pencereleri
   readonly selectedDocumentId = signal<string | null>(null);
   readonly infoOpen = signal(false);
@@ -138,7 +161,10 @@ export default class AtlasAktarim implements OnInit {
 
   ngOnInit(): void {
     const requested = this.#route.snapshot.queryParamMap.get('tab') as TransferTab | null;
-    if (requested && TABS.includes(requested)) this.tab.set(requested);
+    if (requested && TABS.includes(requested)) {
+      this.tab.set(requested);
+      this.#tabChosen = true;
+    }
 
     // Tarayıcı sekmesi arka plandayken yoklama durur, öne gelince hemen yenilenir
     const onVisibility = () => {
@@ -165,8 +191,10 @@ export default class AtlasAktarim implements OnInit {
     this.statusLoading.set(true);
     this.#statusSub = this.#service.getStatus().subscribe({
       next: s => {
+        const first = this.status() === null;
         const wasRunning = this.status()?.isRunning ?? false;
         this.status.set(s);
+        if (first && !this.#tabChosen && this.tab() === 'sirada' && s.counts.failed > 0) this.selectTab('hatali');
         this.statusError.set(null);
         this.statusLoading.set(false);
         this.lastUpdated.set(new Date());
@@ -214,6 +242,7 @@ export default class AtlasAktarim implements OnInit {
   // ---------- Sekmeler ----------
 
   selectTab(tab: TransferTab): void {
+    this.#tabChosen = true;
     if (this.tab() !== tab) {
       this.tab.set(tab);
       // Bağlantı paylaşılabilsin ve geri tuşu sekmeyi korusun
@@ -272,6 +301,42 @@ export default class AtlasAktarim implements OnInit {
         this.#toast.showToast('Atlas aktarımı çalıştırılamadı',
           incomingErrorMessage(err, 'Aktarım turu çalıştırılamadı.'), 'error');
         this.loadStatus();
+      }
+    });
+  }
+
+  /** Test / Canlı düğmesi; Canlı'ya geçiş onaydan sonra yapılır. */
+  selectMode(test: boolean): void {
+    const current = this.status()?.testMode;
+    if (current === undefined || current === test || this.modeSaving()) return;
+    if (!test) {
+      this.liveConfirmOpen.set(true);
+      return;
+    }
+    this.#saveMode(true);
+  }
+
+  confirmLive(): void {
+    this.liveConfirmOpen.set(false);
+    this.#saveMode(false);
+  }
+
+  #saveMode(test: boolean): void {
+    const userId = this.#common.user()?.id;
+    if (!userId) return;
+    this.modeSaving.set(true);
+    this.#settings.update(ATLAS_TEST_MODE_KEY, test ? 'true' : 'false', userId).subscribe({
+      next: () => {
+        this.modeSaving.set(false);
+        this.#toast.showToast('Hedef servis değişti',
+          test ? 'Paketler bir sonraki turdan itibaren test servisinde kontrol edilecek.'
+            : 'Paketler bir sonraki turdan itibaren Atlas\'a kaydedilecek.', 'success');
+        this.loadStatus();
+      },
+      error: err => {
+        this.modeSaving.set(false);
+        this.#toast.showToast('Hedef servis değiştirilemedi',
+          incomingErrorMessage(err, 'Ayar kaydedilemedi, lütfen tekrar deneyin.'), 'error');
       }
     });
   }

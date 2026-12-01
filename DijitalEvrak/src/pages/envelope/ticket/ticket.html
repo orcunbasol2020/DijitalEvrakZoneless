@@ -146,10 +146,6 @@
                         <div class="zarf-hero-no">{{ previewEnvelope.envelopeNo || '-' }}</div>
                     </div>
                     <div class="zarf-hero-meta">
-                        <span class="envelope-status-pill {{ envelopeStatusClass }}">
-                            <span class="envelope-status-dot"></span>
-                            {{ envelopeStatusLabel }}
-                        </span>
                         <span class="zarf-hero-chip" *ngIf="previewEnvelope.createdDate">
                             <span class="material-symbols-outlined">event</span>
                             {{ previewEnvelope.createdDate | date:'dd.MM.yyyy' }}
@@ -166,7 +162,6 @@
                         <div class="zarf-tile-body">
                             <div class="zarf-tile-label">GİDECEĞİ YER</div>
                             <div class="zarf-tile-value">{{ targetNameOf(previewEnvelope) || '-' }}</div>
-                            <div class="zarf-tile-meta">{{ targetKindLabels[previewTargetKind] }}</div>
                         </div>
                     </div>
 
@@ -175,7 +170,7 @@
                             <span class="material-symbols-outlined">apartment</span>
                         </div>
                         <div class="zarf-tile-body">
-                            <div class="zarf-tile-label">{{ previewTargetKind === 'department' ? 'ALT BİRİM / DİKKATİNE' : 'İLGİLİ BİRİM' }}</div>
+                            <div class="zarf-tile-label">{{ previewTargetKind === 'department' ? 'ALT BİRİM / DİKKATİNE' : 'ALICI BİRİM/KİŞİ' }}</div>
                             @if (envelopeEditing) {
                                 <input type="text" class="form-control form-control-sm zarf-tile-input"
                                     [(ngModel)]="envelopeEditForm.unitName"
@@ -290,9 +285,6 @@
                             {{ qrActive ? 'Okumaya Hazır' : 'Pasif' }}
                         </span>
                     </div>
-                    <div class="scan-hero-hint">
-                        QR kodu okuyucu ile okutabilir ya da numarayı elle yazıp Enter'a basabilirsiniz.
-                    </div>
                 </div>
 
                 <!-- Zarftaki evraklar -->
@@ -379,19 +371,67 @@
             </button>
         </div>
         <div class="modal-body gradient-bg align-items-center">
-            <app-envelope-label
-                printId="print-area"
-                [envelopeNo]="previewEnvelope.envelopeNo"
-                [receiverName]="targetNameOf(previewEnvelope)"
-                [receiverKind]="previewTargetKind"
-                [unitName]="previewEnvelope.unitName"
-                [address]="previewEnvelope.address"
-                [senderDepartment]="user()?.departmentName"
-                [documentCount]="documents.length"
-                [date]="previewEnvelope.createdDate">
-            </app-envelope-label>
+            <!-- Yazıcıya giden 80 × 40 mm belgenin kendisi: Ayarlar'daki değişiklik baskıyla birebir görünür -->
+            <div class="label-print-stage">
+                @if (labelPreviewHtml(); as html) {
+                    <iframe #labelFrame class="label-print-frame" title="Etiket baskı önizlemesi"
+                        [srcdoc]="html" (load)="onLabelPreviewLoad(labelFrame)"></iframe>
+                }
+            </div>
+
+            <!-- Ayarlar: uzun ad / adres etikete sığsın diye -->
+            @if (labelSettingsOpen()) {
+                <div class="label-settings">
+                    <label class="label-settings-row form-check form-switch m-0">
+                        <input class="form-check-input" type="checkbox" role="switch"
+                            [checked]="labelSettings().showReceiverTitle"
+                            (change)="toggleReceiverTitle($any($event.target).checked)">
+                        <span class="form-check-label">"Alıcı" başlığı görünsün</span>
+                    </label>
+
+                    <div class="label-settings-row">
+                        <span>Alıcı adı yazı boyu</span>
+                        <div class="label-stepper">
+                            <button type="button" title="Küçült" [disabled]="labelSettings().nameSize <= labelFontMin"
+                                (click)="changeLabelFont('nameSize', -1)">
+                                <span class="material-symbols-outlined">remove</span>
+                            </button>
+                            <span class="label-stepper-value">{{ labelSettings().nameSize }} pt</span>
+                            <button type="button" title="Büyüt" [disabled]="labelSettings().nameSize >= labelFontMax"
+                                (click)="changeLabelFont('nameSize', 1)">
+                                <span class="material-symbols-outlined">add</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="label-settings-row">
+                        <span>Adres yazı boyu</span>
+                        <div class="label-stepper">
+                            <button type="button" title="Küçült" [disabled]="labelSettings().addressSize <= labelFontMin"
+                                (click)="changeLabelFont('addressSize', -1)">
+                                <span class="material-symbols-outlined">remove</span>
+                            </button>
+                            <span class="label-stepper-value">{{ labelSettings().addressSize }} pt</span>
+                            <button type="button" title="Büyüt" [disabled]="labelSettings().addressSize >= labelFontMax"
+                                (click)="changeLabelFont('addressSize', 1)">
+                                <span class="material-symbols-outlined">add</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <button type="button" class="label-settings-reset" (click)="resetLabelSettings()">
+                        <span class="material-symbols-outlined">restart_alt</span>
+                        Varsayılana dön
+                    </button>
+                </div>
+            }
         </div>
         <div class="modal-footer">
+            <button type="button" class="btn btn-outline-secondary d-flex align-items-center gap-1 me-auto"
+                [class.active]="labelSettingsOpen()" (click)="labelSettingsOpen.set(!labelSettingsOpen())">
+                <span class="material-symbols-outlined" style="font-size: 18px;">tune</span>
+                Ayarlar
+            </button>
             <button class="btn btn-secondary" (click)="closeLabelPreview()">Kapat</button>
             <button class="qr-manual-btn d-flex align-items-center gap-1" (click)="directPrint()">
                 <span class="material-symbols-outlined" style="font-size: 18px;">print</span>

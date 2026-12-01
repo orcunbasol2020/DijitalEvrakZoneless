@@ -1,4 +1,4 @@
-/* Atlas Aktarım: üst şerit ve sayı kartları Kontrol Paneli'nden (ad-*), rozet ve boş/hata
+/* Atlas Aktarım: üst şerit Kontrol Paneli'nden (ad-*), rozet ve boş/hata
    durumları aktarım detayından (aa-*, atlas-transfer-detail.css), tablo Yüksek Öncelikli
    Evraklar ile aynı (orders-table + attention-row, styles.css). Burada yalnızca bu sayfaya
    özgü parçalar var. */
@@ -11,93 +11,190 @@
     color: #fff;
 }
 
-/* ---------- Ön koşul uyarısı ---------- */
-.aa-alert {
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-    margin-bottom: 12px;
-    padding: 12px 16px;
-    border-radius: 12px;
-    font-size: 13px;
-    line-height: 1.45;
-    color: #991b1b;
-    background: #fef2f2;
-    border: 1px solid #fecaca;
-}
-
-.aa-alert .material-symbols-outlined {
-    flex: 0 0 auto;
-    font-size: 20px;
-}
-
-.aa-alert + .ad-stats,
-.aa-alert + .aa-summary {
-    margin-top: 8px;
-}
-
-/* ---------- Servis özeti (tek satır) + aç/kapa ayrıntılar ---------- */
-.aa-summary {
+/* ---------- Durum kartı: tek satır durum cümlesi + Ayarlar ---------- */
+.aa-health {
+    --aa-tone: #64748b;
+    --aa-tone-bg: #f1f5f9;
     padding: 0;
     overflow: hidden;
+    border-left: 4px solid var(--aa-tone) !important;
 }
 
-.aa-summary-bar {
+.aa-health.is-auto         { --aa-tone: #16a34a; --aa-tone-bg: #dcfce7; }
+.aa-health.is-running      { --aa-tone: #0284c7; --aa-tone-bg: #e0f2fe; }
+.aa-health.is-lastRunError { --aa-tone: #d97706; --aa-tone-bg: #fef3c7; }
+.aa-health.is-blocked      { --aa-tone: #dc2626; --aa-tone-bg: #fee2e2; }
+
+.aa-health-row {
     display: flex;
     align-items: center;
-    gap: 12px;
-    padding: 10px 14px 10px 16px;
+    gap: 14px;
+    padding: 14px 16px;
 }
 
-.aa-summary-main {
+.aa-health-icon {
+    flex: 0 0 auto;
+    display: grid;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    color: var(--aa-tone);
+    background: var(--aa-tone-bg);
+}
+
+.aa-health-icon .material-symbols-outlined {
+    font-size: 24px;
+}
+
+.aa-health-text {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.aa-health-title {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
-    gap: 8px 18px;
-    min-width: 0;
-    flex: 1 1 auto;
+    gap: 10px;
+    font-size: 15px;
+    font-weight: 700;
+    color: #0f172a;
 }
 
-.aa-summary-item {
-    display: inline-flex;
-    align-items: baseline;
-    gap: 6px;
+.aa-health-sub {
+    margin-top: 2px;
     font-size: 13px;
-    color: #0f172a;
+    color: #64748b;
     font-variant-numeric: tabular-nums;
 }
 
-.aa-summary-key {
+.aa-health-reason {
+    display: block;
+}
+
+.aa-health.is-blocked .aa-health-title,
+.aa-health.is-blocked .aa-health-sub {
+    color: #b91c1c;
+}
+
+.aa-hint {
+    margin-top: 4px;
     font-size: 12px;
     color: #64748b;
 }
 
+.aa-test-tag {
+    flex: 0 0 auto;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    color: #fff;
+    background: #d97706;
+}
+
+[data-theme="dark"] .aa-test-tag {
+    color: #1a202c;
+    background: #fbbf24;
+}
+
+.aa-mode-seg {
+    display: inline-flex;
+    gap: 2px;
+    padding: 2px;
+    border-radius: 8px;
+    background: #eef2f7;
+    border: 1px solid #e2e8f0;
+}
+
+.aa-mode-btn {
+    height: 28px;
+    padding: 0 18px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    font-size: 12px;
+    font-weight: 600;
+    color: #64748b;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease;
+}
+
+.aa-mode-btn:hover:not(.is-active):not(:disabled) { color: #0f172a; }
+.aa-mode-btn:disabled { cursor: default; opacity: 0.6; }
+
+.aa-mode-btn:focus-visible {
+    outline: 2px solid #0ea5e9;
+    outline-offset: 1px;
+}
+
+/* Test: amber (şeritle aynı), Canlı: yeşil */
+.aa-mode-btn.is-active { color: #fff; background: #d97706; }
+.aa-mode-btn.is-live.is-active { background: #15803d; }
+
+[data-theme="dark"] .aa-mode-seg {
+    background: rgba(148, 163, 184, 0.1);
+    border-color: rgba(148, 163, 184, 0.2);
+}
+
+[data-theme="dark"] .aa-mode-btn { color: #a0aec0; }
+[data-theme="dark"] .aa-mode-btn:hover:not(.is-active):not(:disabled) { color: #e2e8f0; }
+[data-theme="dark"] .aa-mode-btn.is-active { color: #1a202c; background: #fbbf24; }
+[data-theme="dark"] .aa-mode-btn.is-live.is-active { color: #052e16; background: #4ade80; }
+
+.modal-box.ship-modal.aa-confirm {
+    width: 460px;
+}
+
+.aa-confirm .ship-foot {
+    gap: 8px;
+}
+
+/* ---------- Ayarlar ve teknik ayrıntılar (aç/kapa) ---------- */
 .aa-toggle {
     flex: 0 0 auto;
+    position: relative;
     display: inline-flex;
     align-items: center;
-    gap: 2px;
-    padding: 4px 6px 4px 10px;
-    border: 0;
-    border-radius: 8px;
-    background: none;
-    font-size: 12.5px;
+    gap: 4px;
+    padding: 6px 6px 6px 10px;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    background: #fff;
+    font-size: 13px;
     font-weight: 600;
-    color: #0369a1;
+    color: #334155;
     cursor: pointer;
 }
 
 .aa-toggle:hover {
-    background: #f0f9ff;
+    background: #f8fafc;
 }
 
 .aa-toggle .material-symbols-outlined {
-    font-size: 20px;
+    font-size: 18px;
+}
+
+.aa-chevron {
     transition: transform 0.2s ease;
 }
 
-.aa-toggle .material-symbols-outlined.is-open {
+.aa-chevron.is-open {
     transform: rotate(180deg);
+}
+
+/* Kritik olmayan kontrol uyarısı var: ayrıntılara bakmaya değer */
+.aa-toggle-dot {
+    position: absolute;
+    top: -3px;
+    right: -3px;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #f59e0b;
+    border: 2px solid #fff;
 }
 
 .aa-details {
@@ -110,7 +207,7 @@
 
 .aa-details-grid {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 12px 20px;
     margin: 0;
 }
@@ -131,60 +228,6 @@
     font-variant-numeric: tabular-nums;
 }
 
-.aa-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 50%;
-    background: currentColor;
-}
-
-.aa-lastrun {
-    --aa-tone: #64748b;
-    display: flex;
-    align-items: flex-start;
-    gap: 10px;
-    padding: 10px 14px;
-    border-radius: 12px;
-    background: #f8fafc;
-    border: 1px solid #e7eaf0;
-    border-left: 3px solid var(--aa-tone);
-}
-
-.aa-lastrun > .material-symbols-outlined {
-    font-size: 20px;
-    color: var(--aa-tone);
-}
-
-.aa-lastrun-ok    { --aa-tone: #16a34a; }
-.aa-lastrun-warn  { --aa-tone: #d97706; }
-.aa-lastrun-error { --aa-tone: #dc2626; }
-.aa-lastrun-muted { --aa-tone: #94a3b8; }
-
-.aa-lastrun-body {
-    min-width: 0;
-}
-
-.aa-lastrun-head {
-    font-size: 12px;
-    font-weight: 600;
-    color: #475569;
-    font-variant-numeric: tabular-nums;
-}
-
-.aa-lastrun-msg {
-    margin-top: 2px;
-    font-size: 13px;
-    color: #1e293b;
-}
-
-.aa-lastrun-muted .aa-lastrun-msg {
-    color: #64748b;
-}
-
-.aa-lastrun-error .aa-lastrun-msg {
-    color: #b91c1c;
-}
-
 .aa-checks {
     display: flex;
     align-items: center;
@@ -200,51 +243,83 @@
     cursor: help;
 }
 
-/* ---------- Sayı kartları: aynı zamanda liste sekmeleri ---------- */
-.aa-stats {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    margin-bottom: 12px;
+/* ---------- Liste sekmeleri: sayılarıyla sade sekme çubuğu ---------- */
+.aa-tabs {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 0 12px;
+    border-bottom: 1px solid #eef2f7;
     scroll-margin-top: 16px;
 }
 
-.aa-stats .ad-stat.is-active {
-    border-color: #0ea5e9;
-    box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.14);
-}
-
-.aa-stats button.ad-stat {
-    width: 100%;
-    font: inherit;
-    text-align: left;
+.aa-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: -1px;
+    padding: 14px 12px 12px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: none;
+    font-size: 14px;
+    font-weight: 600;
+    color: #64748b;
     cursor: pointer;
 }
 
-.aa-stats button.ad-stat:focus-visible {
+.aa-tab:hover {
+    color: #0f172a;
+}
+
+.aa-tab.is-active {
+    color: #0369a1;
+    border-bottom-color: #0369a1;
+}
+
+.aa-tab:focus-visible {
     outline: 2px solid rgba(14, 165, 233, 0.5);
-    outline-offset: 2px;
+    outline-offset: -2px;
+    border-radius: 6px;
 }
 
-.aa-stats .ad-stat.is-alarm {
-    border-color: #fecaca;
-    background: #fff7f7;
+.aa-count {
+    min-width: 22px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    text-align: center;
+    color: #475569;
+    background: #eef2f7;
+    font-variant-numeric: tabular-nums;
 }
 
-.aa-stats .ad-stat.is-alarm .ad-stat-value {
-    color: #b91c1c;
+.aa-count.is-alarm {
+    color: #fff;
+    background: #dc2626;
 }
 
-.aa-stats .ad-stat.is-alarm .ad-stat-icon {
-    color: #b91c1c;
-    background: #fee2e2;
-    border-color: #fecaca;
-}
-
-.aa-stats .ad-stat.is-alarm.is-active {
-    border-color: #f87171;
-    box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.14);
+.aa-tabs-hint {
+    margin-left: auto;
+    padding: 0 6px;
+    font-size: 12.5px;
+    color: #64748b;
 }
 
 /* ---------- Tablolar ---------- */
+.aa-meta {
+    display: block;
+    margin-top: 4px;
+    font-size: 12px;
+}
+
+.aa-queue-error {
+    max-width: 480px;
+    font-size: 12px;
+    color: #b45309;
+}
 /* Ana bilgi üstte, ikincil bilgi (zaman, deneme no) altında küçük */
 .aa-stack {
     display: flex;
@@ -315,6 +390,25 @@
     min-width: 240px;
     max-width: 420px;
     font-size: 13px;
+}
+
+/* Hatalı sekmesinde 409: Yeniden Dene'den önce Atlas'ta bakılmalı */
+.aa-dup-hint {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 4px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #b45309;
+}
+
+.aa-dup-hint .material-symbols-outlined {
+    font-size: 15px;
+}
+
+[data-theme="dark"] .aa-dup-hint {
+    color: #fcd34d;
 }
 
 /* Uzun hata metni iki satırda kesilir, tamamı title'da */
@@ -423,9 +517,9 @@
 }
 
 /* ---------- Dar ekran ---------- */
-@media (max-width: 1199.98px) {
+@media (max-width: 991.98px) {
     .aa-details-grid {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+        grid-template-columns: minmax(0, 1fr);
     }
 }
 
@@ -439,17 +533,17 @@
         flex-wrap: wrap;
     }
 
-    .aa-summary-bar {
-        align-items: flex-start;
+    .aa-health-row {
+        flex-wrap: wrap;
+    }
+
+    .aa-tabs-hint {
+        flex-basis: 100%;
+        margin: 0 0 10px;
     }
 }
 
 @media (max-width: 575.98px) {
-    .aa-details-grid,
-    .aa-stats {
-        grid-template-columns: minmax(0, 1fr);
-    }
-
     .aa-info-dl > div {
         grid-template-columns: minmax(0, 1fr);
         gap: 2px;
@@ -457,65 +551,72 @@
 }
 
 /* ---------- Koyu tema ---------- */
-[data-theme="dark"] .aa-alert {
+[data-theme="dark"] .aa-health { --aa-tone-bg: rgba(148, 163, 184, 0.14); }
+[data-theme="dark"] .aa-health.is-auto         { --aa-tone: #4ade80; --aa-tone-bg: rgba(74, 222, 128, 0.14); }
+[data-theme="dark"] .aa-health.is-running      { --aa-tone: #38bdf8; --aa-tone-bg: rgba(56, 189, 248, 0.14); }
+[data-theme="dark"] .aa-health.is-lastRunError { --aa-tone: #fbbf24; --aa-tone-bg: rgba(251, 191, 36, 0.14); }
+[data-theme="dark"] .aa-health.is-blocked      { --aa-tone: #f87171; --aa-tone-bg: rgba(248, 113, 113, 0.14); }
+
+[data-theme="dark"] .aa-health.is-blocked .aa-health-title,
+[data-theme="dark"] .aa-health.is-blocked .aa-health-sub,
+[data-theme="dark"] .aa-queue-error {
     color: #fca5a5;
-    background: rgba(239, 68, 68, 0.1);
-    border-color: rgba(248, 113, 113, 0.35);
 }
 
-[data-theme="dark"] .aa-summary-key,
-[data-theme="dark"] .aa-lastrun-head {
+[data-theme="dark"] .aa-health-sub,
+[data-theme="dark"] .aa-hint,
+[data-theme="dark"] .aa-tabs-hint {
     color: #cbd5e1;
 }
 
-[data-theme="dark"] .aa-summary-item,
+[data-theme="dark"] .aa-health-title,
 [data-theme="dark"] .aa-details-grid dd,
-[data-theme="dark"] .aa-lastrun-msg,
 [data-theme="dark"] .aa-info-body h6 {
     color: #e2e8f0;
 }
 
-[data-theme="dark"] .aa-details {
-    border-top-color: #4a5568;
+[data-theme="dark"] .aa-details,
+[data-theme="dark"] .aa-tabs {
+    border-color: #4a5568;
 }
 
 [data-theme="dark"] .aa-toggle {
-    color: #7dd3fc;
+    color: #e2e8f0;
+    background: transparent;
+    border-color: #4a5568;
 }
 
 [data-theme="dark"] .aa-toggle:hover {
-    background: rgba(125, 211, 252, 0.1);
+    background: rgba(148, 163, 184, 0.1);
 }
 
-[data-theme="dark"] .aa-stats .ad-stat.is-active {
-    border-color: #38bdf8;
-    box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.18);
+[data-theme="dark"] .aa-toggle-dot {
+    border-color: #2d3748;
 }
 
-[data-theme="dark"] .aa-lastrun {
-    background: rgba(148, 163, 184, 0.06);
-    border-color: #4a5568;
-    border-left-color: var(--aa-tone);
+[data-theme="dark"] .aa-tab {
+    color: #a0aec0;
 }
 
-[data-theme="dark"] .aa-lastrun-error .aa-lastrun-msg {
-    color: #fca5a5;
+[data-theme="dark"] .aa-tab:hover {
+    color: #e2e8f0;
 }
 
-[data-theme="dark"] .aa-stats .ad-stat.is-alarm {
-    border-color: rgba(248, 113, 113, 0.4);
-    background: rgba(239, 68, 68, 0.08);
+[data-theme="dark"] .aa-tab.is-active {
+    color: #7dd3fc;
+    border-bottom-color: #7dd3fc;
 }
 
-[data-theme="dark"] .aa-stats .ad-stat.is-alarm .ad-stat-value {
-    color: #fca5a5;
+[data-theme="dark"] .aa-count {
+    color: #cbd5e1;
+    background: rgba(148, 163, 184, 0.16);
 }
 
-[data-theme="dark"] .aa-stats .ad-stat.is-alarm .ad-stat-icon {
-    color: #fca5a5;
-    background: rgba(239, 68, 68, 0.14);
-    border-color: rgba(248, 113, 113, 0.35);
+[data-theme="dark"] .aa-count.is-alarm {
+    color: #1a202c;
+    background: #f87171;
 }
+
 
 [data-theme="dark"] .aa-doc-link {
     color: #7dd3fc;

@@ -244,6 +244,87 @@
     color: #7f1d1d;
 }
 
+/* 409: evrak numarası Atlas'ta kullanılıyor */
+.aa-dup-warning,
+.aa-mapping-note {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    font-size: 12.5px;
+    line-height: 1.45;
+}
+
+.aa-dup-warning {
+    padding: 10px 12px;
+    border-radius: 12px;
+    color: #92400e;
+    background: #fffbeb;
+    border: 1px solid #fde68a;
+}
+
+.aa-mapping-note {
+    color: #64748b;
+    font-size: 12px;
+}
+
+.aa-dup-warning .material-symbols-outlined,
+.aa-mapping-note .material-symbols-outlined {
+    flex: 0 0 auto;
+    font-size: 17px;
+}
+
+[data-theme="dark"] .aa-dup-warning {
+    color: #fcd34d;
+    background: rgba(245, 158, 11, 0.1);
+    border-color: rgba(252, 211, 77, 0.35);
+}
+
+[data-theme="dark"] .aa-mapping-note {
+    color: #94a3b8;
+}
+
+/* Atlas'ta Doğrula sonucu: renkler aa-badge-* ton değişkenlerinden */
+.aa-validation {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: var(--aa-fg);
+    background: var(--aa-bg);
+    border: 1px solid var(--aa-bd);
+}
+
+.aa-validation-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.aa-validation-head .material-symbols-outlined {
+    font-size: 18px;
+}
+
+.aa-validation-sim {
+    font-weight: 600;
+    opacity: 0.8;
+}
+
+.aa-validation-errors {
+    margin: 0;
+    padding-left: 20px;
+    overflow-wrap: anywhere;
+}
+
+.aa-validation-note,
+.aa-validation-meta {
+    font-size: 12px;
+    opacity: 0.85;
+}
+
 .aa-section {
     display: flex;
     flex-direction: column;

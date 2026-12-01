@@ -5,11 +5,17 @@ import {
   Component,
   signal,
   ViewEncapsulation,
+  DestroyRef,
   computed,
   inject,
-  HostListener
+  HostListener,
+  viewChild,
+  ElementRef
 } from '@angular/core';
-import { Router } from '@angular/router';
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
+import { firstValueFrom } from 'rxjs';
+import { isPdfBlob, pdfObjectUrl } from '../../services/pdf-blob';
+import { ActivatedRoute, Router } from '@angular/router';
 import GenericModel from '../../../components/generic-model/generic-model';
 import { CommonModule } from '@angular/common';
 import { FlexiToastService } from 'flexi-toast';
@@ -18,7 +24,7 @@ import { httpResource } from '@angular/common/http';
 import { IncomingDocumentService } from '../../services/incomingdocument';
 import { IncomingDocumentModel, incomingRecipientNames, incomingRecipientsOf, summarizeRecipientNames } from '../../models/incoming-document/incoming-document.model';
 import { Common } from '../../services/common';
-import { SecurityDegreeLabels, SecurityDegreeIcons, SecurityDegreeBadgeClass } from '../../models/securitydegree.model';
+import { SecurityDegreeLabels, SecurityDegreeIcons, SecurityDegreeBadgeClass, SecurityDegreeInitials } from '../../models/securitydegree.model';
 import { UrgencyDegreeEnum, UrgencyDegreeLabels, UrgencyDegreeInitials, UrgencyDegreeBadgeClass } from '../../models/urgencydegree.model';
 import { DocumentTypeLabels } from '../../models/documenttype.model';
 import { actionRequiredBadgeClass, actionRequiredIcon, actionRequiredLabel } from '../../models/actionrequired.model';
@@ -29,6 +35,7 @@ import { DocumentAllocation } from '../../services/documentallocation';
 import { DocumentAllocationModel } from '../../models/documentallocation.model';
 import { AllocationStatusEnum, AllocationStatusLabels } from '../../models/allocationstatus.model';
 import { UploadDocumentModal } from '../../../components/upload-document-modal/upload-document-modal';
+import { DocNoCopyButton } from '../../../components/doc-no-copy-button/doc-no-copy-button';
 import { isPublished, isPublishFailed, isPublishing, isSentToPublish, publishStatusLabel } from '../../models/publishstatus.model';
 import { DocumentNumberUploadError, DocumentUploadFlow } from '../../services/document-upload-flow';
 import { DocumentTransaction } from '../../services/documenttransaction';
@@ -55,22 +62,24 @@ const OCR_STATUS_LABELS: Record<number, string> = {
 };
 
 const STATUS_DELIVERED = 3;
+const STATUS_PRE_RECORD = 1;
 
-// Yönetici listesi yalnızca yayına gönderilmiş evrakları gösterir (Yayınlandı / Aktarımda /
-// Aktarım Hatalı); ön kayıttaki ve kaydı tamamlanıp yayına gönderilmemiş evraklar listelenmez.
-type PublishView = 'all' | 'done' | 'progress' | 'failed';
+// Yönetici listesi tüm gelen evrakları gösterir. Yayına gönderilmemiş evrak iki aşamada olabilir:
+// Ön Kayıt (status 1) ya da Evrak Kayıt (kaydı sürüyor / tamamlandı, henüz yayına gönderilmedi).
+// Yayına gönderilmiş olanlar yayın durumuna göre ayrılır (Yayınlandı / Aktarımda / Aktarım Hatalı).
+type PublishView = 'all' | 'prerecord' | 'record' | 'done' | 'progress' | 'failed';
+
+function isPreRecord(d: IncomingDocumentModel): boolean {
+  return !isSentToPublish(d) && d.status === STATUS_PRE_RECORD;
+}
+
+function isInRecord(d: IncomingDocumentModel): boolean {
+  return !isSentToPublish(d) && d.status !== STATUS_PRE_RECORD;
+}
 type DeliveryView = 'all' | 'delivered' | 'undelivered';
-type SortKey = 'created' | 'no' | 'from' | 'to' | 'documentDate' | 'urgency' | 'security' | 'status' | 'delivery';
+type DateField = 'created' | 'document';
+type SortKey = 'created' | 'no' | 'from' | 'to' | 'documentDate' | 'urgency' | 'security' | 'delivery';
 type SortDir = 'asc' | 'desc';
-
-// "Sırala" seçimindeki hazır sıralamalar (değer: "anahtar:yön")
-const SORT_PRESETS: readonly { value: string; label: string }[] = [
-  { value: 'created:desc', label: 'En yeni kayıt' },
-  { value: 'created:asc', label: 'En eski kayıt' },
-  { value: 'documentDate:desc', label: 'Belge tarihi' },
-  { value: 'urgency:asc', label: 'Önceliğe göre' },
-  { value: 'no:asc', label: 'Evrak numarası' }
-];
 
 // İvedilik önceliği: dikkat sırası Yıldırım, Günlüdür, Çok Acele, Acele; ardından
 // İvedi Süreli ve Normal (Gelen Evraklar kuyruk görünümüyle aynı).
@@ -104,12 +113,13 @@ function toDateInput(d: Date): string {
 const PAGE_SIZE = 10;
 // Sayfalamada aynı anda gösterilen sayfa numarası düğmesi
 const PAGE_WINDOW = 5;
-const SUBJECT_WORD_LIMIT = 12;
+// Nereden / Nereye hücrelerinde gösterilen en fazla karakter
+const CELL_TEXT_LIMIT = 40;
 
 type DocumentRow = IncomingDocumentModel & { currentAssignmentUser?: string | null };
 
 /** Gelen Evraklar (yönetici): tüm gelen evrakların salt izleme listesi. İşleme Al / kilit yok;
- *  Detay evrakı her durumda Evrak Kayıt ekranında açar. Görünüm Gelen Evraklar kuyruk
+ *  Görüntüle evrakın PDF'ini pencerede gösterir; Evrak Kayıt ekranı oradan ve Evrak Bilgileri'nden açılır. Görünüm Gelen Evraklar kuyruk
  *  ekranıyla (scanlist) ortak sq- stillerini kullanır. */
 @Component({
   imports: [
@@ -117,7 +127,8 @@ type DocumentRow = IncomingDocumentModel & { currentAssignmentUser?: string | nu
     GenericModel,
     FormsModule,
     CommonModule,
-    UploadDocumentModal
+    UploadDocumentModal,
+    DocNoCopyButton
   ],
   templateUrl: './documentlist.html',
   // scanlist.css: Süreç ve Zimmet Geçmişi popup'ları (zh-, sp-); incoming-info-modal.css: Evrak Bilgileri (ei-);
@@ -152,6 +163,8 @@ export default class Documentlist {
 
   readonly securityDegreeMap: Record<number, string> = SecurityDegreeLabels;
   readonly securityDegreeIconMap: Record<number, string> = SecurityDegreeIcons;
+  /** Tablodaki gizlilik rozetinde baş harf (T, Ö, H, K, G, Ç, K) */
+  readonly securityDegreeInitialMap: Record<number, string> = SecurityDegreeInitials;
   readonly securityDegreeBadgeClassMap: Record<number, string> = SecurityDegreeBadgeClass;
   readonly urgencyDegreeMap: Record<number, string> = UrgencyDegreeLabels;
   readonly urgencyDegreeInitialMap: Record<number, string> = UrgencyDegreeInitials;
@@ -209,6 +222,12 @@ export default class Documentlist {
     return this.toNames(d, false).join('\n');
   }
 
+  // Nereden / Nereye hücrelerinde CELL_TEXT_LIMIT karakterden sonrası "…"; tamamı title'da
+  clip(text: string | null | undefined): string {
+    const value = (text ?? '').trim();
+    return value.length > CELL_TEXT_LIMIT ? value.slice(0, CELL_TEXT_LIMIT).trimEnd() + '…' : value;
+  }
+
   // ---- Süzgeçler ----
   readonly search = signal('');
   readonly urgencyFilter = signal<number | null>(null);
@@ -254,7 +273,16 @@ export default class Documentlist {
   readonly deliveryFilter = signal<DeliveryView>('all');
   readonly dateFrom = signal('');
   readonly dateTo = signal('');
+  // Tarih aralığının uygulandığı alan: kayıt tarihi (createdDate) ya da belge tarihi (documentDate).
+  // Ön kayıtta belge tarihi girilmediği için varsayılan kayıt tarihidir.
+  readonly dateField = signal<DateField>('created');
+  readonly dateFieldOptions: readonly { value: DateField; label: string }[] = [
+    { value: 'created', label: 'Kayıt Tarihi' },
+    { value: 'document', label: 'Belge Tarihi' }
+  ];
   readonly publishFilter = signal<PublishView>('all');
+  /** Listenin üstündeki Durum süzgeci; gizliyken publishFilter hep 'all' kalır */
+  readonly statusFilterVisible = false;
   readonly page = signal(1);
   readonly filtersOpen = signal(false);
 
@@ -273,6 +301,7 @@ export default class Documentlist {
     const from = this.dateFrom() ? new Date(this.dateFrom() + 'T00:00:00').getTime() : null;
     const to = this.dateTo() ? new Date(this.dateTo() + 'T23:59:59').getTime() : null;
     const publish = this.publishFilter();
+    const byCreated = this.dateField() === 'created';
 
     const rows = this.documents().filter(d => {
       if (urgency != null && d.urgencyDegree !== urgency) return false;
@@ -285,11 +314,14 @@ export default class Documentlist {
       if (delivery === 'delivered' && d.status !== STATUS_DELIVERED) return false;
       if (delivery === 'undelivered' && d.status === STATUS_DELIVERED) return false;
       if (from != null || to != null) {
-        const t = d.documentDate ? new Date(d.documentDate).getTime() : NaN;
+        const value = byCreated ? d.createdDate : d.documentDate;
+        const t = value ? new Date(value).getTime() : NaN;
         if (isNaN(t)) return false;
         if (from != null && t < from) return false;
         if (to != null && t > to) return false;
       }
+      if (publish === 'prerecord' && !isPreRecord(d)) return false;
+      if (publish === 'record' && !isInRecord(d)) return false;
       if (publish === 'done' && !isPublished(d)) return false;
       if (publish === 'progress' && !isPublishing(d)) return false;
       if (publish === 'failed' && !isPublishFailed(d)) return false;
@@ -321,10 +353,10 @@ export default class Documentlist {
     date: this.dateFrom() || this.dateTo() ? 1 : 0
   }));
 
-  readonly deliveryOptions: readonly { value: DeliveryView; label: string; tone?: 'ok' | 'wait' }[] = [
-    { value: 'all', label: 'Tümü' },
-    { value: 'delivered', label: 'Teslim edildi', tone: 'ok' },
-    { value: 'undelivered', label: 'Teslim bekliyor', tone: 'wait' }
+  readonly deliveryOptions: readonly { value: DeliveryView; label: string; tone?: 'ok' | 'wait'; hint: string }[] = [
+    { value: 'all', label: 'Tümü', hint: 'Tüm evrakları göster' },
+    { value: 'delivered', label: 'Teslim edildi', tone: 'ok', hint: 'Birime teslim edilen evraklar' },
+    { value: 'undelivered', label: 'Aktarımda', tone: 'wait', hint: 'Aktarım kuyruğundaki evraklar' }
   ];
 
   // ---- Hazır belge tarihi aralıkları ----
@@ -402,7 +434,7 @@ export default class Documentlist {
 
   readonly emptyText = computed(() => {
     if (this.hasActiveFilters()) return { title: 'Kriterlere uyan evrak yok', desc: 'Arama metnini ya da kriterleri değiştirip yeniden deneyin.' };
-    return { title: 'Yayınlanan evrak yok', desc: 'Yayına gönderilen evraklar burada görünür.' };
+    return { title: 'Gelen evrak yok', desc: 'Kaydedilen gelen evraklar burada görünür.' };
   });
 
   // Sıralama: sütun başlığına tıklanınca o sütuna göre, aynı başlığa tekrar tıklanınca ters
@@ -426,7 +458,6 @@ export default class Documentlist {
       },
       urgency: { empty: d => d.urgencyDegree == null, cmp: (a, b) => this.urgencyRank(a) - this.urgencyRank(b) },
       security: { empty: d => d.securityDegree == null, cmp: (a, b) => (b.securityDegree ?? 0) - (a.securityDegree ?? 0) },
-      status: { empty: () => false, cmp: (a, b) => this.statusRank(a) - this.statusRank(b) },
       delivery: { empty: () => false, cmp: (a, b) => this.deliveryRank(a) - this.deliveryRank(b) }
     };
     const { empty, cmp } = spec[key];
@@ -437,12 +468,6 @@ export default class Documentlist {
       // Eşitlikte en yeni kayıt üstte
       return (ea ? 0 : sign * cmp(a, b)) || created(b) - created(a);
     });
-  }
-
-  // Durum sütununun sırası: Aktarımda, Aktarım Hatalı, Yayınlandı
-  private statusRank(d: IncomingDocumentModel): number {
-    if (isPublished(d)) return 2;
-    return isPublishFailed(d) ? 1 : 0;
   }
 
   readonly sortKey = signal<SortKey>('created');
@@ -469,23 +494,6 @@ export default class Documentlist {
     return this.sortDir() === 'asc' ? 'ascending' : 'descending';
   }
 
-  // Araç çubuğundaki "Sırala" seçimi aynı sıralama durumunu gösterir ve değiştirir;
-  // sütun başlığıyla seçilen bir sıralama hazır seçeneklerde yoksa "Sütuna göre" görünür.
-  readonly sortPreset = computed(() => {
-    const value = `${this.sortKey()}:${this.sortDir()}`;
-    return SORT_PRESETS.some(p => p.value === value) ? value : 'custom';
-  });
-
-  setSortPreset(value: string): void {
-    const [key, dir] = value.split(':') as [SortKey, SortDir];
-    if (!key || !dir) return;
-    this.sortKey.set(key);
-    this.sortDir.set(dir);
-    this.page.set(1);
-  }
-
-  readonly sortPresets = SORT_PRESETS;
-
   private urgencyRank(d: IncomingDocumentModel): number {
     return d.urgencyDegree != null ? (URGENCY_RANK[d.urgencyDegree] ?? 6) : 6;
   }
@@ -494,31 +502,19 @@ export default class Documentlist {
     return d.urgencyDegree != null && ATTENTION_URGENCIES.has(d.urgencyDegree);
   }
 
-  // Satırdaki konu ilk SUBJECT_WORD_LIMIT kelimeyle sınırlanır; konu yoksa boş döner (gösterilmez)
-  subjectPreview(subject?: string | null): string {
-    const words = (subject ?? '').trim().split(/\s+/).filter(Boolean);
-    if (words.length <= SUBJECT_WORD_LIMIT) return words.join(' ');
-    return words.slice(0, SUBJECT_WORD_LIMIT).join(' ') + '…';
-  }
-
   isDelivered(d: IncomingDocumentModel): boolean {
     return d.status === STATUS_DELIVERED;
   }
 
-  // Durum sütunu yayın durumunu gösterir. Rozet Zarflar sayfasındaki durum rozetiyle aynıdır
-  // (envelope-status-pill, styles.css); cls rengini, icon ikon çipini belirler.
-  statusView(d: IncomingDocumentModel): { label: string; cls: string; icon: string } {
-    if (isPublished(d)) return { label: 'Yayınlandı', cls: 'envelope-status-teslim', icon: 'cloud_done' };
-    if (isPublishFailed(d)) return { label: 'Aktarım Hatalı', cls: 'envelope-status-iade', icon: 'cloud_off' };
-    return { label: 'Aktarımda', cls: 'envelope-status-birimde', icon: 'cloud_sync' };
+  // Durum sütunu: evrak birime teslim edildi mi (akış durumu 3); edilmediyse "Aktarımda".
+  // hint, etiketin üzerine gelince görünen açıklamadır.
+  deliveryView(d: IncomingDocumentModel): { label: string; tone: 'ok' | 'wait'; hint: string } {
+    return this.isDelivered(d)
+      ? { label: 'Teslim edildi', tone: 'ok', hint: 'Evrak birime teslim edildi' }
+      : { label: 'Aktarımda', tone: 'wait', hint: 'Evrak aktarım kuyruğunda' };
   }
 
-  // Teslim sütunu: evrak birime teslim edildi mi (akış durumu 3); edilmediyse "Teslim bekliyor"
-  deliveryView(d: IncomingDocumentModel): { label: string; tone: 'ok' | 'wait' } {
-    return this.isDelivered(d) ? { label: 'Teslim edildi', tone: 'ok' } : { label: 'Teslim bekliyor', tone: 'wait' };
-  }
-
-  // Teslim sütununun sırası: teslim edildi, teslim bekliyor
+  // Durum sütununun sırası: teslim edildi, aktarımda
   private deliveryRank(d: IncomingDocumentModel): number {
     return this.isDelivered(d) ? 0 : 1;
   }
@@ -585,6 +581,13 @@ export default class Documentlist {
   }
 
   constructor() {
+    // Yönetici Paneli'nin "Bugün Gelen" kartından gelindiğinde: bugün kaydedilen tüm evraklar (durum fark etmeksizin)
+    if (inject(ActivatedRoute).snapshot.queryParamMap.get('filtre') === 'bugun-gelen') {
+      const today = this.presetRange('today');
+      this.dateField.set('created');
+      this.dateFrom.set(today.from);
+      this.dateTo.set(today.to);
+    }
     this.loadDocuments();
     this.loadLookups();
   }
@@ -593,13 +596,13 @@ export default class Documentlist {
     return this.user()?.id;
   }
 
-  // Tüm gelen evraklar tek istekte çekilir; yayına gönderilmemişler ayıklanır, süzme istemcide yapılır
+  // Tüm gelen evraklar tek istekte çekilir; süzme istemcide yapılır
   loadDocuments(): void {
     this.loading.set(true);
     this.loadFailed.set(false);
     this.incomingDocumentService.getAllIncomingDocuments().subscribe({
       next: (docs) => {
-        this.documents.set((docs ?? []).filter(d => !d.isDeleted && isSentToPublish(d)));
+        this.documents.set((docs ?? []).filter(d => !d.isDeleted));
         this.loading.set(false);
       },
       error: (err) => {
@@ -665,6 +668,71 @@ export default class Documentlist {
     this.incomingDocumentService.setSelectedIncomingDocument(id);
     this.incomingDocumentService.setIncomingDocumentUpdateType('1');
     this.router.navigate(['/evrakkayit']);
+  }
+
+  // ---- Görüntüle: evrakın PDF'i pencerede ----
+  /** url: gösterilen PDF; error: neden gösterilemediği; ikisi de boşken yükleniyor */
+  readonly pdfPreview = signal<{ item: DocumentRow; url: SafeResourceUrl | null; error?: string } | null>(null);
+  /** showModal() ile üst katmanda açılır; sol menü ve sayfa katmanları üstüne binemez */
+  readonly pdfDialog = viewChild<ElementRef<HTMLDialogElement>>('pdfDialog');
+  readonly #sanitizer = inject(DomSanitizer);
+  #pdfObjectUrl: string | null = null;
+  // Sayfadan çıkılınca açık PDF'in belleği bırakılır
+  readonly #pdfCleanup = inject(DestroyRef).onDestroy(() => { if (this.#pdfObjectUrl) URL.revokeObjectURL(this.#pdfObjectUrl); });
+
+  /** PDF yetkili istekle blob olarak indirilir; gerçekten PDF değilse görüntüleyici açılmaz, hata gösterilir. */
+  async openPdf(item: DocumentRow): Promise<void> {
+    this.closePdf();
+    this.menu.set(null);
+    this.pdfDialog()?.nativeElement.showModal();
+    if (!item.documentName) {
+      this.pdfPreview.set({ item, url: null, error: 'Bu evraka henüz dosya (taranmış ya da yüklenmiş PDF) bağlanmamış.' });
+      return;
+    }
+    this.pdfPreview.set({ item, url: null });
+
+    let status = 0;
+    try {
+      const res = await firstValueFrom(this.incomingDocumentService.getPdfFile(item.documentName));
+      status = res.status;
+      if (res.body && await isPdfBlob(res.body)) {
+        if (this.pdfPreview()?.item !== item) return;
+        this.#pdfObjectUrl = pdfObjectUrl(res.body);
+        this.pdfPreview.set({ item, url: this.#sanitizer.bypassSecurityTrustResourceUrl(this.#pdfObjectUrl + '#zoom=100') });
+        return;
+      }
+    } catch (err: any) {
+      status = err?.status ?? 0;
+    }
+    if (this.pdfPreview()?.item !== item) return;
+    this.pdfPreview.set({
+      item, url: null,
+      error: status === 404 ? 'Evrakın dosyası sunucuda bulunamadı.'
+        : status === 401 ? 'Oturum süresi dolmuş olabilir, sayfayı yenileyin.'
+        : `Belge açılamadı${status ? ' (' + status + ')' : ''}.`
+    });
+  }
+
+  closePdf(): void {
+    if (this.#pdfObjectUrl) {
+      URL.revokeObjectURL(this.#pdfObjectUrl);
+      this.#pdfObjectUrl = null;
+    }
+    this.pdfPreview.set(null);
+    const dialog = this.pdfDialog()?.nativeElement;
+    if (dialog?.open) dialog.close();
+  }
+
+  /** Pencere içeriği dialog'u tamamen doldurur; dialog'un kendisine düşen tıklama arka plana yapılmıştır */
+  onPdfDialogClick(event: MouseEvent): void {
+    if (event.target === this.pdfDialog()?.nativeElement) this.closePdf();
+  }
+
+  /** Pencereden Evrak Kayıt ekranına geçiş */
+  openPdfInRecord(): void {
+    const id = this.pdfPreview()?.item.id;
+    this.closePdf();
+    if (id) this.goToDetail(id);
   }
 
   goToProcess(id: string) {

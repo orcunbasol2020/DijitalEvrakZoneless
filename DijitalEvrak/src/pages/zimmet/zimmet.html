@@ -157,6 +157,24 @@
                     </div>
                 </div>
 
+                <!-- Yerinde teslim: evrakını almaya gelen kişi, evrak biriminden bekleyen zimmetlerini
+                     PIN'iyle burada teslim alır (yalnızca Gelen Evrak rolü) -->
+                @if (canDeliverInPerson() && !detailsVisible() && !loading()) {
+                    <div class="iz-handover">
+                        <span class="iz-handover-icon">
+                            <span class="material-symbols-outlined">how_to_reg</span>
+                        </span>
+                        <div class="iz-handover-text">
+                            <div class="iz-handover-title">Evrakını almaya gelen var mı?</div>
+                            <div class="iz-handover-sub">Kişi, evrak biriminden gönderilmiş ve onay bekleyen evraklarını teslim PIN'iyle burada teslim alabilir.</div>
+                        </div>
+                        <button type="button" class="btn btn-primary iz-handover-btn" (click)="openInPerson(null, null)">
+                            <span class="material-symbols-outlined">how_to_reg</span>
+                            Teslim Ver
+                        </button>
+                    </div>
+                }
+
                 <!-- Sorgulanıyor (listede evrak varken durum yalnızca okutma şeridinde gösterilir) -->
                 <div class="zm-empty" *ngIf="loading() && !detailsVisible()">
                     <div class="zm-empty-icon">
@@ -343,7 +361,7 @@
                         <span class="zm-step-no">3</span>
                         <div class="zm-step-body">
                             <div class="zm-step-title">Onaylayın</div>
-                            <div class="zm-step-text">Alt kısımdaki özeti kontrol edip "Zimmetle" ile devredin ya da "Teslim Et" ile evrakı seçilen personele teslim edin. Listedeki tüm evraklar birlikte işlenir.</div>
+                            <div class="zm-step-text">Alt kısımdaki özeti kontrol edip "Zimmetle" ile onaylayın. Listedeki tüm evraklar birlikte işlenir.</div>
                         </div>
                     </div>
                 </div>
@@ -575,20 +593,12 @@
                         <span class="zm-summary-target">{{ targetLabel() || 'Kişi seçilmedi' }}</span>
                     </div>
                     <div class="zm-footer-actions">
-                        <button type="button" class="btn btn-outline-success zm-back-btn"
-                            *ngIf="zimmetType() === 'other'"
-                            [disabled]="saving() || !selectedPerson() || hasDeliveredDoc() || selectedIsActiveHolder() || allDocsPending()"
-                            [title]="allDocsPending() ? 'Evrakın onay bekleyen zimmet talebi var' : selectedIsActiveHolder() ? 'Aktif zimmet seçtiğiniz kişide' : hasDeliveredDoc() ? (isMulti() ? 'Listede daha önce teslim edilmiş evrak var' : 'Evrak zaten teslim edilmiş') : ''"
-                            (click)="saveZimmet(AllocationStatus.Teslim)">
-                            <span class="material-symbols-outlined">hand_package</span>
-                            Teslim Et
-                        </button>
                         <!-- Tür değişince ikon/metin DOM'da yeniden oluşturulur ki belirme animasyonu tekrar oynasın. -->
                         <button type="button" class="btn btn-primary zimmet-submit-btn"
                             [attr.data-mode]="zimmetType() === 'self' ? 'self' : 'internal'"
                             [disabled]="saving() || (zimmetType() === 'other' && !selectedPerson()) || selectedIsActiveHolder() || allDocsPending()"
                             [title]="allDocsPending() ? 'Evrakın onay bekleyen zimmet talebi var' : selectedIsActiveHolder() ? 'Aktif zimmet seçtiğiniz kişide' : ''"
-                            (click)="saveZimmet(AllocationStatus.Devir)">
+                            (click)="saveZimmet()">
                             @if (saving()) {
                                 <span class="spinner-border spinner-border-sm zimmet-submit-icon"></span>
                                 <span class="zimmet-submit-text">Kaydediliyor</span>
@@ -607,10 +617,7 @@
                 <div class="zm-action-note" *ngIf="!allDocsPending()">
                     <span class="material-symbols-outlined">info</span>
                     <span>
-                        <ng-container *ngIf="zimmetType() === 'other'">
-                            <strong>Teslim Et:</strong> zimmetleme yapılır, durum <strong>Teslim Edildi</strong> olur.
-                        </ng-container>
-                        <strong [class.ms-2]="zimmetType() === 'other'">Zimmetle:</strong> zimmetleme yapılır, durum <strong>Devir Edildi</strong> olur.
+                        <strong>Zimmetle:</strong> zimmetleme yapılır, durum <strong>Devir Edildi</strong> olur.
                     </span>
                 </div>
             </ng-container>
@@ -740,67 +747,30 @@
         </div>
       }
 
-      <!-- Teslim Et: teslim edilen evrakların sayfa sayısı ve ek bilgisi düzenlenebilir -->
-      @if (r.edits.length) {
-        <div class="iz-edit">
-          <div class="iz-edit-title">
-            <span class="material-symbols-outlined">edit_note</span>
-            Evrak Bilgileri
-          </div>
-          @for (e of r.edits; track e.doc.id) {
-            <div class="iz-edit-card" [class.is-dirty]="isEditDirty(e)">
-              @if (r.edits.length > 1) {
-                <div class="iz-edit-no">{{ e.doc.qrCode }}</div>
-              }
-              <div class="iz-edit-grid">
-                <div class="zm-field">
-                  <label class="zm-field-label" [for]="'pc-' + e.doc.id">Sayfa Sayısı</label>
-                  <input type="number" min="0" step="1" class="form-control ok-input" [id]="'pc-' + e.doc.id"
-                    [class.is-invalid]="isEditInvalid(e) && (e.pageCount == null || e.pageCount < 0)"
-                    [(ngModel)]="e.pageCount" [disabled]="savingEdits()">
-                </div>
-                <div class="zm-field">
-                  <label class="zm-field-label" [for]="'ek-' + e.doc.id">Ek Var mı?</label>
-                  <select class="form-select ok-input" [id]="'ek-' + e.doc.id"
-                    [(ngModel)]="e.hasAttachment" [disabled]="savingEdits()">
-                    <option [ngValue]="null">Belirtilmemiş</option>
-                    <option [ngValue]="true">Var</option>
-                    <option [ngValue]="false">Yok</option>
-                  </select>
-                </div>
-                <!-- Ek açıklaması yalnızca "Var" seçilince açılır -->
-                @if (e.hasAttachment === true) {
-                  <div class="zm-field iz-edit-span-2">
-                    <label class="zm-field-label" [for]="'ekd-' + e.doc.id">Ek Açıklaması</label>
-                    <textarea class="form-control ok-input" rows="2" [id]="'ekd-' + e.doc.id"
-                      [(ngModel)]="e.attachmentDescription" [attr.maxlength]="attachmentDescriptionMax"
-                      [disabled]="savingEdits()" placeholder="Örn. 1 dergi, 1 flash disk"></textarea>
-                    <span class="zm-field-hint text-end">{{ (e.attachmentDescription || '').length }} / {{ attachmentDescriptionMax }}</span>
-                  </div>
-                }
-              </div>
-            </div>
-          }
-        </div>
-      }
       </div>
 
+      <!-- Onaya gönderilen evrakı alıcı şu an masadaysa PIN'iyle hemen teslim alabilir -->
+      @if (canDeliverInPerson() && r.pendingRequestIds.length && r.targetUserId) {
+        <div class="iz-handover is-inline">
+          <span class="iz-handover-icon">
+            <span class="material-symbols-outlined">how_to_reg</span>
+          </span>
+          <div class="iz-handover-text">
+            <div class="iz-handover-title">{{ r.targetName }} şu an burada mı?</div>
+            <div class="iz-handover-sub">Teslim PIN'ini girerek {{ r.pendingRequestIds.length > 1 ? r.pendingRequestIds.length + ' evrakı' : 'evrakı' }} hemen teslim alabilir; onay beklemez.</div>
+          </div>
+          <button type="button" class="btn btn-primary iz-handover-btn"
+            (click)="openInPerson(r.targetUserId, r.pendingRequestIds)">
+            <span class="material-symbols-outlined">how_to_reg</span>
+            Şimdi Teslim Et
+          </button>
+        </div>
+      }
+
       <div class="iz-modal-footer">
-        @if (hasDirtyEdits()) {
-          <button type="button" class="btn btn-light" [disabled]="savingEdits()" (click)="closeResult(true)">
-            Kaydetmeden Kapat
-          </button>
-          <button type="button" class="btn btn-primary" [disabled]="savingEdits() || hasInvalidEdits()" (click)="saveResultEdits()">
-            @if (savingEdits()) {
-              <span class="spinner-border spinner-border-sm me-1"></span>
-            }
-            Kaydet
-          </button>
-        } @else {
-          <button type="button" class="btn btn-primary" (click)="closeResult(true)">
-            Tamam
-          </button>
-        }
+        <button type="button" class="btn btn-primary" (click)="closeResult()">
+          Tamam
+        </button>
       </div>
     </div>
   </div>
@@ -853,4 +823,11 @@
       </div>
     </div>
   </div>
+}
+
+<!-- Evrak biriminde yerinde teslim: alıcı PIN'ini girerek bekleyen zimmetlerini teslim alır -->
+@if (inPerson(); as ip) {
+  <app-in-person-delivery [receiverUserId]="ip.receiverUserId" [preselectedRequestIds]="ip.requestIds"
+    [personOptions]="personOptions()" [personsLoading]="usersResult.isLoading()"
+    (closed)="onInPersonClosed($event)" />
 }

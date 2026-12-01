@@ -24,6 +24,8 @@ import { UrgencyDegreeLabels, UrgencyDegreeBadgeClass } from '../../models/urgen
 import { DocumentTypeLabels } from '../../models/documenttype.model';
 import { Department, DepartmentModel } from '../../services/department';
 import { ExternalInstitution, ExternalInstitutionModel } from '../../services/external-institution';
+import { RoleService } from '../../services/role-service';
+import { InPersonDeliveryComponent } from '../in-person-delivery/in-person-delivery';
 
 type ZimmetType = 'self' | 'other';
 // Sol paneldeki sekmeler: evrak bilgileri / zimmet geçmişi
@@ -46,27 +48,16 @@ export interface ZimmetResult {
   targetName: string;
   actionLabel: string;
   succeeded: ScannedDoc[];
-  // Kurum içi başka kullanıcıya Devir / Teslim: zimmet alıcı onaylayana kadar devredende kalır
+  // Kurum içi başka kullanıcıya Devir: zimmet alıcı onaylayana kadar devredende kalır
   pending: ScannedDoc[];
   skipped: ScannedDoc[];
   failed: ScannedDoc[];
   // Backend'in hata mesajı (ör. evrakın bekleyen onay talebi var), evrak Id'sine göre
   failReasons: Record<string, string>;
-  // Teslim Et'te teslim edilen / onaya gönderilen evrakların düzenlenebilir bilgileri
-  edits: ResultDocEdit[];
+  // Yerinde teslim için: Devret'te alıcı ve onaya gönderilen taleplerin Id'leri
+  targetUserId: string | null;
+  pendingRequestIds: string[];
 }
-
-// Teslim sonrası popup'ta düzenlenen evrak bilgileri; original ile karşılaştırılıp
-// yalnızca değişen evraklar kaydedilir.
-export interface ResultDocEdit {
-  doc: ScannedDoc;
-  pageCount: number | null;
-  hasAttachment: boolean | null;
-  attachmentDescription: string;
-  original: { pageCount: number | null; hasAttachment: boolean | null; attachmentDescription: string };
-}
-
-const ATTACHMENT_DESCRIPTION_MAX = 1000;
 
 @Component({
   standalone: true,
@@ -76,7 +67,8 @@ const ATTACHMENT_DESCRIPTION_MAX = 1000;
     FormsModule,
     ReactiveFormsModule,
     AllocationFlowComponent,
-    SimpleAutocompleteComponent
+    SimpleAutocompleteComponent,
+    InPersonDeliveryComponent
   ],
   templateUrl: './zimmet.html',
   // Görsel dil Ön Kayıt / Giden Evrak Teslim Al ekranlarıyla aynı; ortak zm-*
@@ -228,9 +220,32 @@ export default class Zimmet implements OnInit, AfterViewInit, OnDestroy {
 
   // Kayıt sonrası sonuç popup'ı (toast yerine).
   readonly saveResult = signal<ZimmetResult | null>(null);
-  // Sonuç popup'ındaki evrak bilgileri kaydedilirken
-  readonly savingEdits = signal(false);
-  readonly attachmentDescriptionMax = ATTACHMENT_DESCRIPTION_MAX;
+
+  // === YERİNDE TESLİM ===
+  // Evrakını almaya gelen kişi, evrak biriminden bekleyen zimmetlerini teslim PIN'iyle bu ekranda
+  // teslim alır. Yalnızca Gelen Evrak rolü başlatabilir (backend de denetler).
+  private readonly roleService = inject(RoleService);
+  readonly canDeliverInPerson = signal(this.roleService.has('Gelen Evrak'));
+  readonly inPerson = signal<{ receiverUserId: string | null; requestIds: string[] | null } | null>(null);
+
+  openInPerson(receiverUserId: string | null, requestIds: string[] | null): void {
+    this.saveResult.set(null);
+    this.inPerson.set({ receiverUserId, requestIds });
+    this.cdr.markForCheck();
+  }
+
+  // Teslim edilen evraklar bu ekranın listesindeyse zimmet bilgileri yenilenir
+  onInPersonClosed(approvedCount: number): void {
+    this.inPerson.set(null);
+    if (approvedCount > 0) {
+      for (const d of this.docs()) {
+        this.loadPendingRequest(d.id);
+        this.loadAllocations(d.id);
+      }
+    }
+    this.cdr.markForCheck();
+    if (!this.scanCollapsed) this.focusQrInputSoon();
+  }
 
   id!: string | null;
   // Sol paneldeki sekme (Evrak Bilgileri / Zimmet Geçmişi) ve zimmet türü.
@@ -359,11 +374,8 @@ export default class Zimmet implements OnInit, AfterViewInit, OnDestroy {
     return single ? this.activeAllocationOf(single) : null;
   });
 
-  // Listedeki evraklardan birinin zimmet geçmişinde (yalnızca aktif kayıt değil, tüm kayıtlar)
-  // "Teslim Edildi" ya da "Teslim Alındı" varsa evrak tekrar teslim edilemez; "Teslim Et" pasifleşir.
-  // Onaylı teslimde backend Teslim (3) kaydı açmaz, alıcı onaylayınca doğrudan Teslim Alındı (5) yazar.
-  readonly hasDeliveredDoc = computed(() => this.docs().some(d => this.isDelivered(d)));
-
+  // Zimmet geçmişinde (yalnızca aktif kayıt değil, tüm kayıtlar) "Teslim Edildi" ya da
+  // "Teslim Alındı" varsa evrak listede teslim edilmiş olarak işaretlenir.
   isDelivered(doc: ScannedDoc): boolean {
     return doc.allocations.some(a =>
       a.status === AllocationStatusEnum.Teslim || a.status === AllocationStatusEnum.TeslimAlindi);
@@ -378,7 +390,7 @@ export default class Zimmet implements OnInit, AfterViewInit, OnDestroy {
   });
 
   // Devret sekmesinde seçilen personel listedeki evrakların tümünün aktif zimmet
-  // sahibiyse işlem bir şey değiştirmez; Zimmetle / Teslim Et pasifleşir.
+  // sahibiyse işlem bir şey değiştirmez; Zimmetle pasifleşir.
   readonly selectedIsActiveHolder = computed(() => {
     const personId = this.selectedPerson()?.id?.toLowerCase();
     const docs = this.docs();
@@ -423,6 +435,12 @@ export default class Zimmet implements OnInit, AfterViewInit, OnDestroy {
   // Odak bir form alanındayken (personel arama, QR alanının kendisi) tuşlar
   // tampona alınmaz; aksi halde oraya yazılan metin QR olarak okunmaya çalışılırdı.
   private handleKeydown(e: KeyboardEvent) {
+    // Yerinde teslim penceresi açıkken okuyucu pasif; Escape'i pencere kendisi işler
+    if (this.inPerson()) {
+      this.buffer = '';
+      return;
+    }
+
     // Popup'lar Escape ile kapanır.
     if (e.key === 'Escape' && this.saveResult()) {
       this.closeResult();
@@ -620,107 +638,10 @@ export default class Zimmet implements OnInit, AfterViewInit, OnDestroy {
     if (!this.scanCollapsed) this.focusQrInputSoon();
   }
 
-  // force: Kapat butonu; değişiklikler atılır. Dışarı tıklama / Escape kaydedilmemiş
-  // değişiklik varken popup'ı kapatmaz.
-  closeResult(force = false) {
-    if (this.savingEdits()) return;
-    if (!force && this.hasDirtyEdits()) return;
+  closeResult() {
     this.saveResult.set(null);
     this.cdr.markForCheck();
     if (!this.scanCollapsed) this.focusQrInputSoon();
-  }
-
-  // === SONUÇ POPUP'INDA EVRAK BİLGİLERİ ===
-  private buildEdit(doc: ScannedDoc): ResultDocEdit {
-    const d = doc.detail ?? {};
-    const original = {
-      pageCount: d.pageCount != null && String(d.pageCount) !== '' ? Number(d.pageCount) : null,
-      hasAttachment: d.hasAttachment ?? null,
-      attachmentDescription: d.attachmentDescription ?? ''
-    };
-    return { doc, ...original, original };
-  }
-
-  isEditDirty(e: ResultDocEdit): boolean {
-    const desc = e.hasAttachment === true ? (e.attachmentDescription ?? '').trim() : '';
-    const origDesc = e.original.hasAttachment === true ? e.original.attachmentDescription.trim() : '';
-    return this.normalizedPageCount(e) !== e.original.pageCount
-      || e.hasAttachment !== e.original.hasAttachment
-      || desc !== origDesc;
-  }
-
-  // Sayfa sayısı boş bırakılamaz (önceden boşsa boş kalabilir) ve negatif olamaz.
-  isEditInvalid(e: ResultDocEdit): boolean {
-    const pc = this.normalizedPageCount(e);
-    if (pc === null) return e.original.pageCount !== null;
-    return pc < 0 || !Number.isInteger(pc)
-      || (e.attachmentDescription ?? '').length > ATTACHMENT_DESCRIPTION_MAX;
-  }
-
-  private normalizedPageCount(e: ResultDocEdit): number | null {
-    return e.pageCount == null || String(e.pageCount) === '' ? null : Number(e.pageCount);
-  }
-
-  hasDirtyEdits(): boolean {
-    return (this.saveResult()?.edits ?? []).some(e => this.isEditDirty(e));
-  }
-
-  hasInvalidEdits(): boolean {
-    return (this.saveResult()?.edits ?? []).some(e => this.isEditInvalid(e));
-  }
-
-  // Değişen evraklar güncel hâliyle sunucudan alınır, yalnızca bu üç alan değiştirilip
-  // Update'e tam model olarak gönderilir (eksik alan Update'te boşalabilir).
-  async saveResultEdits() {
-    const userId = this.user()?.id;
-    const dirty = (this.saveResult()?.edits ?? []).filter(e => this.isEditDirty(e));
-    if (!userId || !dirty.length || this.savingEdits()) return;
-    if (this.hasInvalidEdits()) {
-      this.#toast.showToast('Uyarı', 'Sayfa sayısı ve ek açıklamasını kontrol edin.', 'warning');
-      return;
-    }
-
-    this.savingEdits.set(true);
-    this.cdr.markForCheck();
-
-    const failedNos: string[] = [];
-    for (const e of dirty) {
-      try {
-        const fresh = await firstValueFrom(this.incomingDocumentService.getIncomingDocumentByDocumentId(e.doc.id));
-        // Ek açıklaması yalnızca "Var" seçiliyken gönderilir; "Yok" seçilince sunucu siler,
-        // belirtilmemişse (null) mevcut değer korunur. (Evrak Kayıt ekranıyla aynı kural)
-        const updated = {
-          ...fresh,
-          pageCount: this.normalizedPageCount(e) as number,
-          hasAttachment: e.hasAttachment,
-          attachmentDescription: e.hasAttachment === true
-            ? (e.attachmentDescription ?? '').trim()
-            : e.hasAttachment === false ? '' : null,
-          userId
-        };
-        // departmentId (ana alıcı) recipients'sız gönderilirse backend "Nereye" listesini o tek
-        // birime indirger; alıcılara dokunulmaması için ikisi de gönderilmez.
-        const { departmentId: _primary, distributions: _list, recipients: _recipients, ...payload } = updated;
-        await firstValueFrom(this.incomingDocumentService.updateIncomingDocument(payload));
-        this.docs.update(list => list.map(d => d.id === e.doc.id ? { ...d, detail: { ...d.detail, ...updated, distributions: d.detail?.distributions } } : d));
-        e.original = {
-          pageCount: this.normalizedPageCount(e),
-          hasAttachment: e.hasAttachment,
-          attachmentDescription: (e.attachmentDescription ?? '').trim()
-        };
-      } catch (err) {
-        console.error(`Evrak bilgileri kaydedilemedi (${e.doc.qrCode}):`, err);
-        failedNos.push(e.doc.qrCode);
-      }
-    }
-
-    this.savingEdits.set(false);
-    if (failedNos.length) {
-      this.#toast.showToast('Kayıt Başarısız', `Evrak bilgileri kaydedilemedi: ${failedNos.join(', ')}`, 'error');
-      this.cdr.markForCheck();
-      return;
-    }
-    this.closeResult(true);
   }
 
   getir(id: string) {
@@ -765,7 +686,8 @@ export default class Zimmet implements OnInit, AfterViewInit, OnDestroy {
   // Listedeki tüm evraklar seçilen kişiye sırayla zimmetlenir; bir evrak
   // başarısız olsa da diğerleri devam eder. Başarılı evraklar listede kalır ve
   // zimmet geçmişleri yenilenir; böylece yeni zimmet sahibi hemen görünür.
-  async saveZimmet(status: AllocationStatusEnum) {
+  // Zimmet her zaman Devir olarak açılır; bu ekrandan teslim yapılmaz.
+  async saveZimmet() {
     if (this.saving()) return;
 
     const user = this.user();
@@ -796,9 +718,7 @@ export default class Zimmet implements OnInit, AfterViewInit, OnDestroy {
       return;
     }
 
-    const actionLabel = status === AllocationStatusEnum.Teslim
-      ? 'Teslim Et'
-      : this.zimmetType() === 'self' ? 'Üzerime Al' : 'Devret';
+    const actionLabel = this.zimmetType() === 'self' ? 'Üzerime Al' : 'Devret';
 
     // Hedef kişi evrakın zaten aktif zimmet sahibiyse aynı kişiye ikinci bir
     // zimmet kaydı açılmaz; o evrak atlanır ve sonuç popup'ında gösterilir.
@@ -813,8 +733,11 @@ export default class Zimmet implements OnInit, AfterViewInit, OnDestroy {
 
     const docs = allDocs.filter(d => !skipped.includes(d) && !blocked.includes(d));
 
+    // Yerinde teslim yalnızca başka birine Devret'te anlamlı
+    const targetUserId = this.zimmetType() === 'other' ? personId : null;
+
     if (docs.length === 0) {
-      this.saveResult.set({ targetName, actionLabel, succeeded: [], pending: [], skipped, failed, failReasons, edits: [] });
+      this.saveResult.set({ targetName, actionLabel, succeeded: [], pending: [], skipped, failed, failReasons, targetUserId, pendingRequestIds: [] });
       this.cdr.markForCheck();
       return;
     }
@@ -824,6 +747,7 @@ export default class Zimmet implements OnInit, AfterViewInit, OnDestroy {
 
     const succeeded: ScannedDoc[] = [];
     const pending: ScannedDoc[] = [];
+    const pendingRequestIds: string[] = [];
 
     for (const doc of docs) {
       try {
@@ -831,13 +755,15 @@ export default class Zimmet implements OnInit, AfterViewInit, OnDestroy {
           incomingDocumentId: doc.id,
           userId: personId,
           createdUserId: user.id,
-          status,
+          status: AllocationStatusEnum.Devir,
           userType: 1,
         }));
         const outcome = DocumentAllocation.classifyCreateResponse(res);
         if (outcome.kind === 'allocated') succeeded.push(doc);
-        else if (outcome.kind === 'pending') pending.push(doc);
-        else {
+        else if (outcome.kind === 'pending') {
+          pending.push(doc);
+          if (outcome.requestId) pendingRequestIds.push(outcome.requestId);
+        } else {
           failed.push(doc);
           failReasons[doc.id] = outcome.reason;
         }
@@ -850,12 +776,7 @@ export default class Zimmet implements OnInit, AfterViewInit, OnDestroy {
     this.saving.set(false);
 
     // Sonuç toast yerine popup'ta gösterilir: sayılar ve her gruptaki evraklar.
-    // Teslim Et'te teslim edilen / onaya gönderilen evrakların sayfa sayısı ve ek bilgisi
-    // popup'ta düzenlenebilir.
-    const edits = status === AllocationStatusEnum.Teslim
-      ? [...succeeded, ...pending].map(d => this.buildEdit(d))
-      : [];
-    this.saveResult.set({ targetName, actionLabel, succeeded, pending, skipped, failed, failReasons, edits });
+    this.saveResult.set({ targetName, actionLabel, succeeded, pending, skipped, failed, failReasons, targetUserId, pendingRequestIds });
 
     if (succeeded.length + pending.length > 0) {
       this.personControl.setValue(null);

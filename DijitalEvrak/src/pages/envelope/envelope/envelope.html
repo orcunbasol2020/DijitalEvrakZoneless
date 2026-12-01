@@ -2,161 +2,357 @@
   [breadcrumbs]="[{ title: 'Zarflar', url: 'envelopes', icon: '' }]">
 </app-generic>
 
-<div class="envelope-grid" [class.show-filters]="showFilters">
-  <flexi-grid
-    [data]="data()"
-    [loading]="loading()"
-    language="tr"
-    [showCaption]="true"
-    captionTitle="Zarflar"
-    [showExportExcelBtn]="true"
-    exportExcelFileName="etiketler"
-    [filterable]="true"
-    (onRefresh)="result.reload()">
+<div class="sq-page dl-page ev-page">
+  <!-- Üst kart: solda sayfa kimliği, sağda Excel, yeni zarf ve yenile (Gelen / Giden Evraklar ile aynı düzen) -->
+  <section class="sp-hero zl-hero zl-hero-split zl-hero-slim dl-hero ev-hero">
+    <div class="sp-hero-top">
+      <span class="sp-hero-icon">
+        <span class="material-symbols-outlined">mail</span>
+      </span>
+      <div>
+        <h4 class="sp-hero-title">Zarflar</h4>
+      </div>
+    </div>
 
-    <ng-template flexiGridCaptionCommandTemplate>
-      <flexi-button
-        btnIcon="add_box"
-        btnColor="dark"
-        title="Zarf Ekle"
-        flexiTooltip
-        (click)="goToCreate()">
-      </flexi-button>
-      <flexi-button
-        btnIcon="filter_alt"
-        btnColor="light"
-        title="Filtre Aç/Kapat"
-        flexiTooltip
-        (click)="showFilters = !showFilters">
-      </flexi-button>
+    <div class="zl-hero-side">
+      <button type="button" class="st-hero-btn dl-hero-ghost dl-hero-export" title="Listeyi Excel'e aktar"
+        aria-label="Listeyi Excel'e aktar" [disabled]="!filteredRows().length" (click)="exportCsv()">
+        <span class="material-symbols-outlined">download</span>
+      </button>
+      <button type="button" class="st-hero-btn dl-hero-upload" (click)="goToCreate()">Zarf Ekle</button>
+      <button type="button" class="st-hero-btn dl-hero-ghost" [disabled]="loading()" (click)="result.reload()">
+        Yenile
+        <span class="material-symbols-outlined" [class.zl-spin]="loading()">refresh</span>
+      </button>
+    </div>
+  </section>
+
+  <section class="sq-panel dl-list-panel">
+    <!-- Arama ve süzgeçler: liste kartının başlık şeridi; Filtre ile kriterler paneli şeridin altında açılır -->
+    <div class="dl-filterbar" role="search" aria-label="Arama ve süzgeçler">
+      <div class="sq-toolbar">
+        <label class="sq-search dl-search" [class.is-set]="!!search().trim()">
+          <span class="dl-search-label">
+            <span class="material-symbols-outlined">search</span>
+            Ara
+          </span>
+          <input type="search" placeholder="Zarf no, gideceği yer, alıcı ya da birim"
+            [ngModel]="search()" (ngModelChange)="setFilter(search, $event)" aria-label="Ara" />
+          @if (search()) {
+            <button type="button" class="dl-search-clear" title="Aramayı temizle" aria-label="Aramayı temizle"
+              (click)="setFilter(search, '')">
+              <span class="material-symbols-outlined">close</span>
+            </button>
+          }
+        </label>
+
+        <div class="sq-filters">
+          <button type="button" class="sq-toggle sq-filter-btn" [class.is-on]="filtersOpen()"
+            [attr.aria-expanded]="filtersOpen()" aria-controls="ev-criteria"
+            title="Kriterleri göster/gizle" (click)="filtersOpen.set(!filtersOpen())">
+            <span class="material-symbols-outlined">tune</span>
+            Filtre
+            @if (selectFilterCount()) {
+              <span class="sq-filter-count">{{ selectFilterCount() }}</span>
+            }
+          </button>
+          @if (hasActiveFilters()) {
+            <button type="button" class="sq-link" (click)="clearFilters()">
+              <span class="material-symbols-outlined">filter_alt_off</span>
+              Temizle
+            </button>
+          }
+        </div>
+      </div>
+
+      <!-- Kriterler paneli: Zarf, Dağıtım, Kayıt Tarihi grupları -->
+      @if (filtersOpen()) {
+        <div class="dl-criteria" id="ev-criteria" role="region" aria-label="Filtre kriterleri">
+          <div class="dl-groups">
+            <fieldset class="dl-group">
+              <legend class="dl-group-head">
+                <span class="dl-group-icon"><span class="material-symbols-outlined">mail</span></span>
+                <span class="dl-group-title">Zarf</span>
+                @if (groupCounts().envelope) {
+                  <span class="dl-group-count">{{ groupCounts().envelope }}</span>
+                }
+              </legend>
+              <div class="dl-group-body">
+                <label class="dl-field">
+                  <span class="dl-field-label">Durum</span>
+                  <select class="sq-select" [ngModel]="statusFilter()" (ngModelChange)="setFilter(statusFilter, $event)"
+                    [class.is-set]="statusFilter() != null">
+                    <option [ngValue]="null">Tümü</option>
+                    @for (o of statusOptions; track o.value) {
+                      <option [ngValue]="o.value">{{ o.label }}</option>
+                    }
+                  </select>
+                </label>
+              </div>
+            </fieldset>
+
+            <fieldset class="dl-group">
+              <legend class="dl-group-head">
+                <span class="dl-group-icon"><span class="material-symbols-outlined">alt_route</span></span>
+                <span class="dl-group-title">Dağıtım</span>
+                @if (groupCounts().routing) {
+                  <span class="dl-group-count">{{ groupCounts().routing }}</span>
+                }
+              </legend>
+              <div class="dl-group-body">
+                <!-- Birim Evrak Sorumlusu yalnızca kendi biriminin zarflarını gördüğünden Ekleyen süzgeci gereksiz -->
+                @if (!isBirimEvrakSorumlusu()) {
+                  <label class="dl-field">
+                    <span class="dl-field-label">Ekleyen</span>
+                    <select class="sq-select" [ngModel]="departmentFilter()" (ngModelChange)="setFilter(departmentFilter, $event)"
+                      [class.is-set]="!!departmentFilter()">
+                      <option [ngValue]="null">Tüm birimler</option>
+                      @for (o of departmentOptions(); track o.id) {
+                        <option [ngValue]="o.id">{{ o.label }}</option>
+                      }
+                    </select>
+                  </label>
+                }
+                <!-- Gideceği Yer: hedef adında ya da alıcı birim / kişide geçen metne göre süzer -->
+                <label class="dl-field">
+                  <span class="dl-field-label">Gideceği Yer</span>
+                  <span class="dl-input-wrap">
+                    <input type="text" class="sq-select dl-input" placeholder="Tüm alıcılar" autocomplete="off"
+                      [ngModel]="toFilter()" (ngModelChange)="setFilter(toFilter, $event ?? '')"
+                      [class.is-set]="!!toFilter().trim()" />
+                    @if (toFilter()) {
+                      <button type="button" class="dl-input-clear" title="Temizle" aria-label="Gideceği Yer süzgecini temizle"
+                        (click)="setFilter(toFilter, '')">
+                        <span class="material-symbols-outlined">close</span>
+                      </button>
+                    }
+                  </span>
+                </label>
+              </div>
+            </fieldset>
+
+            <fieldset class="dl-group">
+              <legend class="dl-group-head">
+                <span class="dl-group-icon"><span class="material-symbols-outlined">calendar_month</span></span>
+                <span class="dl-group-title">Kayıt Tarihi</span>
+                @if (groupCounts().date) {
+                  <span class="dl-group-count">{{ groupCounts().date }}</span>
+                }
+              </legend>
+              <div class="dl-group-body">
+                <div class="dl-presets" role="group" aria-label="Hazır tarih aralıkları">
+                  @for (p of datePresets; track p.key) {
+                    <button type="button" class="dl-preset" [class.is-active]="activeDatePreset() === p.key"
+                      (click)="setDatePreset(p.key)">{{ p.label }}</button>
+                  }
+                </div>
+                <div class="dl-field-row">
+                  <label class="dl-field">
+                    <span class="dl-field-label">Başlangıç</span>
+                    <input type="date" class="sq-select" [ngModel]="dateFrom()" (ngModelChange)="setFilter(dateFrom, $event || '')"
+                      [class.is-set]="!!dateFrom()" [attr.max]="dateTo() || null" />
+                  </label>
+                  <label class="dl-field">
+                    <span class="dl-field-label">Bitiş</span>
+                    <input type="date" class="sq-select" [ngModel]="dateTo()" (ngModelChange)="setFilter(dateTo, $event || '')"
+                      [class.is-set]="!!dateTo()" [attr.min]="dateFrom() || null" />
+                  </label>
+                </div>
+              </div>
+            </fieldset>
+          </div>
+
+          <div class="dl-criteria-foot">
+            <span class="dl-criteria-summary">
+              @if (selectFilterCount()) {
+                <b>{{ selectFilterCount() }}</b> kriter uygulandı · <b>{{ filteredRows().length }}</b> zarf
+              } @else {
+                Kriter seçilmedi
+              }
+            </span>
+            <div class="dl-criteria-actions">
+              @if (selectFilterCount()) {
+                <button type="button" class="sq-link" (click)="clearCriteria()">
+                  <span class="material-symbols-outlined">filter_alt_off</span>Kriterleri temizle
+                </button>
+              }
+              <button type="button" class="sq-tool" (click)="filtersOpen.set(false)">
+                <span class="material-symbols-outlined">expand_less</span>Kapat
+              </button>
+            </div>
+          </div>
+        </div>
+      }
+    </div>
+
+    <!-- Liste: Gelen / Giden Evraklar ile aynı sade tablo. Satıra tıklama ve satırdaki düğme ana işlemi
+         (Zarf Detayı / Kargo Bilgisi / Teslim Bilgisi) yapar; zimmet işlemi ve Sil satır menüsünde. -->
+    <div class="dl-table-wrap" [class.is-busy]="loading() && data().length">
+      @if (loading() && !data().length) {
+        <div class="sq-list">
+          @for (s of [1, 2, 3, 4, 5]; track s) {
+            <div class="sq-row is-skeleton"><span></span><span></span><span></span></div>
+          }
+        </div>
+      } @else if (loadFailed() && !data().length) {
+        <div class="sq-empty is-error">
+          <span class="sq-empty-icon"><span class="material-symbols-outlined">cloud_off</span></span>
+          <div class="sq-empty-title">Zarflar alınamadı</div>
+          <div class="sq-empty-desc">Bağlantıyı kontrol edip yeniden deneyin.</div>
+          <button type="button" class="sq-tool" (click)="result.reload()">
+            <span class="material-symbols-outlined">refresh</span>Yeniden dene
+          </button>
+        </div>
+      } @else if (!filteredRows().length) {
+        <div class="sq-empty">
+          <span class="sq-empty-icon"><span class="material-symbols-outlined">mail</span></span>
+          <div class="sq-empty-title">{{ emptyText().title }}</div>
+          <div class="sq-empty-desc">{{ emptyText().desc }}</div>
+          @if (hasActiveFilters()) {
+            <button type="button" class="sq-tool" (click)="clearFilters()">
+              <span class="material-symbols-outlined">filter_alt_off</span>Kriterleri temizle
+            </button>
+          }
+        </div>
+      } @else {
+        <table class="dl-table ev-table">
+          <thead>
+            <tr>
+              <th scope="col" class="dl-col-no" [attr.aria-sort]="sortAria('no')">
+                <ng-container *ngTemplateOutlet="sortHead; context: { key: 'no', label: 'ZARF NO' }" />
+              </th>
+              @if (!isBirimEvrakSorumlusu()) {
+                <th scope="col" class="ev-col-from" [attr.aria-sort]="sortAria('from')">
+                  <ng-container *ngTemplateOutlet="sortHead; context: { key: 'from', label: 'EKLEYEN' }" />
+                </th>
+              }
+              <th scope="col" class="ev-col-to" [attr.aria-sort]="sortAria('to')">
+                <ng-container *ngTemplateOutlet="sortHead; context: { key: 'to', label: 'GİDECEĞİ YER' }" />
+              </th>
+              <th scope="col" class="ev-col-count" [attr.aria-sort]="sortAria('count')">
+                <ng-container *ngTemplateOutlet="sortHead; context: { key: 'count', label: 'EVRAK' }" />
+              </th>
+              <th scope="col" class="dl-col-date" [attr.aria-sort]="sortAria('created')">
+                <ng-container *ngTemplateOutlet="sortHead; context: { key: 'created', label: 'KAYIT TARİHİ' }" />
+              </th>
+              <th scope="col" class="ev-col-status" [attr.aria-sort]="sortAria('status')">
+                <ng-container *ngTemplateOutlet="sortHead; context: { key: 'status', label: 'DURUM' }" />
+              </th>
+              <th scope="col" class="dl-col-actions"><span class="visually-hidden">İşlemler</span></th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (item of pagedRows(); track item.id) {
+              @let main = mainAction(item);
+              <tr [class.is-static]="!main" (click)="runAction(item, main)">
+                <td class="dl-col-no">
+                  <div class="dl-no">{{ item.envelopeNo || '—' }}</div>
+                </td>
+                @if (!isBirimEvrakSorumlusu()) {
+                  <td class="ev-col-from">
+                    <span class="dl-text" [class.is-empty]="!item.departmentName" [title]="item.departmentTitle">{{ item.departmentName || '—' }}</span>
+                  </td>
+                }
+                <td class="ev-col-to">
+                  <span class="dl-text dl-to" [class.is-empty]="!item.targetName" [title]="targetTitle(item)">{{ clip(item.targetName) || '—' }}</span>
+                </td>
+                <td class="ev-col-count">
+                  <span class="ev-count" [class.is-empty]="!item.documentCount">{{ item.documentCount || 0 }}</span>
+                </td>
+                <td class="dl-col-date">
+                  <span class="zl-date">
+                    <span class="material-symbols-outlined">calendar_today</span>
+                    {{ item.createdDate ? (item.createdDate | date:'dd.MM.yyyy') : '—' }}
+                  </span>
+                </td>
+                <td class="ev-col-status">
+                  <span class="dl-delivery ev-status" [attr.data-tone]="statusTone[item.status!] || null">
+                    <i class="dl-delivery-mark" aria-hidden="true"></i>{{ item.statusLabel || '—' }}
+                  </span>
+                </td>
+                <td class="dl-col-actions" (click)="$event.stopPropagation()">
+                  <div class="dl-actions">
+                    @if (main) {
+                      <button type="button" class="dl-btn dl-btn-icon" [title]="main.label" [attr.aria-label]="main.label"
+                        (click)="runAction(item, main)">
+                        <span class="material-symbols-outlined">{{ main.icon }}</span>
+                      </button>
+                    }
+                    @if (hasMenu(item)) {
+                      <button type="button" class="dl-icon-btn" title="Diğer işlemler" aria-haspopup="menu"
+                        [class.is-open]="menu()?.id === item.id" (click)="toggleMenu(item, $event)">
+                        <span class="material-symbols-outlined">more_horiz</span>
+                      </button>
+                    }
+                  </div>
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    </div>
+
+    <!-- Sıralanabilir sütun başlığı -->
+    <ng-template #sortHead let-key="key" let-label="label">
+      <button type="button" class="dl-sort" [class.is-active]="sortKey() === key"
+        [title]="label + ' sütununa göre sırala'" (click)="sortByColumn(key)">
+        {{ label }}
+        <span class="material-symbols-outlined">{{ sortIcon(key) }}</span>
+      </button>
     </ng-template>
 
-    <flexi-grid-column field="envelopeNo" title="Etiket No" width="80px">
-      <ng-template flexiGridCellTemplate let-item>
-        <span class="envelope-no">{{ item.envelopeNo }}</span>
-      </ng-template>
-    </flexi-grid-column>
-    <!-- Birim Evrak Sorumlusu yalnızca kendi biriminin zarflarını gördüğünden "Ekleyen" sütunu gereksiz -->
-    <flexi-grid-column field="departmentName" title="Ekleyen" width="150px" [visible]="!isBirimEvrakSorumlusu()">
-      <ng-template flexiGridCellTemplate let-item>
-        <span class="envelope-cell-icon">
-          <span class="material-symbols-outlined">apartment</span>
-          {{ item.departmentName }}
-        </span>
-      </ng-template>
-    </flexi-grid-column>
-    <flexi-grid-column field="targetName" title="Gideceği Yer" width="150px">
-      <ng-template flexiGridCellTemplate let-item>
-        <span class="envelope-cell-icon">
-          <span class="material-symbols-outlined">{{ item.targetDepartmentId ? 'apartment' : 'domain' }}</span>
-          {{ item.targetName }}
-        </span>
-      </ng-template>
-    </flexi-grid-column>
-    <flexi-grid-column field="documentCount" title="Evrak Sayısı" width="80px" textAlign="left">
-      <ng-template flexiGridCellTemplate let-item>
-        <span class="envelope-count-pill" [class.is-empty]="!item.documentCount">
-          <span class="material-symbols-outlined">{{ item.documentCount ? 'description' : 'draft' }}</span>
-          <span class="envelope-count-value">{{ item.documentCount }}</span>
-        </span>
-      </ng-template>
-    </flexi-grid-column>
-    <flexi-grid-column field="createdDate" title="Kayıt Tarihi" width="80px">
-      <ng-template flexiGridCellTemplate let-item>
-        <span class="envelope-date">
-          <span>{{ item.createdDate | date:'dd.MM.yyyy' }}</span>
-          <small>{{ item.createdDate | date:'HH:mm' }}</small>
-        </span>
-      </ng-template>
-    </flexi-grid-column>
-    <flexi-grid-column field="statusLabel" title="Durum" width="140px" textAlign="left" [resizable]="false">
-      <ng-template flexiGridCellTemplate let-item>
-        <span class="envelope-status-pill {{ statusBadgeClassMap[item.status] || '' }}">
-          <span class="envelope-status-icon">
-            <span class="material-symbols-outlined">{{ statusIconMap[item.status] || 'radio_button_unchecked' }}</span>
-          </span>
-          <span class="envelope-status-text">{{ item.statusLabel }}</span>
-        </span>
-      </ng-template>
-    </flexi-grid-column>
-    @if (!isBirimEvrakSorumlusu()) {
-      <flexi-grid-column title="Zimmet" textAlign="center" width="60px">
-        <ng-template flexiGridCellTemplate let-item>
-          <!-- Kargoya verilmiş zarfta yapılacak zimmet işlemi yok; durum rozeti yeterli.
-               (Teslim Bilgisi ekranı bilgiyi aktif zimmetten okur, kargoda zimmet kapanır.) -->
-          @if (item.documentCount > 0 && item.status !== EnvelopeStatus.KargoyaVerildi) {
-            @if (item.status === EnvelopeStatus.TeslimEdildi) {
-              <!-- Teslim edilmiş zarf: salt okunur Teslim Bilgisi ekranı açılır. -->
-              <flexi-button
-                btnIcon="fact_check"
-                title="Teslim Bilgisini Göster"
-                btnColor="success"
-                (click)="goToGidenZimmet(item.id)">
-              </flexi-button>
-            } @else if (item.status === EnvelopeStatus.EvrakBirimde) {
-              <!-- Zarf Giden Evrak birimine alınmış; sıradaki adım dış kuruma teslim. -->
-              <flexi-button
-                btnIcon="local_shipping"
-                title="Teslim Et"
-                btnColor="primary"
-                (click)="goToZimmetScan(item.envelopeNo, 'external')">
-              </flexi-button>
-            } @else if (isGidenEvrakUser() && item.departmentId !== ownDepartmentId()) {
-              <flexi-button
-                btnIcon="approval_delegation"
-                title="Teslim Al"
-                btnColor="indigo"
-                (click)="goToZimmetScan(item.envelopeNo, 'self')">
-              </flexi-button>
-            } @else {
-              <flexi-button
-                btnIcon="hand_package"
-                title="Zarfı Teslim Et"
-                btnColor="primary"
-                (click)="goToZimmetScan(item.envelopeNo, 'external')">
-              </flexi-button>
-            }
-          }
-        </ng-template>
-      </flexi-grid-column>
-    }
-        <flexi-grid-column title="Detay" textAlign="center" width="50px">
-      <ng-template flexiGridCellTemplate let-item>
-        @if (item.status === EnvelopeStatus.KargoyaVerildi) {
-          <!-- Kargoya verilmiş zarf: zarf ve kargo bilgileri popup'ta gösterilir (tüm roller). -->
-          <flexi-button
-            class="ship-info-btn"
-            btnIcon="local_shipping"
-            title="Kargo Bilgisini Göster"
-            btnColor="warning"
-            (click)="openShipmentInfo(item)">
-          </flexi-button>
-        } @else if (!isEnvelopeClosed(item.status)) {
-          <flexi-button
-            btnIcon="expand_circle_right"
-            title="Zarf Detayına Git"
-            btnColor="info"
-            (click)="goToDetail(item.id)">
-          </flexi-button>
+    <!-- Satır menüsü: tablonun kaydırma alanına takılmaması için sabit konumda açılır -->
+    @if (menu(); as m) {
+      <div class="dl-menu" role="menu" [style.top.px]="m.top" [style.left.px]="m.left" (click)="$event.stopPropagation()">
+        @if (m.zimmet; as z) {
+          <button type="button" role="menuitem" (click)="runMenu('zimmet')">
+            <span class="material-symbols-outlined">{{ z.icon }}</span>{{ z.label }}
+          </button>
         }
-      </ng-template>
-    </flexi-grid-column>
-        <flexi-grid-column textAlign="center" width="50px">
-      <ng-template flexiGridCellTemplate let-item>
-        <!-- Yalnızca henüz işlem görmemiş (Yeni Kayıt) zarf silinebilir. -->
-        <flexi-button
-          *ngIf="item.status === EnvelopeStatus.Yeni"
-          btnIcon="delete"
-          title="Sil"
-          btnColor="warning"
-          (click)="deleteEnvelope(item.id)">
-        </flexi-button>
-      </ng-template>
-    </flexi-grid-column>
+        @if (canDelete(m.item)) {
+          <button type="button" role="menuitem" class="ev-menu-danger" (click)="runMenu('delete')">
+            <span class="material-symbols-outlined">delete</span>Sil
+          </button>
+        }
+      </div>
+    }
 
-    
-
-  </flexi-grid>
+    <!-- Sayfalama: sayfa başına 10 zarf; tek sayfada da kayıt aralığı görünür -->
+    @if (filteredRows().length) {
+      <nav class="dl-pager" aria-label="Sayfalama">
+        <span class="dl-pager-range">
+          Toplam <b>{{ filteredRows().length }}</b> zarftan <b>{{ rangeStart() }}–{{ rangeEnd() }}</b> arası gösteriliyor
+        </span>
+        @if (pageCount() > 1) {
+          <div class="dl-pager-btns">
+            <button type="button" class="dl-pg" title="İlk sayfa" [disabled]="currentPage() === 1" (click)="goToPage(1)">
+              <span class="material-symbols-outlined">first_page</span>
+            </button>
+            <button type="button" class="dl-pg" title="Önceki sayfa" [disabled]="currentPage() === 1" (click)="goToPage(currentPage() - 1)">
+              <span class="material-symbols-outlined">chevron_left</span>
+            </button>
+            @if (pageNumbers()[0] > 1) {
+              <span class="dl-pg-gap">…</span>
+            }
+            @for (p of pageNumbers(); track p) {
+              <button type="button" class="dl-pg" [class.is-active]="p === currentPage()"
+                [attr.aria-current]="p === currentPage() ? 'page' : null" (click)="goToPage(p)">{{ p }}</button>
+            }
+            @if (pageNumbers()[pageNumbers().length - 1] < pageCount()) {
+              <span class="dl-pg-gap">…</span>
+            }
+            <button type="button" class="dl-pg" title="Sonraki sayfa" [disabled]="currentPage() === pageCount()" (click)="goToPage(currentPage() + 1)">
+              <span class="material-symbols-outlined">chevron_right</span>
+            </button>
+            <button type="button" class="dl-pg" title="Son sayfa" [disabled]="currentPage() === pageCount()" (click)="goToPage(pageCount())">
+              <span class="material-symbols-outlined">last_page</span>
+            </button>
+          </div>
+        }
+      </nav>
+    }
+  </section>
 </div>
 
 <!-- Kargo Bilgisi popup'ı: Kargoya Verildi durumundaki zarfın zarf ve kargo bilgileri -->
