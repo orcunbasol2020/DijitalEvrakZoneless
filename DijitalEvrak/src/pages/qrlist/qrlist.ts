@@ -652,6 +652,27 @@ export default class Qrlist implements OnInit {
   }
 
   /**
+   * TSC tekli QR etiketinde "Belge Numarası" başlığının harf aralığı, yazı kenarları altındaki numarayla aynı genişliğe
+   * gelecek kadar açılır. Harf aralığı son harften sonra da eklendiği için o kadar negatif sağ boşlukla ortalanır.
+   */
+  #fitCaptionsToNumber(doc: Document) {
+    const view = doc.defaultView;
+    if (!view) return;
+    doc.querySelectorAll<HTMLElement>('.label.stacked .text').forEach(text => {
+      const caption = text.querySelector<HTMLElement>('.caption');
+      const no = text.querySelector<HTMLElement>('.no');
+      const len = caption?.textContent?.length ?? 0;
+      if (!caption || !no || len < 2) return;
+      const spacing = parseFloat(view.getComputedStyle(caption).letterSpacing) || 0;
+      const glyphWidth = caption.getBoundingClientRect().width - spacing;
+      const extra = (no.getBoundingClientRect().width - glyphWidth) / (len - 1);
+      if (extra <= 0) return;
+      caption.style.letterSpacing = `${spacing + extra}px`;
+      caption.style.marginRight = `${-(spacing + extra)}px`;
+    });
+  }
+
+  /**
    * Tekli etiket yazıcısı (TSC): PDF yerine sayfa ölçüsü CSS ile sabitlenmiş (@page) bir belge yazdırılır.
    * PDF'te Chrome yatay sayfayı "Dikey" düzende döndürüp etiketi iki etikete yayıyordu; @page size verilince
    * yazdırma penceresi yönü ve kâğıt ölçüsünü belgeden alır. Her etiket ayrı sayfadır.
@@ -686,10 +707,10 @@ export default class Qrlist implements OnInit {
       return `<svg viewBox="0 0 ${modules} 1" preserveAspectRatio="none" width="${modules * module}mm" height="${s.barcodeHeightMm}mm" shape-rendering="crispEdges">${rects}</svg>`;
     };
 
-    // QR: kod üstte ortalı, altında yalnızca numara ("Belge Numarası" başlığı yok); ölçüler A4 etiketteki gibi
+    // QR: kod üstte ortalı, altında "Belge Numarası" başlığı ve numara; ölçüler A4 etiketteki gibi
     const label = (no: string) => this.format() === 'barkod'
       ? `<div class="label barcode">${barcodeSvg(no)}<div class="bc-no">${esc(no)}</div></div>`
-      : `<div class="label stacked">${qrSvg(no)}<div class="no">${esc(no)}</div></div>`;
+      : `<div class="label stacked">${qrSvg(no)}<div class="text"><div class="caption">Belge Numarası</div><div class="no">${esc(no)}</div></div></div>`;
 
     const html = `<!doctype html><html><head><meta charset="utf-8"><title>Etiket</title><style>
       @page { size: ${width}mm ${height}mm; margin: 0; }
@@ -701,7 +722,9 @@ export default class Qrlist implements OnInit {
       .label:last-child { break-after: auto; page-break-after: auto; }
       .label.barcode { flex-direction: column; gap: ${BARCODE_TEXT_GAP_MM}mm; }
       .label.stacked { flex-direction: column; gap: ${SINGLE_QR_TEXT_GAP_MM}mm; }
-      .label.stacked .no { margin-top: 0; line-height: 1; white-space: nowrap; }
+      /* Başlık ve numara içerik genişliğinde, ortalı; başlığın harf aralığı yazdırmadan önce numaranın genişliğine açılır */
+      .label.stacked .text { display: flex; flex-direction: column; align-items: center; line-height: 1; }
+      .label.stacked .no { margin-top: 0.85mm; line-height: 1; white-space: nowrap; }
       .qr { flex: 0 0 auto; }
       .text { text-align: center; line-height: ${LINE_HEIGHT}; white-space: nowrap; }
       .caption { font-size: ${s.qrCaptionPt}pt; font-weight: 700; color: #444; letter-spacing: 0.4pt; }
@@ -728,6 +751,7 @@ export default class Qrlist implements OnInit {
     win.addEventListener('afterprint', remove, { once: true });
     // Yazı tipi ve SVG yerleşsin diye kısa bekleme
     setTimeout(() => {
+      this.#fitCaptionsToNumber(doc);
       win.focus();
       win.print();
     }, 150);

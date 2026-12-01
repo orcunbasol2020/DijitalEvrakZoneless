@@ -185,10 +185,8 @@
                 } @else {
                   <qrcode [qrdata]="no" [width]="128" [margin]="0" [errorCorrectionLevel]="'M'"></qrcode>
                   <span class="et-label-text">
-                    <!-- TSC tekli: başlık yok, QR üstte numara altta -->
-                    @if (!single()) {
-                      <span class="et-label-caption">Belge Numarası</span>
-                    }
+                    <!-- TSC tekli: QR üstte, altında "Belge Numarası" başlığı ve numara -->
+                    <span class="et-label-caption">Belge Numarası</span>
                     <span class="et-label-no">{{ no }}</span>
                   </span>
                 }
