@@ -121,6 +121,22 @@ export interface AtlasTransferDocument {
   attempts: AtlasTransferAttempt[];
 }
 
+/** Doğrulama sonucu: Valid uygun, Invalid evrakta eksik / Atlas reddetti, ServiceError servise ulaşılamadı. */
+export type AtlasValidationResult = 'Valid' | 'Invalid' | 'ServiceError';
+
+/** Paketin gönderilmeden Atlas doğrulama servisinde kontrolü; sonuç kaydedilmez. */
+export interface AtlasEypValidation {
+  documentId: string;
+  qrCode: string;
+  result: AtlasValidationResult;
+  isValid: boolean;
+  errors: string[];
+  packageSize: number | null;       // paket üretilemediyse null
+  usedPlaceholderContent: boolean;  // üst yazı olarak fiziki gönderim sayfası kullanıldı
+  isSimulated: boolean;             // sahte istemci; servise gidilmedi, sonuç hep Valid
+  checkedAt: string;
+}
+
 /**
  * Backend'in UTC zamanını Date'e çevirir. Bellekten gelen zamanlar sonunda Z ile, veritabanından
  * gelenler Z'siz döner; ikisi de UTC'dir (Z'siz değer new Date()'e doğrudan verilirse yerel saat sanılır).
@@ -211,6 +227,16 @@ export class AtlasTransferService {
       { documentId, userId },
       { context: this.#context() }
     );
+  }
+
+  /**
+   * Evrakın kayıtlı bilgileriyle paket üretip Atlas doğrulama servisinde kontrol ettirir (Test / Canlı
+   * ayarından bağımsız). Atlas'ta evrak oluşmaz; paket, kuyruk ve yayın durumu değişmez. Sonuç her zaman
+   * 200 ile gelir; evrak bulunamazsa 500. Büyük dosyada dakikalar sürebilir.
+   */
+  validate(documentId: string) {
+    return this.#http.post<AtlasEypValidation>(`${this.#baseUrl}Validate/${documentId}`, null,
+      { context: this.#context() });
   }
 
   getStats() {

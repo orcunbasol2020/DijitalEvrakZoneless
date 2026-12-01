@@ -283,6 +283,48 @@
     color: #94a3b8;
 }
 
+/* Atlas'ta Doğrula sonucu: renkler aa-badge-* ton değişkenlerinden */
+.aa-validation {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    font-size: 12.5px;
+    line-height: 1.45;
+    color: var(--aa-fg);
+    background: var(--aa-bg);
+    border: 1px solid var(--aa-bd);
+}
+
+.aa-validation-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.aa-validation-head .material-symbols-outlined {
+    font-size: 18px;
+}
+
+.aa-validation-sim {
+    font-weight: 600;
+    opacity: 0.8;
+}
+
+.aa-validation-errors {
+    margin: 0;
+    padding-left: 20px;
+    overflow-wrap: anywhere;
+}
+
+.aa-validation-note,
+.aa-validation-meta {
+    font-size: 12px;
+    opacity: 0.85;
+}
+
 .aa-section {
     display: flex;
     flex-direction: column;
