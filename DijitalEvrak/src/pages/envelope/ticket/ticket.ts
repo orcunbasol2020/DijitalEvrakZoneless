@@ -9,7 +9,7 @@ import { SimpleAutocompleteComponent } from '../../simpleautocomplete/simpleauto
 import { ExternalInstitution, ExternalInstitutionModel, ExternalInstitutionType, INSTITUTION_MIN_SEARCH, institutionSearch } from '../../../services/external-institution';
 import { EnvelopeService } from '../../../services/envelope';
 import { FlexiToastService } from 'flexi-toast';
-import { EnvelopeModel, EnvelopeStatus, EnvelopeTargetKind, EnvelopeTargetKindIcons, EnvelopeTargetKindLabels, envelopeTargetKind, envelopeTargetName, isEnvelopeClosed } from '../../../models/envelope.model';
+import { EnvelopeModel, EnvelopeStatus, EnvelopeTargetKind, EnvelopeTargetKindIcons, envelopeTargetKind, envelopeTargetName, isEnvelopeClosed } from '../../../models/envelope.model';
 import { Common } from '../../../services/common';
 import { ChangeDetectorRef } from '@angular/core';
 import { PrintPreview } from '../../printpreview/printpreview';
@@ -118,7 +118,6 @@ export default class Ticket implements OnInit {
   // zarfa targetDepartmentId, misyon ya da dış kurum seçilirse externalInstitutionId
   // yazılır. "Şahıs" türündeki (type 3) dış kurum kayıtları zarf hedefi olamaz.
   readonly targetKinds: EnvelopeTargetKind[] = ['department', 'mission', 'external'];
-  readonly targetKindLabels = EnvelopeTargetKindLabels;
   readonly targetKindIcons = EnvelopeTargetKindIcons;
   // Sekme başlıkları (çoğul); tekil adlar EnvelopeTargetKindLabels'ta.
   readonly targetKindTabLabels: Record<EnvelopeTargetKind, string> = {
