@@ -59,29 +59,41 @@ interface DocumentEditForm {
 /** Gideceği yer seçeneği: birim ya da misyon / dış kurum (ikisinin de kimliği sayı) */
 type TargetOption = { id: number; name: string };
 
-/** TSC termal etiket yazıcısındaki zarf etiketi: 80 × 40 mm, yatay (test etiketi ölçüsü) */
-const TSC_LABEL_WIDTH_MM = 80;
-const TSC_LABEL_HEIGHT_MM = 40;
+/** TSC termal etiket yazıcısındaki zarf etiketi: 100 × 100 mm, kare */
+const TSC_LABEL_WIDTH_MM = 100;
+const TSC_LABEL_HEIGHT_MM = 100;
 /** Etiket kenarından içeriğe boşluk (mm) */
-const TSC_PADDING_MM = 1;
+const TSC_PADDING_MM = 3;
 /** QR kenarı için üst sınır (mm); gerçek kenar yazıcı noktasına oturacak şekilde aşağı yuvarlanır */
-const TSC_QR_MAX_MM = 17;
+const TSC_QR_MAX_MM = 23.4;
 /** TSC 203 dpi: bir yazıcı noktası 0,125 mm. Çizgi ve QR modülleri bunun katı olunca kesik/dalgalı çıkmaz */
 const TSC_DOT_MM = 0.125;
 
-/** Etiket önizlemesindeki Ayarlar: uzun ad/adres sığsın diye alıcı başlığı ve yazı boyları değiştirilebilir */
+/** Etiket önizlemesindeki Ayarlar: uzun ad/adres sığsın diye alıcı başlığı, gönderen ve yazı boyları değiştirilebilir */
 interface LabelPrintSettings {
   showReceiverTitle: boolean;
+  showSender: boolean;
   /** Alıcı adı (pt) */
   nameSize: number;
   /** Alıcı adresi (pt) */
   addressSize: number;
+  /** "Gönderen:" başlığı (pt) */
+  senderTitleSize: number;
+  /** Gönderen bilgisi: Dışişleri Bakanlığı / Birim (pt) */
+  senderSize: number;
 }
-const DEFAULT_LABEL_PRINT_SETTINGS: LabelPrintSettings = { showReceiverTitle: true, nameSize: 9.5, addressSize: 9 };
-/** Yazı boyu ayarının sınırları ve adımı (pt) */
-const LABEL_FONT_MIN_PT = 6;
-const LABEL_FONT_MAX_PT = 12;
-const LABEL_FONT_STEP_PT = 0.5;
+type LabelFontKey = 'nameSize' | 'addressSize' | 'senderTitleSize' | 'senderSize';
+const DEFAULT_LABEL_PRINT_SETTINGS: LabelPrintSettings = {
+  showReceiverTitle: true, showSender: true, nameSize: 15, addressSize: 13, senderTitleSize: 7, senderSize: 9
+};
+/** Yazı boyu ayarının sınırları (pt); gönderen küçük yazı olduğu için alt sınırı daha düşük */
+const LABEL_FONT_LIMITS: Record<LabelFontKey, { min: number; max: number }> = {
+  nameSize: { min: 8, max: 22 },
+  addressSize: { min: 8, max: 22 },
+  senderTitleSize: { min: 6, max: 14 },
+  senderSize: { min: 6, max: 14 }
+};
+const LABEL_FONT_STEP_PT = 1;
 
 @Component({
   standalone: true,
@@ -952,15 +964,20 @@ export default class Ticket implements OnInit {
   }
 
   // ---- Etiket Önizleme Popup (sol panel başlığındaki göz ikonu) ----
-  // Etiket görseli ve Yazdır butonu ayrı bir panel yerine bu popup'ta gösterilir. Görsel, yazıcıya giden 80 × 40 mm
+  // Etiket görseli ve Yazdır butonu ayrı bir panel yerine bu popup'ta gösterilir. Görsel, yazıcıya giden 100 × 100 mm
   // belgenin kendisidir (iframe); Ayarlar'da yapılan değişiklik baskıyla birebir aynı görünür.
 
   readonly #sanitizer = inject(DomSanitizer);
   readonly labelPreviewVisible = signal(false);
   readonly labelSettingsOpen = signal(false);
   readonly labelSettings = signal<LabelPrintSettings>({ ...DEFAULT_LABEL_PRINT_SETTINGS });
-  readonly labelFontMin = LABEL_FONT_MIN_PT;
-  readonly labelFontMax = LABEL_FONT_MAX_PT;
+  /** Ayarlar'daki yazı boyu satırları; sender: gönderen gizliyken gösterilmez */
+  readonly labelFontRows: { key: LabelFontKey; label: string; sender?: boolean }[] = [
+    { key: 'nameSize', label: 'Alıcı adı yazı boyu' },
+    { key: 'addressSize', label: 'Adres yazı boyu' },
+    { key: 'senderTitleSize', label: 'Gönderen başlığı yazı boyu', sender: true },
+    { key: 'senderSize', label: 'Gönderen bilgisi yazı boyu', sender: true }
+  ];
   /** Popup açılırken alınan zarf; iframe içeriği bu ve ayarlardan üretilir */
   readonly #labelPreviewEnvelope = signal<EnvelopeModel | null>(null);
   readonly labelPreviewHtml = computed<SafeHtml | null>(() => {
@@ -982,14 +999,20 @@ export default class Ticket implements OnInit {
     this.labelSettingsOpen.set(false);
   }
 
-  toggleReceiverTitle(show: boolean) {
-    this.labelSettings.update(s => ({ ...s, showReceiverTitle: show }));
+  toggleLabelSetting(key: 'showReceiverTitle' | 'showSender', show: boolean) {
+    this.labelSettings.update(s => ({ ...s, [key]: show }));
   }
 
-  changeLabelFont(key: 'nameSize' | 'addressSize', delta: number) {
+  canChangeLabelFont(key: LabelFontKey, delta: number): boolean {
+    const size = this.labelSettings()[key];
+    return delta < 0 ? size > LABEL_FONT_LIMITS[key].min : size < LABEL_FONT_LIMITS[key].max;
+  }
+
+  changeLabelFont(key: LabelFontKey, delta: number) {
+    const { min, max } = LABEL_FONT_LIMITS[key];
     this.labelSettings.update(s => ({
       ...s,
-      [key]: Math.min(LABEL_FONT_MAX_PT, Math.max(LABEL_FONT_MIN_PT, s[key] + delta * LABEL_FONT_STEP_PT))
+      [key]: Math.min(max, Math.max(min, s[key] + delta * LABEL_FONT_STEP_PT))
     }));
   }
 
@@ -1018,7 +1041,7 @@ export default class Ticket implements OnInit {
   }
 
   /**
-   * Zarf etiketi TSC termal etiket yazıcısında 80 × 40 mm (yatay) basılır; yöntem Etiket Oluştur'daki TSC tekli
+   * Zarf etiketi TSC termal etiket yazıcısında 100 × 100 mm (kare) basılır; yöntem Etiket Oluştur'daki TSC tekli
    * etiketle aynı: sayfa ölçüsü @page ile sabitlenmiş bir belge, QR vektör SVG, yalnız siyah. html2pdf'in JPEG
    * görüntüsü termal yazıcıda bulanık çıkıyor, Chrome da yatay PDF sayfasını döndürüyordu.
    */
@@ -1058,15 +1081,29 @@ export default class Ticket implements OnInit {
   #fitLabelAddress(doc: Document) {
     const address = doc.querySelector<HTMLElement>('.address');
     const receiver = address?.parentElement;
-    if (!address || !receiver) return;
-    const lineHeight = parseFloat(doc.defaultView?.getComputedStyle(address).lineHeight ?? '');
+    const win = doc.defaultView;
+    if (!address || !receiver || !win) return;
+    const lineHeight = parseFloat(win.getComputedStyle(address).lineHeight);
     if (!lineHeight) return;
     // .receiver position: relative; offsetTop başlık ve alıcı adının altından başlar
-    const available = receiver.clientHeight - address.offsetTop;
-    address.style.setProperty('-webkit-line-clamp', String(Math.max(1, Math.floor(available / lineHeight))));
+    const availableLines = () => Math.floor((receiver.clientHeight - address.offsetTop) / lineHeight);
+
+    // Uzun kurum adı adresi tek satıra düşürmesin: adres en az 2 satır (ya da tamamı) sığana kadar
+    // kurum adı ve alıcı kişi yazısı 1'er pt küçültülür, en fazla alt sınıra kadar
+    address.style.setProperty('-webkit-line-clamp', 'none');
+    const wanted = Math.min(2, Math.round(address.scrollHeight / lineHeight));
+    const names = Array.from(receiver.querySelectorAll<HTMLElement>('.name, .unit'));
+    const pt = 4 / 3; // 1 pt = 4/3 px
+    let size = names.length ? parseFloat(win.getComputedStyle(names[0]).fontSize) : 0;
+    while (names.length && availableLines() < wanted && size - pt >= LABEL_FONT_LIMITS.nameSize.min * pt) {
+      size -= pt;
+      names.forEach(n => (n.style.fontSize = `${size}px`));
+    }
+
+    address.style.setProperty('-webkit-line-clamp', String(Math.max(1, availableLines())));
   }
 
-  /** Yazıcıya giden 80 × 40 mm etiket belgesi; önizleme iframe'i de aynı belgeyi gösterir */
+  /** Yazıcıya giden 100 × 100 mm etiket belgesi; önizleme iframe'i de aynı belgeyi gösterir */
   #buildLabelHtml(env: EnvelopeModel, settings: LabelPrintSettings): string | null {
     if (!env.envelopeNo) return null;
 
@@ -1099,43 +1136,43 @@ export default class Ticket implements OnInit {
       html, body { margin: 0; padding: 0; background: #fff; overflow: hidden; }
       /* Termal baskıda gri ton tırtıklı çıkar: her şey saf siyah; Arial her Windows'ta var */
       body { font-family: Arial, Helvetica, sans-serif; color: #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      /* Kargo etiketi düzeni: üstte alıcı (kalan yüksekliğin tamamı), ortada QR ve altında zarf numarası,
+         en altta çizgiyle ayrılmış küçük gönderen bilgisi */
       .label { box-sizing: border-box; width: ${TSC_LABEL_WIDTH_MM}mm; height: ${TSC_LABEL_HEIGHT_MM}mm; overflow: hidden;
-        padding: ${TSC_PADDING_MM}mm; display: flex; flex-direction: column; gap: 1.5mm; }
-      .cap { font-size: 6pt; font-weight: 700; letter-spacing: 0.5pt; text-transform: uppercase; line-height: 1.1; }
+        padding: ${TSC_PADDING_MM}mm; display: flex; flex-direction: column; gap: 2.5mm; }
+      .cap { font-size: 8pt; font-weight: 700; letter-spacing: 0.5pt; text-transform: uppercase; line-height: 1.1; }
       .clamp { overflow: hidden; display: -webkit-box; -webkit-box-orient: vertical; }
-      /* Üst bölüm: "Gönderen: Dışişleri Bakanlığı / Birim"; birim kalın olmayan yazıyla ayrılır, alıcının önüne geçmeyecek boyda */
-      .sender { flex: 0 0 auto; display: flex; align-items: baseline; gap: 1.5mm; }
-      .sender .name { flex: 1; min-width: 0; font-size: 8pt; font-weight: 700; line-height: 1.15; -webkit-line-clamp: 2; }
-      .sender .unit { font-weight: 400; }
-      /* Alt satır: solda alıcı, sağda ayırıcı çizgiyle ayrılmış ve ortalı QR. Dikey çizgi 0,5 mm = 4 yazıcı noktası;
-         gönderen altındaki çizgi bir tık kalın, 0,75 mm = 6 nokta. Üst boşluk .bottom'da değil içeriklerde,
-         böylece dikey çizgi üstteki yatay çizgiye değer */
-      .bottom { flex: 1; min-height: 0; display: flex; border-top: 0.75mm solid #000; }
-      .code { flex: 0 0 22mm; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.8mm;
-        margin-left: 2mm; padding: 1.5mm 0 0 1.5mm; border-left: 0.5mm solid #000; }
-      .code .no { font-size: 6pt; font-weight: 700; line-height: 1; white-space: nowrap; }
-      /* Alıcı etiketin ana bilgisi: en büyük yazı */
-      .receiver { position: relative; flex: 1; min-width: 0; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-start;
-        gap: 1mm; padding-top: 1.5mm; }
-      /* Alıcı adı ve adres boyu önizlemedeki Ayarlar'dan gelir; adres satır sayısı #fitLabelAddress ile kalan yere göre */
-      .receiver .name { font-size: ${settings.nameSize}pt; font-weight: 700; line-height: 1.15; -webkit-line-clamp: 3; }
-      /* Alıcı kişi gideceği yerle aynı satırda ve aynı boyda; kalın olmayan yazıyla ayrılır */
-      .receiver .unit { font-weight: 400; }
-      .receiver .address { flex: 0 0 auto; font-size: ${settings.addressSize}pt; line-height: 1.2; -webkit-line-clamp: 3; }
+      /* Alıcı etiketin ana bilgisi: en büyük yazı. Adı ve adres boyu önizlemedeki Ayarlar'dan gelir;
+         adres satır sayısı #fitLabelAddress ile kalan yere göre */
+      .receiver { position: relative; flex: 1; min-height: 0; overflow: hidden; display: flex; flex-direction: column; gap: 2.75mm; }
+      .receiver .name { font-size: ${settings.nameSize}pt; font-weight: 700; line-height: 1.15; -webkit-line-clamp: 4; }
+      /* Alıcı kişi kendi satırında, ad boyunda ve kalın olmayan yazıyla: uzun kurum adı kişinin adını kesmesin */
+      .receiver .unit { flex: 0 0 auto; font-size: ${settings.nameSize}pt; line-height: 1.15; -webkit-line-clamp: 1; }
+      .receiver .address { flex: 0 0 auto; font-size: ${settings.addressSize}pt; line-height: 1.2; -webkit-line-clamp: 6; }
+      /* QR ve numarası yatayda ortalı; üstte gönderendeki gibi etiketin tam genişliğinde ince çizgi */
+      .code { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; gap: 2.5mm;
+        margin: 0 -${TSC_PADDING_MM}mm; padding: 2.5mm ${TSC_PADDING_MM}mm 0; border-top: 0.25mm solid #000; }
+      .code svg { display: block; }
+      .code .no { font-size: 9.8pt; font-weight: 700; line-height: 1; white-space: nowrap; }
+      /* Gönderen: ince çizginin altında küçük yazı; çizgi 0,25 mm = 2 yazıcı noktası. Negatif kenar boşluğuyla
+         çizgi etiketin tam genişliğine uzar, yazı yine kenar boşluğu kadar içeride kalır */
+      .sender { flex: 0 0 auto; margin: 0 -${TSC_PADDING_MM}mm; padding: 2mm ${TSC_PADDING_MM}mm 0; border-top: 0.25mm solid #000; display: flex; flex-direction: column; gap: 0.8mm; }
+      /* Gönderen başlığı ve bilgisi boyu Ayarlar'dan gelir */
+      .sender .cap { font-size: ${settings.senderTitleSize}pt; }
+      .sender .name { font-size: ${settings.senderSize}pt; line-height: 1.2; -webkit-line-clamp: 2; }
       rect { fill: #000; }
     </style></head><body><div class="label">
-      <div class="sender">
+      <div class="receiver">
+        ${settings.showReceiverTitle ? '<div class="cap">Alıcı</div>' : ''}
+        <div class="name clamp">${esc(this.targetNameOf(env)) || '-'}</div>
+        ${env.unitName ? `<div class="unit clamp">${esc(env.unitName)}</div>` : ''}
+        ${address ? `<div class="address clamp">${esc(address)}</div>` : ''}
+      </div>
+      <div class="code">${qr}<div class="no">${esc(no)}</div></div>
+      ${settings.showSender ? `<div class="sender">
         <div class="cap">Gönderen:</div>
-        <div class="name clamp">Dışişleri Bakanlığı${this.user()?.departmentName ? ` / <span class="unit">${esc(this.user()?.departmentName)}</span>` : ''}</div>
-      </div>
-      <div class="bottom">
-        <div class="receiver">
-          ${settings.showReceiverTitle ? '<div class="cap">Alıcı</div>' : ''}
-          <div class="name clamp">${esc(this.targetNameOf(env)) || '-'}${env.unitName ? ` / <span class="unit">${esc(env.unitName)}</span>` : ''}</div>
-          ${address ? `<div class="address clamp">${esc(address)}</div>` : ''}
-        </div>
-        <div class="code">${qr}<div class="no">${esc(no)}</div></div>
-      </div>
+        <div class="name clamp">Dışişleri Bakanlığı${this.user()?.departmentName ? ` / ${esc(this.user()?.departmentName)}` : ''}</div>
+      </div>` : ''}
     </div></body></html>`;
   }
 

@@ -4,7 +4,7 @@ import { QRCodeComponent } from 'angularx-qrcode';
 
 // Zarf etiketi: ekranda (canlı önizleme, popup'lar) ve PDF çıktısında aynı
 // tasarımın tek yerden gelmesi için ortak bileşen. Görünüm styles.css'teki
-// .envelope-label sınıflarıdır (mavi üst şerit, gönderen / alıcı kutuları).
+// .envelope-label sınıflarıdır (mavi üst şerit, alıcı, ortada QR ve numara, altta gönderen).
 @Component({
   selector: 'app-envelope-label',
   standalone: true,

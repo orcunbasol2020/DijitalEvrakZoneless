@@ -33,7 +33,7 @@
     color: #1c2b4a;
 }
 
-/* İç boşluklar 80 × 40 mm etikete göre daraltıldı */
+/* İç boşluklar etiket ölçüsüne göre daraltıldı */
 .envelope-label {
     padding: 10px;
 }
@@ -42,58 +42,38 @@
     padding: 6px 8px;
 }
 
-/* Üst satır: "Gönderen: Dışişleri Bakanlığı / Birim" */
-.envelope-label .sender-box {
-    display: flex;
-    align-items: baseline;
-    gap: 6px;
-    margin-bottom: 6px;
+/* Alıcı kutusu kare etikette üstteki boş yüksekliği doldurur */
+.envelope-label .receiver-box {
+    min-height: 110px;
+    margin-bottom: 12px;
 }
 
-.envelope-label .sender-box .label-title {
-    flex: 0 0 auto;
-    margin-bottom: 0;
-}
-
-.envelope-label .sender-box .label-content {
-    min-width: 0;
-}
-
-/* Birim, bakanlık adıyla aynı satırda; kalın olmayan yazıyla ayrılır */
-.envelope-label .sender-department {
-    font-weight: 400;
-}
-
-/* Alt satır: solda alıcı kutusu, sağda ayırıcı çizgiyle ayrılmış QR alanı */
-.envelope-label .label-bottom {
-    display: flex;
-    align-items: stretch;
-}
-
-/* Alıcı içeriği üstte başlar; QR kendi alanında dikeyde ortalı kalır */
-.envelope-label .label-bottom .receiver-box {
-    flex: 1;
-    min-width: 0;
-    margin-bottom: 0;
-    display: flex;
-    flex-direction: column;
-    justify-content: flex-start;
-}
-
-/* QR ve numarası kendi alanında yatayda ortalı */
+/* Ortada QR ve hemen altında zarf numarası; üstte gönderendeki gibi tam genişlikte çizgi */
 .envelope-label .label-qr {
-    flex: 0 0 110px;
     display: flex;
     flex-direction: column;
     align-items: center;
-    justify-content: center;
-    gap: 2px;
-    margin-left: 8px;
-    padding-left: 8px;
-    border-left: 1px solid #c7d7ea;
+    gap: 8px;
+    margin: 0 -10px 10px;
+    padding: 10px 10px 0;
+    border-top: 1px solid #c7d7ea;
 }
 
-/* Numara QR'ın hemen altında: çerçeve ve iç boşluk yok */
+/* En altta ince çizginin altında küçük gönderen bilgisi */
+/* Çizgi etiketin tam genişliğinde: .envelope-label'ın 10px iç boşluğu negatif kenar boşluğuyla telafi edilir */
+.envelope-label .label-sender {
+    margin: 0 -10px;
+    padding: 8px 10px 0;
+    border-top: 1px solid #c7d7ea;
+    font-size: 12px;
+    color: #334155;
+}
+
+.envelope-label .label-sender .label-title {
+    margin-bottom: 2px;
+}
+
+/* QR çerçevesiz ve iç boşluksuz */
 .envelope-label .label-qr .qr-section {
     margin: 0;
     padding: 0;
@@ -108,7 +88,7 @@
 
 .envelope-label .label-qr .label-number {
     margin: 0;
-    font-size: calc(11px - 1pt);
+    font-size: 14px;
     letter-spacing: 1px;
     white-space: nowrap;
 }
@@ -118,8 +98,8 @@
 }
 
 .qr-placeholder {
-    width: 58px;
-    height: 58px;
+    width: 96px;
+    height: 96px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
