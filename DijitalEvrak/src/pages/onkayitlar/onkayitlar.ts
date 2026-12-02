@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ViewEncapsulation,
   computed,
   inject,
@@ -25,7 +26,7 @@ import { DocumentUploadFlow } from '../../services/document-upload-flow';
 // Ön kayıt: DocumentStatusEnum.OnKayit
 const ON_KAYIT_STATUS = 1;
 
-type ListFilter = 'all' | 'mine' | 'scanned' | 'unscanned';
+type ListFilter = 'all' | 'mine' | 'today';
 type SortColumn = 'qrCode' | 'createdByName' | 'createdDate';
 
 // Listede gösterilen satır: evrak + kaydeden / atanan kullanıcı adları
@@ -65,6 +66,9 @@ export default class Onkayitlar {
 
   // Belge yükleme yalnızca yetkili rollere açıktır (bkz. UPLOAD_DOCUMENT_ROLES)
   readonly canUploadDocument = computed(() => this.roleService.hasAny(UPLOAD_DOCUMENT_ROLES));
+
+  // Yöneticiler ön kayıt girmediği için "Kaydettiklerim" kutusu onlara gösterilmez
+  readonly isManager = computed(() => this.roleService.has('Yönetici'));
 
   get currentUserId(): string | undefined {
     return this.user()?.id;
@@ -164,8 +168,8 @@ export default class Onkayitlar {
     });
   }
 
-  // Sayfa tüm ön kayıtlar listelenmiş olarak açılır
-  readonly listFilter = signal<ListFilter>('all');
+  // Sayfa Bugün Gelenler seçili olarak açılır
+  readonly listFilter = signal<ListFilter>('today');
   readonly searchQuery = signal('');
   readonly sortColumn = signal<SortColumn | null>(null);
   readonly sortDirection = signal<'asc' | 'desc'>('asc');
@@ -184,8 +188,7 @@ export default class Onkayitlar {
     const filtered = source
       .filter(row => {
         switch (filter) {
-          case 'scanned': return row.isScanned;
-          case 'unscanned': return !row.isScanned;
+          case 'today': return this.isToday(row.createdDate);
           default: return true;
         }
       })
@@ -207,14 +210,20 @@ export default class Onkayitlar {
     });
   });
 
-  // Varsayılan görünüm "Tümü" olduğu için yalnızca arama ya da başka bir kutu
-  // seçiliyken "filtre uygulanıyor" sayılır.
+  // "Tümü" dışındaki her kutu ya da arama "filtre uygulanıyor" sayılır; bugün
+  // gelen yoksa boş durum "Filtreleri temizle" ile Tümü'ne dönmeyi önerir.
   readonly isFiltering = computed(() => !!this.searchQuery().trim() || this.listFilter() !== 'all');
 
   readonly totalCount = computed(() => this.rows().length);
   readonly mineCount = computed(() => this.mineRows().length);
-  readonly scannedCount = computed(() => this.rows().filter(r => r.isScanned).length);
-  readonly unscannedCount = computed(() => this.rows().filter(r => !r.isScanned).length);
+  readonly todayCount = computed(() => this.rows().filter(r => this.isToday(r.createdDate)).length);
+
+  // Bugün Gelenler: ön kaydı bugünün (yerel saat) tarihinde oluşturulan evraklar
+  private isToday(value?: string | Date | null): boolean {
+    if (!value) return false;
+    const date = new Date(value);
+    return !isNaN(date.getTime()) && date.toDateString() === new Date().toDateString();
+  }
 
   setListFilter(filter: ListFilter): void {
     this.listFilter.set(filter);
@@ -283,17 +292,46 @@ export default class Onkayitlar {
     this.currentPage.set(clamped);
   }
 
+  // Liste 20 sn'de bir sessizce yenilenir (tablo yerinde kalır, sayfa korunur);
+  // yenileme sürerken seçili kutu "yükleniyor" görünümüne geçer. İstek çok hızlı
+  // dönse de görünüm en az refreshMinMs kadar kalır ki fark edilsin.
+  private readonly autoRefreshMs = 20000;
+  private readonly refreshMinMs = 1200;
+  private refreshing = false;
+  readonly refreshingActive = signal(false);
+  private refreshEndTimer?: ReturnType<typeof setTimeout>;
+
   constructor() {
     this.loadDocuments();
+
+    const timer = setInterval(() => this.loadDocuments(true), this.autoRefreshMs);
+    inject(DestroyRef).onDestroy(() => {
+      clearInterval(timer);
+      clearTimeout(this.refreshEndTimer);
+    });
   }
 
-  loadDocuments(): void {
-    this.loading.set(true);
-    this.currentPage.set(1);
+  private endRefresh(startedAt: number): void {
+    this.refreshing = false;
+    clearTimeout(this.refreshEndTimer);
+    const remaining = Math.max(0, this.refreshMinMs - (Date.now() - startedAt));
+    this.refreshEndTimer = setTimeout(() => this.refreshingActive.set(false), remaining);
+  }
+
+  loadDocuments(silent = false): void {
+    if (silent && (this.refreshing || this.loading())) return;
+    this.refreshing = true;
+    const startedAt = Date.now();
+    clearTimeout(this.refreshEndTimer);
+    this.refreshingActive.set(true);
+    if (!silent) {
+      this.loading.set(true);
+      this.currentPage.set(1);
+    }
 
     const createdUserId = this.currentUserId;
     const all$ = this.incomingDocumentService.getIncomingDocumentsByStatusCode(ON_KAYIT_STATUS);
-    const mine$ = createdUserId
+    const mine$ = createdUserId && !this.isManager()
       ? this.incomingDocumentService.getIncomingDocumentsByStatusCode(ON_KAYIT_STATUS, { createdUserId })
       : of<IncomingDocumentModel[]>([]);
 
@@ -302,8 +340,12 @@ export default class Onkayitlar {
         this.documents.set(all ?? []);
         this.mineDocuments.set(mine ?? []);
         this.loading.set(false);
+        this.endRefresh(startedAt);
       },
       error: () => {
+        this.endRefresh(startedAt);
+        // Arka plan yenilemesi hatasında mevcut liste korunur, uyarı gösterilmez
+        if (silent) return;
         this.documents.set([]);
         this.mineDocuments.set([]);
         this.loading.set(false);

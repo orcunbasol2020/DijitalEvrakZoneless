@@ -5,23 +5,74 @@
    Burada yalnızca bu ekrana özgü "okl-" sınıfları var.
    ============================================================ */
 
-.sp-hero.zl-hero.okl-hero::after {
-    content: "pending_actions";
-}
-
-/* Dört istatistik kutusu */
+/* Üç istatistik kutusu: Bugün Gelenler, Kaydettiklerim, Tümü.
+   Yöneticide Kaydettiklerim yok, iki kutu. */
 .zl-stats.okl-stats {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 
-@media (max-width: 1199.98px) {
-    .zl-stats.okl-stats {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
+.zl-stats.okl-stats.is-manager {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+/* Kutu başlığı ve rakamı Zimmetlerim'dekinden 1px küçük */
+.okl-stats .zl-stat-label {
+    font-size: 10.5px;
+}
+
+.okl-stats .zl-stat-value {
+    font-size: 21px;
+}
+
+/* Liste yenilenirken seçili kutu "yükleniyor" görünür: onay ikonu dönen
+   simgeye döner, kutunun üzerinden ışık geçer, altında ilerleme çubuğu akar */
+.okl-stats .zl-stat {
+    position: relative;
+    overflow: hidden;
+}
+
+.okl-stats .zl-stat.is-refreshing::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(100deg, transparent 20%, rgba(14, 165, 233, 0.16) 50%, transparent 80%);
+    transform: translateX(-100%);
+    animation: okl-stat-shimmer 1.1s ease-in-out infinite;
+    pointer-events: none;
+}
+
+.okl-stats .zl-stat.is-refreshing::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    height: 3px;
+    width: 40%;
+    border-radius: 3px;
+    background: linear-gradient(90deg, #0ea5e9, #06b6d4);
+    animation: okl-stat-progress 1.1s ease-in-out infinite;
+    pointer-events: none;
+}
+
+@keyframes okl-stat-shimmer {
+    to { transform: translateX(100%); }
+}
+
+@keyframes okl-stat-progress {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(250%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .okl-stats .zl-stat.is-refreshing::before,
+    .okl-stats .zl-stat.is-refreshing::after {
+        animation: none;
     }
 }
 
-@media (max-width: 575.98px) {
-    .zl-stats.okl-stats {
+@media (max-width: 991.98px) {
+    .zl-stats.okl-stats,
+    .zl-stats.okl-stats.is-manager {
         grid-template-columns: minmax(0, 1fr);
     }
 }
