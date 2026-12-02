@@ -125,7 +125,10 @@
                 <th class="zl-th-sort" [class.is-active]="sortColumn() === 'createdDate'" (click)="toggleSort('createdDate')">
                   <span class="zl-th-inner">ÖN KAYIT TARİHİ <span class="material-symbols-outlined zl-sort-icon">{{ sortIcon('createdDate') }}</span></span>
                 </th>
-                <th class="zl-center">EVRAK KAYIT</th>
+                <!-- Yöneticiler evrak kaydı yapmadığı için Evrak Kayıt sütunu onlara gösterilmez -->
+                @if (!isManager()) {
+                  <th class="zl-center">EVRAK KAYIT</th>
+                }
                 <th class="zl-center">SÜREÇ</th>
                 <th class="zl-center">ZİMMET</th>
               </tr>
@@ -162,25 +165,27 @@
                       {{ item.createdDate ? (item.createdDate | date:'dd.MM.yyyy HH:mm') : '-' }}
                     </span>
                   </td>
-                  <td class="zl-center">
-                    <span class="okl-act-group">
-                      <button type="button" class="zl-act okl-act-primary"
-                        [disabled]="!item.isScanned || isAssignedToOther(item)"
-                        [title]="evrakKayitTitle(item)"
-                        (click)="goToEvrakKayit(item)">
-                        <span class="material-symbols-outlined">
-                          {{ isMe(item.currentAssignmentUserId) ? 'motion_play' : (isAssignedToOther(item) ? 'key' : 'edit_document') }}
-                        </span>
-                      </button>
-                      @if (canOfferUpload(item)) {
-                        <button type="button" class="zl-act okl-act-upload"
-                          title="Belge yükle ve kayda geç"
-                          (click)="openUpload(item)">
-                          <span class="material-symbols-outlined">upload_file</span>
+                  @if (!isManager()) {
+                    <td class="zl-center">
+                      <span class="okl-act-group">
+                        <button type="button" class="zl-act okl-act-primary"
+                          [disabled]="!item.isScanned || isAssignedToOther(item)"
+                          [title]="evrakKayitTitle(item)"
+                          (click)="goToEvrakKayit(item)">
+                          <span class="material-symbols-outlined">
+                            {{ isMe(item.currentAssignmentUserId) ? 'motion_play' : (isAssignedToOther(item) ? 'key' : 'edit_document') }}
+                          </span>
                         </button>
-                      }
-                    </span>
-                  </td>
+                        @if (canOfferUpload(item)) {
+                          <button type="button" class="zl-act okl-act-upload"
+                            title="Belge yükle ve kayda geç"
+                            (click)="openUpload(item)">
+                            <span class="material-symbols-outlined">upload_file</span>
+                          </button>
+                        }
+                      </span>
+                    </td>
+                  }
                   <td class="zl-center">
                     <button type="button" class="zl-act" title="Süreçler" (click)="goToProcess(item.id)">
                       <span class="material-symbols-outlined">conversion_path</span>
@@ -234,7 +239,11 @@
 
       <div class="zl-footnote">
         <span class="material-symbols-outlined">info</span>
-        Sıralamak için sütun başlığına tıklayın; taranmış evraklar Evrak Kayıt ile işleme alınabilir, taranmamış evraklara belge yüklenebilir
+        @if (isManager()) {
+          Sıralamak için sütun başlığına tıklayın
+        } @else {
+          Sıralamak için sütun başlığına tıklayın; taranmış evraklar Evrak Kayıt ile işleme alınabilir, taranmamış evraklara belge yüklenebilir
+        }
       </div>
     }
   </section>

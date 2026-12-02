@@ -15,6 +15,33 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+/* Kutular Zimmetlerim'dekinden 10px alçak (dikey iç boşluk 14px yerine 9px) */
+.okl-stats .zl-stat {
+    padding-top: 9px;
+    padding-bottom: 9px;
+}
+
+/* Kutu ikonları Zimmetlerim'dekinden %10 küçük */
+.okl-stats .zl-stat-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 11px;
+}
+
+.okl-stats .zl-stat-icon .material-symbols-outlined {
+    font-size: 20px;
+}
+
+.okl-stats .zl-stat-check {
+    font-size: 18px;
+}
+
+/* Seçili olmayan kutuların ikonu füme; renk yalnızca seçili kutuda */
+.okl-stats .zl-stat:not(.is-active) .zl-stat-icon {
+    background: linear-gradient(135deg, #4b5563, #6b7280);
+    box-shadow: 0 4px 10px rgba(15, 23, 42, 0.10);
+}
+
 /* Kutu başlığı ve rakamı Zimmetlerim'dekinden 1px küçük */
 .okl-stats .zl-stat-label {
     font-size: 10.5px;
