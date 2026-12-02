@@ -1,0 +1,213 @@
+<app-generic pageTitle="Yönetici Özeti" [breadcrumbs]="[{title: 'Yönetici Özeti', url: 'yonetici-ozeti', icon: 'space_dashboard'}]" />
+
+<div class="rp-page">
+
+<!-- ===================== Üst şerit ===================== -->
+<section class="ad-hero rp-sum-hero">
+    <div class="ad-hero-glow ad-hero-glow-a"></div>
+    <div class="ad-hero-glow ad-hero-glow-b"></div>
+
+    <div class="ad-hero-text">
+        <div class="ad-hero-kicker">
+            <span class="material-symbols-outlined">space_dashboard</span>
+            Yönetici Özeti
+        </div>
+    </div>
+
+    <div class="ad-hero-actions">
+        <a class="ad-hero-btn" routerLink="/reports" title="Ayrıntılı analiz: kırılımlar, birim ve personel karşılaştırması, detaylı sorgu">
+            <span class="material-symbols-outlined">monitoring</span>
+            Ayrıntılı Raporlar
+        </a>
+        <button type="button" class="ad-hero-btn" title="Özeti yazdır / PDF olarak kaydet" (click)="print()">
+            <span class="material-symbols-outlined">print</span>
+            Yazdır
+        </button>
+        <button type="button" class="ad-hero-btn ad-hero-btn-icon" title="Güncel Verileri Getir"
+            [class.is-spinning]="loading()" [disabled]="loading()" (click)="reload()">
+            <span class="material-symbols-outlined">refresh</span>
+        </button>
+    </div>
+</section>
+
+<!-- ===================== Süzgeçler: yalnızca dönem ve birim ===================== -->
+<section class="rp-filters">
+    <div class="rp-filter">
+        <span class="rp-filter-label">DÖNEM</span>
+        <div class="ad-tabs rp-presets">
+            @for (p of presets; track p.id) {
+                <button type="button" class="ad-tab" [class.is-active]="preset() === p.id" (click)="preset.set(p.id)">{{ p.label }}</button>
+            }
+        </div>
+    </div>
+
+    @if (preset() === 'custom') {
+        <div class="rp-filter">
+            <span class="rp-filter-label">ARALIK</span>
+            <div class="rp-date-range">
+                <input type="date" class="rp-input" [value]="customFrom()" (change)="customFrom.set($any($event.target).value)" />
+                <span class="material-symbols-outlined">arrow_forward</span>
+                <input type="date" class="rp-input" [value]="customTo()" (change)="customTo.set($any($event.target).value)" />
+            </div>
+        </div>
+    }
+
+    <div class="rp-filter rp-filter-grow">
+        <span class="rp-filter-label">BİRİM</span>
+        <select class="rp-input" [value]="unitFilter()" (change)="unitFilter.set($any($event.target).value)">
+            <option value="">Tüm birimler</option>
+            @for (d of data()?.departments ?? []; track d.id) {
+                <option [value]="d.id">{{ d.name }}</option>
+            }
+        </select>
+    </div>
+
+    <!-- Verinin çekildiği tarih ve saat: çubuğun sağ üstünde -->
+    @if (data(); as d) {
+        <div class="rp-sum-info" title="Verinin çekildiği an; Yenile ile güncellenir">
+            <span class="material-symbols-outlined">schedule</span>
+            {{ d.loadedAt | date:'dd.MM.yyyy HH:mm' }}
+        </div>
+    }
+</section>
+
+@if (loading() && !data()) {
+    <!-- Yükleme iskeleti: altı kart yerinde gri yer tutucular -->
+    <div class="rp-skeleton" role="status" aria-label="Özet verileri yükleniyor">
+        <div class="ad-stats rp-sum-kpis">
+            @for (i of [1, 2, 3, 4, 5, 6]; track i) {
+                <div class="ad-stat rp-stat">
+                    <div class="ad-stat-body">
+                        <span class="rp-sk rp-sk-label"></span>
+                        <span class="rp-sk rp-sk-value"></span>
+                    </div>
+                    <span class="rp-sk rp-sk-icon"></span>
+                </div>
+            }
+        </div>
+    </div>
+} @else if (failed() && !data()) {
+    <div class="rp-state">
+        <span class="material-symbols-outlined">cloud_off</span>
+        Özet verileri alınamadı.
+        <button type="button" class="rp-btn" (click)="reload()">Tekrar dene</button>
+    </div>
+} @else {
+    @let s = kpis();
+
+    <!-- Özet kartları: gelen / giden toplamları ve gelen evrakın kaçının nota, kurum, ivedi, gizli olduğu -->
+    <div class="ad-stats rp-sum-kpis">
+        <ng-container *ngTemplateOutlet="stat; context: { label: 'GELEN EVRAK', value: s.incoming, icon: 'move_to_inbox', tone: 'in', change: s.incomingChange }"></ng-container>
+        <ng-container *ngTemplateOutlet="stat; context: { label: 'NOTA', value: s.nota, icon: 'public', tone: 'env', rate: s.notaRate }"></ng-container>
+        <ng-container *ngTemplateOutlet="stat; context: { label: 'KURUM EVRAKI', value: s.institution, icon: 'account_balance', tone: 'org', rate: s.institutionRate }"></ng-container>
+        <ng-container *ngTemplateOutlet="stat; context: { label: 'İVEDİ', value: s.urgent, icon: 'bolt', tone: 'warn', rate: s.urgentRate }"></ng-container>
+        <ng-container *ngTemplateOutlet="stat; context: { label: 'GİZLİ', value: s.secret, icon: 'lock', tone: 'secure', rate: s.secretRate }"></ng-container>
+        <ng-container *ngTemplateOutlet="stat; context: { label: 'GİDEN EVRAK', value: s.outgoing, icon: 'outbox', tone: 'out', change: s.outgoingChange }"></ng-container>
+    </div>
+
+    <!-- En çok evrak gelen misyonlar ve kurumlar -->
+    <div class="row g-3 mb-3">
+        <div class="col-xl-6">
+            <ng-container *ngTemplateOutlet="topCard; context: { title: 'En Çok Evrak Gelen Misyonlar', icon: 'public', tone: 'env', items: topMissions(), empty: 'Bu dönemde misyondan evrak gelmedi' }"></ng-container>
+        </div>
+        <div class="col-xl-6">
+            <ng-container *ngTemplateOutlet="topCard; context: { title: 'En Çok Evrak Gelen Kurumlar', icon: 'account_balance', tone: 'org', items: topInstitutions(), empty: 'Bu dönemde kurumdan evrak gelmedi' }"></ng-container>
+        </div>
+    </div>
+
+    <!-- İvedi ve gizli evrakın derecelere göre dağılımı -->
+    <div class="row g-3 mb-4">
+        <div class="col-xl-6">
+            <ng-container *ngTemplateOutlet="degreeCard; context: { title: 'İvedi Evrak', icon: 'bolt', tone: 'warn', items: urgencyItems(), empty: 'Bu dönemde ivedi evrak gelmedi' }"></ng-container>
+        </div>
+        <div class="col-xl-6">
+            <ng-container *ngTemplateOutlet="degreeCard; context: { title: 'Gizli Evrak', icon: 'lock', tone: 'secure', items: secretItems(), empty: 'Bu dönemde gizli evrak gelmedi' }"></ng-container>
+        </div>
+    </div>
+}
+
+</div>
+
+<!-- Özet kartı: değişim yüzdesi (gelen / giden) ya da gelen evrak içindeki payı (nota, kurum, ivedi, gizli) -->
+<ng-template #stat let-label="label" let-value="value" let-icon="icon" let-tone="tone" let-change="change" let-rate="rate">
+    <div class="ad-stat rp-stat rp-tone-{{ tone }}">
+        <div class="ad-stat-body">
+            <div class="ad-stat-label">{{ label }}</div>
+            <div class="ad-stat-value">{{ value }}</div>
+            <div class="ad-stat-foot">
+                @if (change != null) {
+                    <span class="ad-trend" [class.is-up]="change >= 0" [class.is-down]="change < 0">
+                        <span class="material-symbols-outlined">{{ change >= 0 ? 'trending_up' : 'trending_down' }}</span>
+                        {{ change >= 0 ? '+' : '' }}{{ change | number:'1.0-1' }}%
+                    </span>
+                }
+                @if (rate != null && value) {
+                    <span class="ad-stat-period ad-stat-period-plain">%{{ rate | number:'1.0-1' }}</span>
+                }
+            </div>
+        </div>
+        <span class="ad-stat-icon"><span class="material-symbols-outlined">{{ icon }}</span></span>
+    </div>
+</ng-template>
+
+<!-- İlk 5 listesi: sıra, ad, evrak sayısı ve en yükseğe oranlı çubuk -->
+<ng-template #topCard let-title="title" let-icon="icon" let-tone="tone" let-items="items" let-empty="empty">
+    <div class="card premium-card rp-card rp-tone-{{ tone }} h-100">
+        <div class="card-header dashboard-header ad-head">
+            <span class="ad-head-icon"><span class="material-symbols-outlined">{{ icon }}</span></span>
+            <div class="ad-head-text">
+                <h5 class="ad-head-title">{{ title }}</h5>
+            </div>
+        </div>
+        <div class="card-body p-0">
+            @if (items.length) {
+                <ol class="rp-sum-top">
+                    @for (i of items; track i.name; let n = $index) {
+                        <li class="rp-sum-top-item">
+                            <span class="rp-sum-rank">{{ n + 1 }}</span>
+                            <span class="rp-sum-top-name" [title]="i.name">{{ i.name }}</span>
+                            <span class="rp-sum-top-bar"><span [style.width.%]="i.share"></span></span>
+                            <span class="rp-sum-top-value">{{ i.value }}</span>
+                        </li>
+                    }
+                </ol>
+            } @else {
+                <div class="rp-empty">
+                    <span class="material-symbols-outlined">search_off</span>
+                    {{ empty }}
+                </div>
+            }
+        </div>
+    </div>
+</ng-template>
+
+<!-- Derece dağılımı: her derece kendi renginde, toplam içindeki payıyla -->
+<ng-template #degreeCard let-title="title" let-icon="icon" let-tone="tone" let-items="items" let-empty="empty">
+    <div class="card premium-card rp-card rp-tone-{{ tone }} h-100">
+        <div class="card-header dashboard-header ad-head">
+            <span class="ad-head-icon"><span class="material-symbols-outlined">{{ icon }}</span></span>
+            <div class="ad-head-text">
+                <h5 class="ad-head-title">{{ title }}</h5>
+            </div>
+        </div>
+        <div class="card-body p-0">
+            @if (items.length) {
+                <ul class="rp-sum-top">
+                    @for (i of items; track i.name) {
+                        <li class="rp-sum-top-item">
+                            <span class="rp-sum-dot" [style.background]="i.color"></span>
+                            <span class="rp-sum-top-name">{{ i.name }}</span>
+                            <span class="rp-sum-top-bar"><span [style.width.%]="shareOf(i, items)" [style.background]="i.color"></span></span>
+                            <span class="rp-sum-top-value">{{ i.value }}</span>
+                        </li>
+                    }
+                </ul>
+            } @else {
+                <div class="rp-empty">
+                    <span class="material-symbols-outlined">task_alt</span>
+                    {{ empty }}
+                </div>
+            }
+        </div>
+    </div>
+</ng-template>

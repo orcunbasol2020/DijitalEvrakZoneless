@@ -18,6 +18,7 @@ import { Common } from '../../../services/common';
 import { FlexiToastService } from 'flexi-toast';
 import { IncomingInfoModal } from '../../../../components/incoming-info-modal/incoming-info-modal';
 import { RoleService } from '../../../services/role-service';
+import { isDeliveryOverdue, isUrgentDegree } from '../../../models/teslim-suresi';
 
 /** recent: en son kaydedilen evraklar (Gelen Evrak paneli)
  *  attention: işi bitmemiş evraklardan dikkat gerektirenler (Yönetici paneli) */
@@ -84,12 +85,6 @@ const AUTO_REFRESH_MS = 60_000;
 /** Yönetici kartında gösterilen yüksek öncelikli evrak sayısı; fazlası "Tümünü gör" popup'ında. */
 const ATTENTION_CARD_LIMIT = 5;
 
-/** Yıldırım dışındaki evrakta bekleme bu kadar günü geçince süre amber yazılır. */
-const LATE_DAYS = 3;
-
-/** Yıldırım evrak kısa sürede aktarılmalı: bekleme dakika / saat ile gösterilir,
- *  bu kadar saati geçince satır kırmızıyla vurgulanır. */
-const LIGHTNING_LATE_HOURS = 2;
 
 const HIGH_SECURITY = new Set<number>([
   SecurityDegreeEnum.Confidential,
@@ -444,12 +439,18 @@ export class Currentdocument {
   }
 
   /** Aktarım süresi aşılmış Yıldırım evrak */
+  // Gecikme rengi Yönetici Özeti ile aynı teslim süresi kuralından (models/teslim-suresi.ts):
+  // teslim alınmamış evrakta kayıttan bu yana süre aşıldıysa ivedi evrak kırmızı, diğerleri amber.
+  private isOverdue(row: DocRow): boolean {
+    return !row.delivered && isDeliveryOverdue(row.urgencyDegree, row.date);
+  }
+
   isLightningLate(row: DocRow): boolean {
-    return row.lightning && row.idleMinutes >= LIGHTNING_LATE_HOURS * 60;
+    return isUrgentDegree(row.urgencyDegree) && this.isOverdue(row);
   }
 
   isLate(row: DocRow): boolean {
-    return !row.lightning && row.idleDays >= LATE_DAYS;
+    return !isUrgentDegree(row.urgencyDegree) && this.isOverdue(row);
   }
 
   getRelativeDateLabel(date: Date): string {

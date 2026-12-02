@@ -15,6 +15,7 @@ import { ExternalInstitutionType } from '../../../services/external-institution'
 import { AdminDashboardData, incomingNotaMission, outgoingNotaMissions } from './admin-dashboard-data';
 import { incomingRecipientsOf } from '../../../models/incoming-document/incoming-document.model';
 import { normalizeRoleName } from '../../../services/role-service';
+import { isDeliveryOverdue } from '../../../models/teslim-suresi';
 
 type Direction = 'incoming' | 'outgoing';
 
@@ -48,6 +49,8 @@ interface PendingUnit {
   name: string;
   owners: { name: string; email: string }[];
   pending: number;
+  /** Bekleyenlerden teslim süresini aşan (Yönetici Özeti ile aynı kural) */
+  overdue: number;
 }
 
 /** Kartta gösterilen birim sayısı; tüm liste Teslim Bekleyenler sayfasında */
@@ -169,13 +172,18 @@ export class AdminDashboard {
   // ---- En Çok Bekleyen Evrakı Olan Birimler ----
   // Teslim Bekleyenler kartıyla aynı sayım: birime yönlendirilmiş, teslim alınmamış gelen evrak;
   // birden fazla alıcısı olan evrak her alıcı birimde sayılır. Sorumlular birimin Birim Evrak Sorumluları.
+  // Teslim süresini aşan evrakı olan birim üstte (Yönetici Özeti'ndeki Birimlerin Durumu ile aynı sıra).
   readonly pendingUnits = computed<PendingUnit[]>(() => {
     const counts = new Map<string, number>();
+    const overdue = new Map<string, number>();
+    const now = new Date();
     for (const d of this.#data.incoming()) {
       if (d.status === INCOMING_DELIVERED) continue;
+      const late = isDeliveryOverdue(d.urgencyDegree, d.createdDate ? new Date(d.createdDate) : null, now);
       for (const r of incomingRecipientsOf(d)) {
         const id = idKey(r.departmentId)!;
         counts.set(id, (counts.get(id) ?? 0) + 1);
+        if (late) overdue.set(id, (overdue.get(id) ?? 0) + 1);
       }
     }
 
@@ -197,9 +205,10 @@ export class AdminDashboard {
           name: unit?.name || unit?.shortName?.trim() || 'Bilinmeyen birim',
           owners: (owners.get(id) ?? []).sort((a, b) => a.name.localeCompare(b.name, 'tr')),
           pending,
+          overdue: overdue.get(id) ?? 0,
         };
       })
-      .sort((a, b) => b.pending - a.pending || a.name.localeCompare(b.name, 'tr'))
+      .sort((a, b) => b.overdue - a.overdue || b.pending - a.pending || a.name.localeCompare(b.name, 'tr'))
       .slice(0, PENDING_UNIT_LIMIT);
   });
   readonly #maxPending = computed(() => Math.max(...this.pendingUnits().map(u => u.pending), 1));
