@@ -218,10 +218,6 @@
                             Kaydet
                         </button>
                     } @else {
-                        <span class="zarf-actions-hint" *ngIf="canEditEnvelope">
-                            <span class="material-symbols-outlined">info</span>
-                            Etiket teslim edilmeden önce birim ve adres düzenlenebilir.
-                        </span>
                         <button type="button" class="qr-manual-btn2 d-flex align-items-center gap-1 m-0"
                             *ngIf="canEditEnvelope" (click)="startEnvelopeEdit()">
                             <span class="material-symbols-outlined" style="font-size: 18px;">edit</span>
@@ -371,7 +367,7 @@
             </button>
         </div>
         <div class="modal-body gradient-bg align-items-center">
-            <!-- Yazıcıya giden 80 × 40 mm belgenin kendisi: Ayarlar'daki değişiklik baskıyla birebir görünür -->
+            <!-- Yazıcıya giden 100 × 100 mm belgenin kendisi: Ayarlar'daki değişiklik baskıyla birebir görünür -->
             <div class="label-print-stage">
                 @if (labelPreviewHtml(); as html) {
                     <iframe #labelFrame class="label-print-frame" title="Etiket baskı önizlemesi"
@@ -385,39 +381,35 @@
                     <label class="label-settings-row form-check form-switch m-0">
                         <input class="form-check-input" type="checkbox" role="switch"
                             [checked]="labelSettings().showReceiverTitle"
-                            (change)="toggleReceiverTitle($any($event.target).checked)">
+                            (change)="toggleLabelSetting('showReceiverTitle', $any($event.target).checked)">
                         <span class="form-check-label">"Alıcı" başlığı görünsün</span>
                     </label>
 
-                    <div class="label-settings-row">
-                        <span>Alıcı adı yazı boyu</span>
-                        <div class="label-stepper">
-                            <button type="button" title="Küçült" [disabled]="labelSettings().nameSize <= labelFontMin"
-                                (click)="changeLabelFont('nameSize', -1)">
-                                <span class="material-symbols-outlined">remove</span>
-                            </button>
-                            <span class="label-stepper-value">{{ labelSettings().nameSize }} pt</span>
-                            <button type="button" title="Büyüt" [disabled]="labelSettings().nameSize >= labelFontMax"
-                                (click)="changeLabelFont('nameSize', 1)">
-                                <span class="material-symbols-outlined">add</span>
-                            </button>
-                        </div>
-                    </div>
+                    <label class="label-settings-row form-check form-switch m-0">
+                        <input class="form-check-input" type="checkbox" role="switch"
+                            [checked]="labelSettings().showSender"
+                            (change)="toggleLabelSetting('showSender', $any($event.target).checked)">
+                        <span class="form-check-label">Gönderen görünsün</span>
+                    </label>
 
-                    <div class="label-settings-row">
-                        <span>Adres yazı boyu</span>
-                        <div class="label-stepper">
-                            <button type="button" title="Küçült" [disabled]="labelSettings().addressSize <= labelFontMin"
-                                (click)="changeLabelFont('addressSize', -1)">
-                                <span class="material-symbols-outlined">remove</span>
-                            </button>
-                            <span class="label-stepper-value">{{ labelSettings().addressSize }} pt</span>
-                            <button type="button" title="Büyüt" [disabled]="labelSettings().addressSize >= labelFontMax"
-                                (click)="changeLabelFont('addressSize', 1)">
-                                <span class="material-symbols-outlined">add</span>
-                            </button>
-                        </div>
-                    </div>
+                    @for (row of labelFontRows; track row.key) {
+                        @if (!row.sender || labelSettings().showSender) {
+                            <div class="label-settings-row">
+                                <span>{{ row.label }}</span>
+                                <div class="label-stepper">
+                                    <button type="button" title="Küçült" [disabled]="!canChangeLabelFont(row.key, -1)"
+                                        (click)="changeLabelFont(row.key, -1)">
+                                        <span class="material-symbols-outlined">remove</span>
+                                    </button>
+                                    <span class="label-stepper-value">{{ labelSettings()[row.key] }} pt</span>
+                                    <button type="button" title="Büyüt" [disabled]="!canChangeLabelFont(row.key, 1)"
+                                        (click)="changeLabelFont(row.key, 1)">
+                                        <span class="material-symbols-outlined">add</span>
+                                    </button>
+                                </div>
+                            </div>
+                        }
+                    }
 
                     <button type="button" class="label-settings-reset" (click)="resetLabelSettings()">
                         <span class="material-symbols-outlined">restart_alt</span>

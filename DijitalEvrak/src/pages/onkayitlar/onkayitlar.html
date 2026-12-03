@@ -3,65 +3,41 @@
 </app-generic>
 
 <div class="st-page">
-  <!-- Üst kart -->
-  <section class="sp-hero zl-hero okl-hero">
-    <div class="sp-hero-top">
-      <span class="sp-hero-icon">
-        <span class="material-symbols-outlined">pending_actions</span>
-      </span>
-      <div>
-        <h4 class="sp-hero-title">Ön Kayıt Evrakları</h4>
-        <div class="sp-hero-text">
-          Ön kaydı yapılmış, henüz evrak kaydı tamamlanmamış gelen evrakları izleyin; taranan evrakları işleme alın.
-        </div>
-      </div>
-    </div>
-  </section>
-
   <!-- İstatistik kutuları: aynı zamanda liste filtresi -->
-  <div class="zl-stats okl-stats">
-    <button type="button" class="zl-stat" [class.is-active]="listFilter() === 'all'" (click)="setListFilter('all')">
+  <div class="zl-stats okl-stats" [class.is-manager]="isManager()">
+    <button type="button" class="zl-stat" [class.is-active]="listFilter() === 'today'" [class.is-refreshing]="refreshingActive() && listFilter() === 'today'" (click)="setListFilter('today')">
+      <span class="zl-stat-icon is-in">
+        <span class="material-symbols-outlined">today</span>
+      </span>
+      <span class="zl-stat-body">
+        <span class="zl-stat-label d-block">BUGÜN GELENLER</span>
+        <span class="zl-stat-value d-block">{{ todayCount() }}</span>
+      </span>
+      <span class="material-symbols-outlined zl-stat-check" [class.zl-spin]="refreshingActive() && listFilter() === 'today'">{{ listFilter() !== 'today' ? 'radio_button_unchecked' : refreshingActive() ? 'progress_activity' : 'check_circle' }}</span>
+    </button>
+
+    @if (!isManager()) {
+      <button type="button" class="zl-stat" [class.is-active]="listFilter() === 'mine'" [class.is-refreshing]="refreshingActive() && listFilter() === 'mine'" (click)="setListFilter('mine')">
+        <span class="zl-stat-icon okl-mine">
+          <span class="material-symbols-outlined">person_edit</span>
+        </span>
+        <span class="zl-stat-body">
+          <span class="zl-stat-label d-block">KAYDETTİKLERİM</span>
+          <span class="zl-stat-value d-block">{{ mineCount() }}</span>
+        </span>
+        <span class="material-symbols-outlined zl-stat-check" [class.zl-spin]="refreshingActive() && listFilter() === 'mine'">{{ listFilter() !== 'mine' ? 'radio_button_unchecked' : refreshingActive() ? 'progress_activity' : 'check_circle' }}</span>
+      </button>
+    }
+
+    <button type="button" class="zl-stat" [class.is-active]="listFilter() === 'all'" [class.is-refreshing]="refreshingActive() && listFilter() === 'all'" (click)="setListFilter('all')">
       <span class="zl-stat-icon is-total">
         <span class="material-symbols-outlined">pending_actions</span>
       </span>
       <span class="zl-stat-body">
-        <span class="zl-stat-label d-block">TOPLAM ÖN KAYIT</span>
+        <span class="zl-stat-label d-block">TÜMÜ</span>
         <span class="zl-stat-value d-block">{{ totalCount() }}</span>
       </span>
-      <span class="material-symbols-outlined zl-stat-check">{{ listFilter() === 'all' ? 'check_circle' : 'radio_button_unchecked' }}</span>
-    </button>
-
-    <button type="button" class="zl-stat" [class.is-active]="listFilter() === 'mine'" (click)="setListFilter('mine')">
-      <span class="zl-stat-icon okl-mine">
-        <span class="material-symbols-outlined">person_edit</span>
-      </span>
-      <span class="zl-stat-body">
-        <span class="zl-stat-label d-block">KAYDETTİKLERİM</span>
-        <span class="zl-stat-value d-block">{{ mineCount() }}</span>
-      </span>
-      <span class="material-symbols-outlined zl-stat-check">{{ listFilter() === 'mine' ? 'check_circle' : 'radio_button_unchecked' }}</span>
-    </button>
-
-    <button type="button" class="zl-stat" [class.is-active]="listFilter() === 'scanned'" (click)="setListFilter('scanned')">
-      <span class="zl-stat-icon is-in">
-        <span class="material-symbols-outlined">document_scanner</span>
-      </span>
-      <span class="zl-stat-body">
-        <span class="zl-stat-label d-block">TARANMIŞ</span>
-        <span class="zl-stat-value d-block">{{ scannedCount() }}</span>
-      </span>
-      <span class="material-symbols-outlined zl-stat-check">{{ listFilter() === 'scanned' ? 'check_circle' : 'radio_button_unchecked' }}</span>
-    </button>
-
-    <button type="button" class="zl-stat" [class.is-active]="listFilter() === 'unscanned'" (click)="setListFilter('unscanned')">
-      <span class="zl-stat-icon is-out">
-        <span class="material-symbols-outlined">hourglass_top</span>
-      </span>
-      <span class="zl-stat-body">
-        <span class="zl-stat-label d-block">TARAMA BEKLEYEN</span>
-        <span class="zl-stat-value d-block">{{ unscannedCount() }}</span>
-      </span>
-      <span class="material-symbols-outlined zl-stat-check">{{ listFilter() === 'unscanned' ? 'check_circle' : 'radio_button_unchecked' }}</span>
+      <span class="material-symbols-outlined zl-stat-check" [class.zl-spin]="refreshingActive() && listFilter() === 'all'">{{ listFilter() !== 'all' ? 'radio_button_unchecked' : refreshingActive() ? 'progress_activity' : 'check_circle' }}</span>
     </button>
   </div>
 
@@ -149,7 +125,10 @@
                 <th class="zl-th-sort" [class.is-active]="sortColumn() === 'createdDate'" (click)="toggleSort('createdDate')">
                   <span class="zl-th-inner">ÖN KAYIT TARİHİ <span class="material-symbols-outlined zl-sort-icon">{{ sortIcon('createdDate') }}</span></span>
                 </th>
-                <th class="zl-center">EVRAK KAYIT</th>
+                <!-- Yöneticiler evrak kaydı yapmadığı için Evrak Kayıt sütunu onlara gösterilmez -->
+                @if (!isManager()) {
+                  <th class="zl-center">EVRAK KAYIT</th>
+                }
                 <th class="zl-center">SÜREÇ</th>
                 <th class="zl-center">ZİMMET</th>
               </tr>
@@ -186,25 +165,27 @@
                       {{ item.createdDate ? (item.createdDate | date:'dd.MM.yyyy HH:mm') : '-' }}
                     </span>
                   </td>
-                  <td class="zl-center">
-                    <span class="okl-act-group">
-                      <button type="button" class="zl-act okl-act-primary"
-                        [disabled]="!item.isScanned || isAssignedToOther(item)"
-                        [title]="evrakKayitTitle(item)"
-                        (click)="goToEvrakKayit(item)">
-                        <span class="material-symbols-outlined">
-                          {{ isMe(item.currentAssignmentUserId) ? 'motion_play' : (isAssignedToOther(item) ? 'key' : 'edit_document') }}
-                        </span>
-                      </button>
-                      @if (canOfferUpload(item)) {
-                        <button type="button" class="zl-act okl-act-upload"
-                          title="Belge yükle ve kayda geç"
-                          (click)="openUpload(item)">
-                          <span class="material-symbols-outlined">upload_file</span>
+                  @if (!isManager()) {
+                    <td class="zl-center">
+                      <span class="okl-act-group">
+                        <button type="button" class="zl-act okl-act-primary"
+                          [disabled]="!item.isScanned || isAssignedToOther(item)"
+                          [title]="evrakKayitTitle(item)"
+                          (click)="goToEvrakKayit(item)">
+                          <span class="material-symbols-outlined">
+                            {{ isMe(item.currentAssignmentUserId) ? 'motion_play' : (isAssignedToOther(item) ? 'key' : 'edit_document') }}
+                          </span>
                         </button>
-                      }
-                    </span>
-                  </td>
+                        @if (canOfferUpload(item)) {
+                          <button type="button" class="zl-act okl-act-upload"
+                            title="Belge yükle ve kayda geç"
+                            (click)="openUpload(item)">
+                            <span class="material-symbols-outlined">upload_file</span>
+                          </button>
+                        }
+                      </span>
+                    </td>
+                  }
                   <td class="zl-center">
                     <button type="button" class="zl-act" title="Süreçler" (click)="goToProcess(item.id)">
                       <span class="material-symbols-outlined">conversion_path</span>
@@ -258,7 +239,11 @@
 
       <div class="zl-footnote">
         <span class="material-symbols-outlined">info</span>
-        Sıralamak için sütun başlığına tıklayın; taranmış evraklar Evrak Kayıt ile işleme alınabilir, taranmamış evraklara belge yüklenebilir
+        @if (isManager()) {
+          Sıralamak için sütun başlığına tıklayın
+        } @else {
+          Sıralamak için sütun başlığına tıklayın; taranmış evraklar Evrak Kayıt ile işleme alınabilir, taranmamış evraklara belge yüklenebilir
+        }
       </div>
     }
   </section>

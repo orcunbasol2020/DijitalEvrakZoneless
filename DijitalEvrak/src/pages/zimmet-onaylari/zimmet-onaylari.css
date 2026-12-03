@@ -1,5 +1,26 @@
 /* Zimmet Onayları: iskelet Zimmetlerim ile ortak (zl-*), bu ekrana özgü sınıflar za-* */
 
+/* ---- Üst kart: Gelen Evraklar (documentlist) ile aynı ölçüler; açıklama metni
+   yok, ~70px yükseklik, 37px ikon ---- */
+.sp-hero.zl-hero.zl-hero-split.zl-hero-slim.za-hero {
+    padding-top: 12px;
+    padding-bottom: 12px;
+}
+
+.zl-hero.zl-hero-split.za-hero .sp-hero-icon {
+    width: 37px;
+    height: 37px;
+    border-radius: 11px;
+}
+
+.zl-hero.zl-hero-split.za-hero .sp-hero-icon .material-symbols-outlined {
+    font-size: 21px;
+}
+
+.zl-hero.zl-hero-split.za-hero .sp-hero-title {
+    margin: 0;
+}
+
 .za-stats {
     grid-template-columns: repeat(3, minmax(0, 1fr));
 }

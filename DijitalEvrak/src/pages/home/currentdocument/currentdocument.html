@@ -231,7 +231,7 @@
                         <td class="text-end">
                             <span class="attention-idle" [class.is-late]="isLate(doc)"
                                 [class.is-critical]="isLightningLate(doc)"
-                                [title]="'Kayıt: ' + getFullDateTime(doc.date)">
+                                [title]="'Kayıt: ' + getFullDateTime(doc.date) + (isLate(doc) || isLightningLate(doc) ? ' · teslim süresi aşıldı' : '')">
                                 {{ getIdleLabel(doc) }}
                             </span>
                         </td>

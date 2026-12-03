@@ -5,6 +5,9 @@ import { ReportChart } from './report-chart';
 import { MultiOption, ReportMultiselect } from './report-multiselect';
 import { Direction, EnvelopeRow, ReportDataService, ReportDataset, ReportDoc } from './report-data';
 import { downloadCsv } from './report-csv';
+import {
+  DAY, Range, URGENCY_COLORS, URGENCY_ORDER, addDays, change, fromInputDate, inRange, pct, startOfDay, startOfWeek, toInputDate,
+} from './report-utils';
 import { UrgencyDegreeEnum, UrgencyDegreeLabels } from '../../models/urgencydegree.model';
 import { SecurityDegreeEnum, SecurityDegreeLabels } from '../../models/securitydegree.model';
 
@@ -14,7 +17,6 @@ type DateField = 'created' | 'document';
 type Granularity = 'day' | 'week' | 'month';
 type ChartKind = 'bar' | 'hbar' | 'donut';
 
-interface Range { from: Date | null; to: Date | null; }
 interface Item { name: string; value: number; color?: string; }
 
 /** Kırılım kartı: aynı veri grafik ya da tablo olarak gösterilir */
@@ -30,6 +32,8 @@ interface UnitRow {
   id: string;
   name: string;
   incoming: number;
+  /** Kaydı tamamlanmış gelen evrak (teslim oranının paydası) */
+  registered: number;
   delivered: number;
   pending: number;
   rate: number;
@@ -54,27 +58,12 @@ type QuerySort = 'no' | 'direction' | 'date' | 'department' | 'institution' | 'u
 type QueryGroup = 'department' | 'institution' | 'institutionType' | 'urgency' | 'security' | 'type' | 'status'
   | 'publish' | 'action' | 'language' | 'creator' | 'direction' | 'month';
 
-const DAY = 86_400_000;
-
 // Site paleti: petrol (gelen), turkuaz (giden), lacivert ve yardımcı tonlar
 const C_IN = '#0369a1';
 const C_OUT = '#14b8a6';
 const C_PREV = '#cbd5e1';
 const PALETTE = ['#0369a1', '#14b8a6', '#0c4a6e', '#38bdf8', '#f59e0b', '#6366f1', '#0891b2', '#94a3b8', '#ef4444', '#22c55e', '#a855f7', '#64748b'];
 
-/** İvedilik sırası ve renkleri: Yüksek Öncelikli Evraklar ile aynı tonlar */
-const URGENCY_ORDER = [
-  UrgencyDegreeEnum.Lightning, UrgencyDegreeEnum.Dated, UrgencyDegreeEnum.VeryUrgent,
-  UrgencyDegreeEnum.Urgent, UrgencyDegreeEnum.UrgentTimeLimited, UrgencyDegreeEnum.Normal,
-];
-const URGENCY_COLORS: Record<number, string> = {
-  [UrgencyDegreeEnum.Lightning]: '#dc2626',
-  [UrgencyDegreeEnum.Dated]: '#ea580c',
-  [UrgencyDegreeEnum.VeryUrgent]: '#d97706',
-  [UrgencyDegreeEnum.Urgent]: '#f59e0b',
-  [UrgencyDegreeEnum.UrgentTimeLimited]: '#a855f7',
-  [UrgencyDegreeEnum.Normal]: '#94a3b8',
-};
 /** Dikkat gerektiren ivedilikler (Yönetici paneli ile aynı küme) */
 const HIGH_URGENCY = new Set<number>([
   UrgencyDegreeEnum.Lightning, UrgencyDegreeEnum.Dated, UrgencyDegreeEnum.VeryUrgent, UrgencyDegreeEnum.Urgent,
@@ -107,39 +96,6 @@ const WEEKDAYS =['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
 const fmtDay = new Intl.DateTimeFormat('tr-TR', { day: 'numeric', month: 'short' });
 const fmtMonth = new Intl.DateTimeFormat('tr-TR', { month: 'short', year: 'numeric' });
 
-function startOfDay(d: Date): Date {
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate());
-}
-
-function addDays(d: Date, days: number): Date {
-  const r = new Date(d);
-  r.setDate(r.getDate() + days);
-  return r;
-}
-
-function startOfWeek(d: Date): Date {
-  const s = startOfDay(d);
-  return addDays(s, -((s.getDay() + 6) % 7));
-}
-
-function toInputDate(d: Date | null): string {
-  if (!d) return '';
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-}
-
-function fromInputDate(value: string): Date | null {
-  if (!value) return null;
-  const [y, m, d] = value.split('-').map(Number);
-  return y ? new Date(y, m - 1, d) : null;
-}
-
-function inRange(date: Date | null, r: Range): boolean {
-  if (!r.from && !r.to) return true;
-  if (!date) return false;
-  return (!r.from || date >= r.from) && (!r.to || date < r.to);
-}
-
 // keyOf birden fazla değer döndürebilir (ör. gelen evrakın alıcı birimleri): kayıt her değerde bir kez sayılır
 function countBy<T>(list: T[], keyOf: (x: T) => string | string[]): Item[] {
   const map = new Map<string, number>();
@@ -158,15 +114,6 @@ function top(items: Item[], n: number): Item[] {
   if (items.length <= n) return items;
   const rest = items.slice(n).reduce((s, i) => s + i.value, 0);
   return [...items.slice(0, n), { name: 'Diğer', value: rest, color: '#cbd5e1' }];
-}
-
-function pct(part: number, total: number): number {
-  return total ? Math.round((part / total) * 1000) / 10 : 0;
-}
-
-function change(current: number, previous: number): number | null {
-  if (!previous) return current ? null : 0;
-  return Math.round(((current - previous) / previous) * 1000) / 10;
 }
 
 export function formatHours(hours: number | null): string {
@@ -280,12 +227,18 @@ export default class Reports {
     }
   });
 
-  /** Karşılaştırma dönemi: seçili dönemle aynı uzunlukta, hemen önceki aralık */
+  /**
+   * Karşılaştırma dönemi: seçili dönemle aynı uzunlukta, hemen önceki aralık. Dönem henüz bitmediyse
+   * (ör. Bugün) önceki dönemin yalnızca aynı geçen süresi alınır: bugün 10:30'a kadar, dün 10:30'a
+   * kadarla karşılaştırılır; yarım gün tam günle kıyaslanıp düşüş gibi görünmez.
+   */
   readonly prevRange = computed<Range | null>(() => {
     const r = this.range();
     if (!r.from || !r.to) return null;
-    const len = r.to.getTime() - r.from.getTime();
-    return { from: new Date(r.from.getTime() - len), to: r.from };
+    const from = r.from.getTime();
+    const len = r.to.getTime() - from;
+    const elapsed = Math.min(len, Math.max(0, Date.now() - from));
+    return { from: new Date(from - len), to: new Date(from - len + elapsed) };
   });
 
   readonly rangeLabel = computed(() => {
@@ -318,6 +271,7 @@ export default class Reports {
   readonly departmentOptions = computed<MultiOption[]>(() =>
     (this.data()?.departments ?? []).map(d => ({ value: d.id, label: d.name })));
 
+
   // ---------------------------------------------------------------- Genel Bakış
   readonly kpis = computed(() => {
     const inc = this.incoming();
@@ -327,6 +281,7 @@ export default class Reports {
     const prevOut = prev.filter(d => d.direction === 'out');
     const hasPrev = !!this.prevRange();
     const delivered = inc.filter(d => d.delivered).length;
+    const registered = inc.filter(d => d.registered).length;
     const published = inc.filter(d => d.published).length;
     const urgent = inc.filter(d => d.urgency != null && HIGH_URGENCY.has(d.urgency)).length;
     const pubTimes = inc.map(d => d.publishHours).filter((h): h is number => h != null);
@@ -338,8 +293,10 @@ export default class Reports {
       incomingChange: hasPrev ? change(inc.length, prevIn.length) : null,
       outgoing: out.length,
       outgoingChange: hasPrev ? change(out.length, prevOut.length) : null,
-      pending: inc.length - delivered,
-      deliveredRate: pct(delivered, inc.length),
+      // Teslim bekleyen: kaydı tamamlanmış ama birimce teslim alınmamış; oran da kaydı tamamlananlar üzerinden
+      pending: registered - delivered,
+      registering: inc.length - registered,
+      deliveredRate: pct(delivered, registered),
       publishedRate: pct(published, inc.length),
       urgent,
       urgentRate: pct(urgent, inc.length),
@@ -437,6 +394,7 @@ export default class Reports {
       ['Gelen', d => d.direction === 'in'],
       ['Giden', d => d.direction === 'out'],
       ['Teslim Alınan', d => d.direction === 'in' && d.delivered],
+      ['Teslim Bekleyen', d => d.direction === 'in' && d.registered && !d.delivered],
       ['Yayınlanan', d => d.direction === 'in' && d.published],
       ['İvedi', d => d.direction === 'in' && d.urgency != null && HIGH_URGENCY.has(d.urgency)],
     ];
@@ -531,7 +489,8 @@ export default class Reports {
       { id: 'in-delivery', title: 'Teslim Durumu', icon: 'inventory_2', kind: 'donut',
         items: [
           { name: 'Teslim Alındı', value: inc.filter(d => d.delivered).length, color: '#22c55e' },
-          { name: 'Bekliyor', value: inc.filter(d => !d.delivered).length, color: '#f59e0b' },
+          { name: 'Teslim Bekliyor', value: inc.filter(d => d.registered && !d.delivered).length, color: '#f59e0b' },
+          { name: 'Kayıt Aşamasında', value: inc.filter(d => !d.registered).length, color: '#94a3b8' },
         ].filter(i => i.value) },
       { id: 'in-action', title: 'Gereği / Bilgi', icon: 'assignment', kind: 'donut', items: countBy(inc, d => d.actionLabel) },
       { id: 'in-lang', title: 'Dil', icon: 'translate', kind: 'hbar', items: top(countBy(inc, d => d.languageName), 10) },
@@ -665,11 +624,12 @@ export default class Reports {
     for (const d of this.docs()) for (const unit of d.units) {
       const id = unit.id ?? '-';
       const r = map.get(id) ?? {
-        id, name: unit.name, incoming: 0, delivered: 0, pending: 0, rate: 0, urgent: 0, published: 0, outgoing: 0, total: 0,
+        id, name: unit.name, incoming: 0, registered: 0, delivered: 0, pending: 0, rate: 0, urgent: 0, published: 0, outgoing: 0, total: 0,
       };
       if (d.direction === 'in') {
         r.incoming++;
-        if (d.delivered) r.delivered++; else r.pending++;
+        if (d.registered) r.registered++;
+        if (d.delivered) r.delivered++; else if (d.registered) r.pending++;
         if (d.published) r.published++;
         if (d.urgency != null && HIGH_URGENCY.has(d.urgency)) r.urgent++;
       } else {
@@ -678,7 +638,7 @@ export default class Reports {
       r.total++;
       map.set(id, r);
     }
-    for (const r of map.values()) r.rate = pct(r.delivered, r.incoming);
+    for (const r of map.values()) r.rate = pct(r.delivered, r.registered);
     return [...map.values()];
   });
 
@@ -704,9 +664,9 @@ export default class Reports {
   }
 
   readonly unitTotals = computed(() => this.unitRows().reduce((t, r) => ({
-    incoming: t.incoming + r.incoming, delivered: t.delivered + r.delivered, pending: t.pending + r.pending,
+    incoming: t.incoming + r.incoming, registered: t.registered + r.registered, delivered: t.delivered + r.delivered, pending: t.pending + r.pending,
     urgent: t.urgent + r.urgent, published: t.published + r.published, outgoing: t.outgoing + r.outgoing, total: t.total + r.total,
-  }), { incoming: 0, delivered: 0, pending: 0, urgent: 0, published: 0, outgoing: 0, total: 0 }));
+  }), { incoming: 0, registered: 0, delivered: 0, pending: 0, urgent: 0, published: 0, outgoing: 0, total: 0 }));
 
   /** Birimlerin teslim durumu: en yoğun 12 birim, teslim alınan + bekleyen yığılmış */
   readonly unitStackOption = computed(() => {
@@ -742,7 +702,7 @@ export default class Reports {
   readonly unitCompareOption = computed(() => {
     const rows = this.unitRows();
     const units = this.effectiveCompareUnits().map(id => rows.find(r => r.id === id)
-      ?? { id, name: this.data()?.departments.find(d => d.id === id)?.name ?? id, incoming: 0, delivered: 0, pending: 0, urgent: 0, published: 0, outgoing: 0 } as UnitRow);
+      ?? { id, name: this.data()?.departments.find(d => d.id === id)?.name ?? id, incoming: 0, registered: 0, delivered: 0, pending: 0, urgent: 0, published: 0, outgoing: 0 } as UnitRow);
     const metrics: [string, keyof UnitRow][] = [
       ['Gelen', 'incoming'], ['Teslim Alınan', 'delivered'], ['Bekleyen', 'pending'],
       ['İvedi', 'urgent'], ['Yayınlanan', 'published'], ['Giden', 'outgoing'],
@@ -798,10 +758,11 @@ export default class Reports {
       if (d.direction === 'in') r.incoming++; else r.outgoing++;
       r.total++;
     }
-    // Atanan personel: teslim alınmamış gelen evrakın şu anki sorumlusu (İşleme Al)
+    // Atanan personel: teslim alınmamış gelen evrakın şu anki sorumlusu (İşleme Al). Kimlik varsa
+    // kayıt satırıyla aynı anahtar kullanılır; aynı kişi tabloda iki satır olarak görünmez.
     for (const d of this.incoming()) {
       if (d.delivered || d.assigneeName === '—') continue;
-      row(`a:${d.assigneeName}`, d.assigneeName).assignedOpen++;
+      row(d.assigneeId ?? `a:${d.assigneeName}`, d.assigneeName).assignedOpen++;
     }
     return [...map.values()].filter(r => r.total || r.assignedOpen);
   });

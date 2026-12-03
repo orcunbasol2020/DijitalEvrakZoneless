@@ -259,6 +259,12 @@ export const routes: Routes = [
                 loadComponent: () => import('./pages/documents/documents')
             },
             {
+                path: 'yonetici-ozeti',
+                loadComponent: () => import('./pages/yonetici-ozeti/yonetici-ozeti'),
+                canActivate: [roleGuard],
+                data: { roles: ['Yönetici'] }
+            },
+            {
                 path: 'reports',
                 loadComponent: () => import('./pages/reports/reports'),
                 canActivate: [roleGuard],

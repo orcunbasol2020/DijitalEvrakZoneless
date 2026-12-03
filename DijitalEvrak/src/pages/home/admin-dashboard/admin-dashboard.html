@@ -183,6 +183,9 @@
                                                 <span class="ad-share-in" [style.width.%]="pendingShare(unit)"></span>
                                             </span>
                                             <span class="ad-num">{{ unit.pending }}</span>
+                                            @if (unit.overdue) {
+                                                <span class="ad-pending-late" [title]="unit.overdue + ' evrak teslim süresini aştı'">{{ unit.overdue }} gecikmiş</span>
+                                            }
                                         </div>
                                     </td>
                                 </tr>

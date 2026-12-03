@@ -134,9 +134,9 @@
             <div class="ad-stats">
                 <ng-container *ngTemplateOutlet="kpi; context: { label: 'GELEN EVRAK', value: k.incoming, icon: 'move_to_inbox', change: k.incomingChange, foot: 'Önceki döneme göre' }"></ng-container>
                 <ng-container *ngTemplateOutlet="kpi; context: { label: 'GİDEN EVRAK', value: k.outgoing, icon: 'outbox', change: k.outgoingChange, foot: 'Önceki döneme göre' }"></ng-container>
-                <ng-container *ngTemplateOutlet="kpi; context: { label: 'TESLİM BEKLEYEN', value: k.pending, icon: 'pending_actions', foot: '%' + k.deliveredRate + ' teslim alındı' }"></ng-container>
+                <ng-container *ngTemplateOutlet="kpi; context: { label: 'TESLİM BEKLEYEN', value: k.pending, icon: 'pending_actions', foot: k.registering ? k.registering + ' evrak kayıt aşamasında' : '%' + k.deliveredRate + ' teslim alındı' }"></ng-container>
                 <ng-container *ngTemplateOutlet="kpi; context: { label: 'İVEDİ EVRAK', value: k.urgent, icon: 'bolt', foot: 'Gelen evrakta oran %' + k.urgentRate }"></ng-container>
-                <ng-container *ngTemplateOutlet="kpi; context: { label: 'TESLİM ORANI', value: '%' + k.deliveredRate, icon: 'inventory_2', foot: 'Gelen evrakta' }"></ng-container>
+                <ng-container *ngTemplateOutlet="kpi; context: { label: 'TESLİM ORANI', value: '%' + k.deliveredRate, icon: 'inventory_2', foot: 'Kaydı tamamlanan gelen evrakta' }"></ng-container>
                 <ng-container *ngTemplateOutlet="kpi; context: { label: 'ATLAS YAYIN ORANI', value: '%' + k.publishedRate, icon: 'cloud_done', foot: 'Gelen evrakta' }"></ng-container>
                 <ng-container *ngTemplateOutlet="kpi; context: { label: 'ORT. YAYIN SÜRESİ', value: k.avgPublish, icon: 'timer', foot: k.publishedCount + ' yayınlanmış evrak' }"></ng-container>
                 <ng-container *ngTemplateOutlet="kpi; context: { label: 'ZARF', value: k.envelopes, icon: 'mail', foot: k.envelopeDocs + ' evrak içeriyor' }"></ng-container>
@@ -147,7 +147,7 @@
                     <ng-container *ngTemplateOutlet="chartCard; context: { title: 'Evrak Trendi', sub: 'Gelen ve giden evrak sayısı', icon: 'show_chart', option: trendOption(), height: 320, granularity: true }"></ng-container>
                 </div>
                 <div class="col-xl-4">
-                    <ng-container *ngTemplateOutlet="chartCard; context: { title: 'Dönem Karşılaştırması', sub: k.hasPrev ? 'Aynı uzunluktaki önceki dönemle' : 'Önceki dönem için bir aralık seçin', icon: 'compare_arrows', option: compareOption(), height: 320 }"></ng-container>
+                    <ng-container *ngTemplateOutlet="chartCard; context: { title: 'Dönem Karşılaştırması', sub: k.hasPrev ? 'Önceki dönemin aynı saatine kadarki kısmıyla' : 'Önceki dönem için bir aralık seçin', icon: 'compare_arrows', option: compareOption(), height: 320 }"></ng-container>
                 </div>
             </div>
 
@@ -275,7 +275,7 @@
                                         <td class="text-end rp-num">{{ t.incoming }}</td>
                                         <td class="text-end rp-num">{{ t.delivered }}</td>
                                         <td class="text-end rp-num">{{ t.pending }}</td>
-                                        <td class="rp-num">%{{ t.incoming ? ((t.delivered / t.incoming) * 100 | number:'1.0-1') : 0 }}</td>
+                                        <td class="rp-num">%{{ t.registered ? ((t.delivered / t.registered) * 100 | number:'1.0-1') : 0 }}</td>
                                         <td class="text-end rp-num">{{ t.urgent }}</td>
                                         <td class="text-end rp-num">{{ t.published }}</td>
                                         <td class="text-end rp-num">{{ t.outgoing }}</td>

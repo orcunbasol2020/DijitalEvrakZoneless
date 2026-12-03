@@ -21,9 +21,8 @@
     border-radius: 14px;
 }
 
-/* Zemin: Kontrol Paneli üst şeridiyle aynı. Ön Kayıtlar bu dosyayı paylaştığı
-   için okl-hero hariç tutulur, orası Destek'teki açık maviyle kalır. */
-.sp-hero.zl-hero:not(.okl-hero) {
+/* Zemin: Kontrol Paneli üst şeridiyle aynı. */
+.sp-hero.zl-hero {
     background: linear-gradient(135deg, #0369a1 0%, #0284c7 45%, #06b6d4 100%);
     border: 1px solid rgba(255, 255, 255, 0.22);
     box-shadow: 0 10px 26px rgba(3, 105, 161, 0.28);

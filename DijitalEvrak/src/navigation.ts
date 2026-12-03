@@ -244,6 +244,13 @@ export const navigations: NavigationModel[] = [
         icon: undefined
     },
     {
+        // Günlük durum: gelen / giden, teslim bekleyen, geciken ivedi ve birimlerin durumu
+        title: "Yönetici Özeti",
+        url: "/yonetici-ozeti",
+        icon: "space_dashboard",
+        roles: ["Yönetici"]
+    },
+    {
         title: "Raporlar",
         url: "/reports",
         icon: "monitoring",

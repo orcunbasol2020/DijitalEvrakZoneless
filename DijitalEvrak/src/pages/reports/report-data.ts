@@ -49,12 +49,17 @@ export interface ReportDoc {
   statusLabel: string;
   /** Gelen: teslim alındı (status 3). Giden: teslim edildi (status 3). */
   delivered: boolean;
+  /** Gelen: kaydı tamamlandı (Kayıt Tamamlandı ya da Teslim Edildi). Ön Kayıt, Eşleştirme ve OCR
+   *  aşamasındaki evrak henüz birime gitmediği için "teslim bekleyen" sayılmaz. Giden için her zaman true. */
+  registered: boolean;
   /** Gelen: Atlas'ta yayınlandı. Giden için anlamsız (false). */
   published: boolean;
   publishLabel: string;
   actionLabel: string;
   createdUserId: string | null;
   createdUserName: string;
+  /** Gelen: evrakın şu anki sorumlusunun kullanıcı kimliği (Personel tablosunda kayıt satırıyla birleşir) */
+  assigneeId: string | null;
   assigneeName: string;
   electronicCopy: boolean | null;
   sourceLabel: string;
@@ -237,11 +242,13 @@ export class ReportDataService {
           languageName: languages.get(String(d.languageId ?? '').toLowerCase()) ?? UNKNOWN,
           statusLabel: INCOMING_STATUS_LABELS[d.status] ?? UNKNOWN,
           delivered: d.status === 3,
+          registered: d.status === 2 || d.status === 3,
           published,
           publishLabel: publishStatusLabel(d),
           actionLabel: actionLabel(d.actionRequired),
           createdUserId: key(d.createdUserId),
           createdUserName: users.get(key(d.createdUserId) ?? '') ?? UNKNOWN,
+          assigneeId: key(d.currentAssignmentUserId),
           assigneeName: d.currentAssignmentUser || users.get(key(d.currentAssignmentUserId) ?? '') || '—',
           electronicCopy: d.electronicCopy ?? null,
           sourceLabel: 'Evrak Takip',
@@ -275,11 +282,13 @@ export class ReportDataService {
           languageName: languages.get(String(d.languageId ?? '').toLowerCase()) ?? UNKNOWN,
           statusLabel: OUTGOING_STATUS_LABELS[d.status] ?? UNKNOWN,
           delivered: d.status === OutgoingDocumentStatus.TeslimEdildi,
+          registered: true,
           published: false,
           publishLabel: '—',
           actionLabel: actionLabel(d.actionRequired),
           createdUserId: key(d.createdUserId),
           createdUserName: users.get(key(d.createdUserId) ?? '') ?? UNKNOWN,
+          assigneeId: null,
           assigneeName: '—',
           electronicCopy: null,
           sourceLabel: SOURCE_LABELS[d.source ?? 0] ?? UNKNOWN,
