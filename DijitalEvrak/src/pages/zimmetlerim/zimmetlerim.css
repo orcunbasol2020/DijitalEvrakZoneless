@@ -1675,3 +1675,23 @@
 }
 
 [data-theme="dark"] .zm-page .zl-row.is-transferred .zl-route-to { color: #718096; }
+
+/* Üst kart: Gelen Evraklar (documentlist) başlığıyla aynı yükseklik ve ikon boyutu */
+.sp-hero.zl-hero.zl-hero-split.zl-hero-slim.zm-hero {
+    padding-top: 12px;
+    padding-bottom: 12px;
+}
+
+.zl-hero.zl-hero-split.zm-hero .sp-hero-icon {
+    width: 37px;
+    height: 37px;
+    border-radius: 11px;
+}
+
+.zl-hero.zl-hero-split.zm-hero .sp-hero-icon .material-symbols-outlined {
+    font-size: 21px;
+}
+
+.zl-hero.zl-hero-split.zm-hero .sp-hero-title {
+    margin: 0;
+}

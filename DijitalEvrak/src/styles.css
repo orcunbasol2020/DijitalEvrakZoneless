@@ -21,21 +21,20 @@
     /* Sol menü aç/kapa: tüm parçalar (menü, üst çubuk, alt bilgi, içerik) aynı zamanlamayı kullanır */
     --sb-transition: 0.32s cubic-bezier(0.22, 1, 0.36, 1);
     --sb-fade: 0.14s ease;
-    /* Sol menü teması: lacivert → koyu petrol; vurgular turkuaz
-       (üst çubuk hover'ı ve Evrak Kayıt numara kartıyla aynı aile) */
-    --sidebar-bg: #0f172a;
-    --sidebar-bg-bottom: #0b3048;
-    --sidebar-glow: rgba(14, 165, 233, 0.14);
+    /* Sol menü teması: siyah-lacivert zemin, soluk gri yazı; aktif öğe sağa doğru solan mavi vurgu */
+    --sidebar-bg: #0a0e1a;
+    --sidebar-bg-bottom: #0e1528;
+    --sidebar-glow: rgba(59, 130, 246, 0.07);
     --sidebar-darker: #1d2740;
     --sidebar-even-darker: #1c2a36;
     --sidebar-surface: rgba(255, 255, 255, 0.05);
     --sidebar-border: rgba(255, 255, 255, 0.08);
-    --sidebar-hover: rgba(255, 255, 255, 0.09);
-    --sidebar-active-bg: linear-gradient(120deg, #0f172a 0%, #0c4a6e 55%, #0369a1 100%);
-    --sidebar-accent: #7dd3fc;
-    --sidebar-text: #aeb6c6;
+    --sidebar-hover: rgba(255, 255, 255, 0.06);
+    --sidebar-active-bg: linear-gradient(90deg, rgba(37, 99, 235, 0.55) 0%, rgba(37, 99, 235, 0.2) 55%, rgba(37, 99, 235, 0) 100%);
+    --sidebar-accent: #93c5fd;
+    --sidebar-text: #a1a1aa;
     --sidebar-text-strong: #f1f5f9;
-    --sidebar-category: rgba(226, 232, 240, 0.45);
+    --sidebar-category: #fff;
     --sidebar-active: #ffffff;
 
     --breadcrumb-text-color: #4a5568;
@@ -73,13 +72,13 @@
     --border-light: #4a5568;
     --bg-light: #2d3748;
 
-    --sidebar-bg: #0b1220;
-    --sidebar-bg-bottom: #0a2a40;
-    --sidebar-glow: rgba(14, 165, 233, 0.1);
+    --sidebar-bg: #0a0e1a;
+    --sidebar-bg-bottom: #0e1528;
+    --sidebar-glow: rgba(59, 130, 246, 0.07);
     --sidebar-darker: #0d1117;
     --sidebar-even-darker: #06090f;
-    --sidebar-hover: rgba(255, 255, 255, 0.09);
-    --sidebar-active-bg: linear-gradient(120deg, #0b1220 0%, #0c3a57 55%, #075985 100%);
+    --sidebar-hover: rgba(255, 255, 255, 0.06);
+    --sidebar-active-bg: linear-gradient(90deg, rgba(37, 99, 235, 0.55) 0%, rgba(37, 99, 235, 0.2) 55%, rgba(37, 99, 235, 0) 100%);
 
     /* Dark mod için ek renkler */
     --input-border: #4a5568;
@@ -365,6 +364,13 @@ a {
 }
 
 /* --- Menü --- */
+/* Menü ve ipucu yazısı Inter (assets/vendor/fonts/inter): küçük boyutta daha okunaklı */
+.sb-nav,
+.sb-mini-tooltip {
+    font-family: 'Inter', Roboto, "Helvetica Neue", sans-serif;
+    font-feature-settings: 'cv11', 'ss01';
+}
+
 .sb-nav {
     flex: 1 1 auto;
     min-height: 0;
@@ -401,7 +407,7 @@ a {
     align-items: center;
     gap: 0.5rem;
     width: 100%;
-    padding: 0.875rem 0.5rem 0.375rem;
+    padding: 0.875rem 0.5rem 0.625rem;
     border: 0;
     background: transparent;
     color: var(--sidebar-category);
@@ -415,7 +421,7 @@ a {
 }
 
 .sb-category:hover {
-    color: rgba(226, 232, 240, 0.8);
+    color: #fff;
 }
 
 .sb-category-label {
@@ -430,19 +436,53 @@ a {
     background-color: var(--sidebar-border);
 }
 
+/* Aç/kapa işareti: açıkken —, kapalıyken + */
 .sb-category-chevron {
     font-size: 16px;
-    opacity: 0;
-    transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), opacity 0.15s;
+    opacity: 0.55;
+    transition: opacity 0.15s;
 }
 
-.sb-category:hover .sb-category-chevron,
-.sb-group.is-collapsed .sb-category-chevron {
-    opacity: 0.7;
+.sb-category:hover .sb-category-chevron {
+    opacity: 1;
 }
 
-.sb-group.is-collapsed .sb-category-chevron {
-    transform: rotate(-90deg);
+/* Açık bölümün — işareti turkuaz-mavi */
+.sb-group:not(.is-collapsed) .sb-category-chevron {
+    color: #22d3ee;
+    opacity: 1;
+}
+
+/* Kategorisiz üst madde (Kontrol / Yönetici Paneli): yazı ve ikon her zaman beyaz;
+   menünün iç boşluğunu taşarak tam genişlikte, üstte marka çizgisine yaslı mavi şerit */
+.sb-group.is-root .sb-link,
+.sb-group.is-root .sb-icon {
+    color: var(--sidebar-active);
+}
+
+.sb-group.is-root {
+    margin: -0.25rem -0.75rem 0;
+}
+
+.sb-group.is-root .sb-link {
+    height: 44px;
+    padding: 0 0.625rem 0 1.5rem;
+    border-radius: 0;
+    background: linear-gradient(90deg, rgba(59, 130, 246, 0.3) 0%, rgba(37, 99, 235, 0.18) 60%, rgba(37, 99, 235, 0.08) 100%);
+    box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.sb-group.is-root .sb-link:hover {
+    background: linear-gradient(90deg, rgba(59, 130, 246, 0.4) 0%, rgba(37, 99, 235, 0.26) 60%, rgba(37, 99, 235, 0.12) 100%);
+}
+
+.sb-group.is-root .sb-link.active {
+    background: linear-gradient(90deg, rgba(59, 130, 246, 0.5) 0%, rgba(37, 99, 235, 0.32) 60%, rgba(37, 99, 235, 0.14) 100%);
+    box-shadow: inset 0 -1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.sb-group.is-root .sb-link.active::before {
+    left: 0;
 }
 
 /* Kategori aç/kapa animasyonu: grid satır yüksekliği 1fr ↔ 0fr */
@@ -489,11 +529,12 @@ a {
     color: var(--sidebar-text-strong);
 }
 
-/* Aktif öğe: breadcrumb hover'ı ile aynı petrol-mavi gradyan kapsül */
+/* Aktif öğe: sağa doğru solan mavi vurgu, ince parlak kenar */
 .sb-link.active {
     background: var(--sidebar-active-bg);
     color: var(--sidebar-active);
-    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 4px 12px rgba(3, 105, 161, 0.28);
+    border-radius: 0;
+    box-shadow: inset 0 1px 0 rgba(147, 197, 253, 0.22), inset 1px 0 0 rgba(147, 197, 253, 0.3);
 }
 
 /* Aktif öğe: sidebar'ın sol kenarına yaslı kısa vurgu çubuğu */
@@ -524,7 +565,7 @@ a {
 }
 
 .sb-link.active .sb-icon {
-    color: var(--sidebar-accent);
+    color: var(--sidebar-active);
     font-variation-settings: 'FILL' 1, 'wght' 400, 'GRAD' 0, 'opsz' 24;
 }
 
@@ -667,6 +708,14 @@ a {
         gap: 0;
         padding: 0;
         height: 40px;
+    }
+
+    body.sb-mini .sb-group.is-root {
+        margin-top: -0.5rem;
+    }
+
+    body.sb-mini .sb-group.is-root .sb-link {
+        padding: 0;
     }
 
     body.sb-mini .sb-badge {
@@ -8899,6 +8948,23 @@ button.user-dropdown-avatar:focus-visible .user-dropdown-avatar-edit {
 
 .user-dropdown-item-danger:hover .user-dropdown-item-title {
     color: #e11d48;
+}
+
+/* Yardım maddeleri (Destek, Dokümanlar): açık gri zeminle diğer maddelerden ayrılır */
+.user-dropdown-item-help {
+    background: #f1f5f9;
+}
+
+.user-dropdown-item-help:hover {
+    background: #e2e8f0;
+}
+
+[data-theme="dark"] .user-dropdown-item-help {
+    background: rgba(148, 163, 184, 0.1);
+}
+
+[data-theme="dark"] .user-dropdown-item-help:hover {
+    background: rgba(148, 163, 184, 0.18);
 }
 
 .stat-card.updated {

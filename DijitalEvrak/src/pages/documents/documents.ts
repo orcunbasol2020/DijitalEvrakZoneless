@@ -52,7 +52,7 @@ export default class Documents {
       category: 'Gelen Evrak'
     },
     {
-      title: 'Ön Kayıtlar',
+      title: 'Evrak Kabul',
       description: 'Ön kaydı yapılmış, evrak kaydı bekleyen gelen evrakları listeleyin ve işleme alın.',
       icon: 'pending_actions',
       url: '/onkayitlar',
@@ -73,7 +73,7 @@ export default class Documents {
       category: 'Gelen Evrak'
     },
     {
-      title: 'Zimmet',
+      title: 'Belge Zimmet',
       description: 'Evrakları ilgili personele zimmetleyin.',
       icon: 'contract_edit',
       url: '/zimmet',
@@ -108,7 +108,7 @@ export default class Documents {
       category: 'Gelen Evrak'
     },
     {
-      title: 'Dijitalleştirme Takip',
+      title: 'Aktarım Takip',
       description: 'Tarama, OCR, kayıt ve Atlas EBYS aktarım sürecini uçtan uca izleyin.',
       icon: 'cloud_sync',
       url: '/dijitallestirme-takip',

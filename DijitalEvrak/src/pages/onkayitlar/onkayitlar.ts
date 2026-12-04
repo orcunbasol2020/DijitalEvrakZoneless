@@ -22,6 +22,11 @@ import { UserModel } from '../users/users';
 import { RoleService } from '../../services/role-service';
 import { UPLOAD_DOCUMENT_ROLES, UploadDocumentModal } from '../../../components/upload-document-modal/upload-document-modal';
 import { DocumentUploadFlow } from '../../services/document-upload-flow';
+import { DocumentTransaction } from '../../services/documenttransaction';
+import {
+  buildProcessSteps, processMilestoneKind, ProcessStep, processTypeIcon, processTypeTone,
+  sortProcessTransactions
+} from '../../models/process-step';
 
 // Ön kayıt: DocumentStatusEnum.OnKayit
 const ON_KAYIT_STATUS = 1;
@@ -48,8 +53,8 @@ interface OnKayitRow extends IncomingDocumentModel {
   templateUrl: './onkayitlar.html',
   // Kart iskeleti (st-*) Ayarlar, üst kart / arama / boş durum (sp-*) Destek,
   // istatistik kutuları / tablo / sayfalama (zl-*) Zimmetlerim ekranıyla ortak;
-  // okl-* sınıfları bu ekrana özgü.
-  styleUrls: ['../settings/settings.css', '../support/support.css', '../zimmetlerim/zimmetlerim.css', './onkayitlar.css'],
+  // okl-* sınıfları bu ekrana özgü. scanlist.css: Süreç popup'ı (zh-, sp-), Gelen Evraklar ile ortak.
+  styleUrls: ['../settings/settings.css', '../support/support.css', '../zimmetlerim/zimmetlerim.css', '../scanlist/scanlist.css', './onkayitlar.css'],
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.OnPush
 })
@@ -61,6 +66,7 @@ export default class Onkayitlar {
   private readonly router = inject(Router);
   private readonly roleService = inject(RoleService);
   private readonly uploadFlow = inject(DocumentUploadFlow);
+  private readonly transactionService = inject(DocumentTransaction);
 
   readonly user = computed(() => this.common.user());
 
@@ -458,6 +464,72 @@ export default class Onkayitlar {
         this.toast.showToast('Hata', 'Belge yüklenemedi ya da evrak kaydı güncellenemedi.', 'error');
       }
     });
+  }
+
+  // ---- Süreç popup'ı ----
+  // Gelen Evraklar listesindeki popup'ın aynısı; adım gruplama, ikon ve renk kuralları
+  // Süreçler sayfasıyla ortaktır (models/process-step.ts).
+  readonly processVisible = signal(false);
+  readonly processLoading = signal(false);
+  readonly processFailed = signal(false);
+  readonly processDoc = signal<OnKayitRow | null>(null);
+  readonly processSteps = signal<ProcessStep[]>([]);
+  readonly processTypeIcon = processTypeIcon;
+  readonly processTypeTone = processTypeTone;
+  readonly processMilestoneKind = processMilestoneKind;
+
+  openProcess(item: OnKayitRow): void {
+    if (!item.id) return;
+    this.processDoc.set(item);
+    this.processSteps.set([]);
+    this.processFailed.set(false);
+    this.processVisible.set(true);
+    this.processLoading.set(true);
+
+    this.transactionService.getTransactionsByDocumentId(item.id).subscribe({
+      next: (res) => {
+        this.processSteps.set(buildProcessSteps(sortProcessTransactions(res)));
+        this.processLoading.set(false);
+      },
+      error: (err) => {
+        console.error('Süreç bilgileri alınamadı:', err);
+        this.processFailed.set(true);
+        this.processLoading.set(false);
+      }
+    });
+  }
+
+  closeProcess(): void {
+    this.processVisible.set(false);
+  }
+
+  openProcessPage(): void {
+    const id = this.processDoc()?.id;
+    this.closeProcess();
+    this.goToProcess(id);
+  }
+
+  // Kişi adının yanında "(Birim kısa adı / Unvan)". Süreç kayıtları kişi Id'si taşımadığından
+  // ad soyaddan eşlenir; aynı ada sahip birden fazla kullanıcı varsa bilgi gösterilmez.
+  private readonly userMetaByName = computed(() => {
+    const map: Record<string, string | null> = {};
+    for (const u of this.usersResult.value() ?? []) {
+      const key = this.nameKey(`${u.name ?? ''} ${u.surname ?? ''}`);
+      if (!key) continue;
+      const short = u.departmentShortName?.trim() || u.departmentName?.trim();
+      const meta = [short, u.titleName?.trim()].filter(Boolean).join(' / ') || null;
+      map[key] = key in map ? null : meta;
+    }
+    return map;
+  });
+
+  private nameKey(name?: string | null): string {
+    return (name ?? '').trim().replace(/s+/g, ' ').toLocaleLowerCase('tr');
+  }
+
+  personMetaByName(name?: string | null): string | null {
+    const key = this.nameKey(name);
+    return key ? this.userMetaByName()[key] ?? null : null;
   }
 
   goToProcess(id?: string): void {

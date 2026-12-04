@@ -37,7 +37,7 @@ export interface DigitizationTrackingItem {
   /** Tarama henüz havuzda bekliyorsa null */
   incomingDocumentId: string | null;
   documentName: string | null;
-  /** Depodaki dosya adı; Taranan Belgeler havuzunda taramanın anahtarı (source ile birlikte) */
+  /** Depodaki dosya adı; Taranmış Evraklar havuzunda taramanın anahtarı (source ile birlikte) */
   fileName: string | null;
   /** Bağlandığı evrak no; havuzdaysa null */
   documentNumber: string | null;

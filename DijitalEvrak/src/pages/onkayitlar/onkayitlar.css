@@ -213,3 +213,15 @@
     background: rgba(34, 197, 94, 0.2);
     color: #86efac;
 }
+
+/* Süreç popup'ı: kişi adının yanındaki "(Birim / Unvan)" */
+.okl-sp-meta {
+    margin-left: 4px;
+    font-size: 11.5px;
+    font-weight: 500;
+    color: #64748b;
+}
+
+[data-theme="dark"] .okl-sp-meta {
+    color: #94a3b8;
+}

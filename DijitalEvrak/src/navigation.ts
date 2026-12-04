@@ -19,7 +19,15 @@ export const navigations: NavigationModel[] = [
     {
         title: "Kontrol Paneli",
         url: "/",
-        icon: "dashboard"
+        icon: "dashboard",
+        excludeRoles: ["Yönetici"]
+    },
+    {
+        // Yöneticide aynı ana sayfa bu adla görünür
+        title: "Yönetici Paneli",
+        url: "/",
+        icon: "dashboard",
+        roles: ["Yönetici"]
     },
 
     {
@@ -35,7 +43,7 @@ export const navigations: NavigationModel[] = [
         roles: ["Gelen Evrak", "Ön Kayıt"]
     },
     {
-        title: "Ön Kayıtlar",
+        title: "Evrak Kabul",
         url: "/onkayitlar",
         icon: "pending_actions",
         roles: ["Gelen Evrak", "Ön Kayıt", "Yönetici"]
@@ -50,7 +58,7 @@ export const navigations: NavigationModel[] = [
         title: "Seri Kayıt",
         url: "/seri-kayit",
         icon: "playlist_play",
-        roles: ["Gelen Evrak", "Yönetici"]
+        roles: ["Gelen Evrak"]
     },
     {
         title: "Gelen Evraklar",
@@ -81,18 +89,6 @@ export const navigations: NavigationModel[] = [
         roles: ["Gelen Evrak"]
     },
     {
-        title: "Zimmet",
-        url: "/zimmet",
-        icon: "contract_edit",
-        roles: ["Yönetici", "Gelen Evrak", "Birim Evrak Sorumlusu", "Birim Yöneticisi", "Ön Kayıt"]
-    },
-    {
-        // Rol kısıtı yok: her kullanıcıya evrak devredilebilir
-        title: "Zimmet Onayları",
-        url: "/zimmet-onaylari",
-        icon: "assignment_turned_in"
-    },
-    {
         title: "Havale (AI)",
         url: "/havale",
         icon: "neurology",
@@ -109,15 +105,15 @@ export const navigations: NavigationModel[] = [
         visible: false
     },
     {
-        title: "Dijitalleştirme Takip",
-        url: "/dijitallestirme-takip",
-        icon: "cloud_sync",
+        title: "Taranan Evraklar",
+        url: "/tarama-klasorleri",
+        icon: "folder_open",
         roles: ["Gelen Evrak", "Yönetici"]
     },
     {
-        title: "Tarama Klasörleri",
-        url: "/tarama-klasorleri",
-        icon: "folder_open",
+        title: "Aktarım Takip",
+        url: "/dijitallestirme-takip",
+        icon: "cloud_sync",
         roles: ["Gelen Evrak", "Yönetici"]
     },
 
@@ -155,6 +151,29 @@ export const navigations: NavigationModel[] = [
         url: "/kargo-takip",
         icon: "local_shipping",
         roles: ["Gelen Evrak", "Giden Evrak", "Ön Kayıt", "Yönetici"]
+    },
+
+    // Zimmet işlemleri: rol kısıtı yok, her kullanıcı görür (her kullanıcıya evrak devredilebilir)
+    {
+        category: "Zimmet",
+        title: undefined,
+        url: undefined,
+        icon: undefined
+    },
+    {
+        title: "Belge Zimmet",
+        url: "/zimmet",
+        icon: "contract_edit"
+    },
+    {
+        title: "Zimmetlerim",
+        url: "/zimmetlerim",
+        icon: "assignment_ind"
+    },
+    {
+        title: "Zimmet Onayları",
+        url: "/zimmet-onaylari",
+        icon: "assignment_turned_in"
     },
 
     {
@@ -261,23 +280,5 @@ export const navigations: NavigationModel[] = [
         url: "/nota-raporlari",
         icon: "public",
         excludeRoles: LIMITED_ROLES
-    },
-
-    // Herkese açık (rol koşulu yok); önceden alt bilgideki (footer) bağlantılardı
-    {
-        category: "Yardım",
-        title: undefined,
-        url: undefined,
-        icon: undefined
-    },
-    {
-        title: "Destek",
-        url: "/support",
-        icon: "support_agent"
-    },
-    {
-        title: "Dokümanlar",
-        url: "/documents",
-        icon: "menu_book"
     }
 ];

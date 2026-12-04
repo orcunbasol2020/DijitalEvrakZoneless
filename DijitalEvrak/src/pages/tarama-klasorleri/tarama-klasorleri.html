@@ -1,5 +1,5 @@
-<app-generic pageTitle="Tarama Klasörleri"
-    [breadcrumbs]="[{title: 'Tarama Klasörleri', url: 'tarama-klasorleri', icon:''}]" />
+<app-generic pageTitle="Taranan Evraklar"
+    [breadcrumbs]="[{title: 'Taranan Evraklar', url: 'tarama-klasorleri', icon:''}]" />
 
 <div class="tk-page">
 
@@ -11,7 +11,7 @@
     <div class="ad-hero-text">
         <div class="ad-hero-kicker">
             <span class="material-symbols-outlined">folder_open</span>
-            Tarama Klasörleri
+            Taranan Evraklar
         </div>
     </div>
 
@@ -27,7 +27,7 @@
 
 <!-- Sekmeler (Ayarlar ile aynı dil). Servis Durumu sekmesindeki işaret, Klasörler açıkken de
      sorunun gözden kaçmaması için: hata simgesi ya da servisin açık / kapalı noktası. -->
-<nav class="tk-tabs" role="tablist" aria-label="Tarama klasörleri bölümleri">
+<nav class="tk-tabs" role="tablist" aria-label="Taranan evraklar bölümleri">
     <button type="button" class="tk-tab" role="tab" [class.is-active]="tab() === 'klasorler'"
         [attr.aria-selected]="tab() === 'klasorler'" (click)="selectTab('klasorler')">
         <span class="material-symbols-outlined tk-tab-icon">folder_open</span>

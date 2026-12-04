@@ -36,7 +36,6 @@
       <span class="zl-stat-body">
         <span class="zl-stat-label d-block">ONAYIMI BEKLEYENLER</span>
         <span class="zl-stat-value d-block">{{ incoming().length }}</span>
-        <span class="za-stat-sub d-block">Onay ya da red bekliyor</span>
       </span>
       <span class="material-symbols-outlined zl-stat-check">{{ activeTab() === 'bekleyen' ? 'check_circle' : 'radio_button_unchecked' }}</span>
     </button>
@@ -48,7 +47,6 @@
       <span class="zl-stat-body">
         <span class="zl-stat-label d-block">GÖNDERDİKLERİM</span>
         <span class="zl-stat-value d-block">{{ sent().length }}</span>
-        <span class="za-stat-sub d-block">Alıcı onayı bekliyor</span>
       </span>
       <span class="material-symbols-outlined zl-stat-check">{{ activeTab() === 'gonderilen' ? 'check_circle' : 'radio_button_unchecked' }}</span>
     </button>
@@ -60,7 +58,6 @@
       <span class="zl-stat-body">
         <span class="zl-stat-label d-block">OKUNMAMIŞ BİLDİRİM</span>
         <span class="zl-stat-value d-block">{{ unreadCount() }}</span>
-        <span class="za-stat-sub d-block">Sonuçlanan talepler</span>
       </span>
       <span class="material-symbols-outlined zl-stat-check">{{ activeTab() === 'bildirimler' ? 'check_circle' : 'radio_button_unchecked' }}</span>
     </button>
