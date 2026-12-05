@@ -667,6 +667,31 @@
     grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 
+/* Kartlar Kontrol Paneli'ndekinden alçak: dikey iç boşluk 16px → 10px, ikon 42px → 36px */
+.dt-page .ad-stats.dt-stats .ad-stat {
+    padding: 10px 16px;
+}
+
+.dt-page .dt-stats .ad-stat-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+}
+
+.dt-page .dt-stats .ad-stat-icon .material-symbols-outlined {
+    font-size: 20px;
+}
+
+/* Kart başlığı ve rakamı Kontrol Paneli'ndekinden küçük (11px → 10px, 26px → 19px) */
+.dt-page .dt-stats .ad-stat-label {
+    font-size: 10px;
+}
+
+.dt-page .dt-stats .ad-stat-value {
+    margin-top: 4px;
+    font-size: 19px;
+}
+
 @media (max-width: 1399.98px) {
     .dt-page .ad-stats.dt-stats {
         grid-template-columns: repeat(3, minmax(0, 1fr));

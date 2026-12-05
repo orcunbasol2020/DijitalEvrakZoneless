@@ -23,7 +23,7 @@
     <div class="search-container hs" [class.is-open]="searchOpen()">
         <div class="hs-field">
             <span class="material-symbols-outlined hs-icon" aria-hidden="true">search</span>
-            <input #searchInput type="text" class="hs-input" placeholder="Evrak no veya konu ara…"
+            <input #searchInput type="text" class="hs-input" placeholder="Belge no veya konu ile arama"
                 [ngModel]="search()"
                 (ngModelChange)="onSearchInput($event)"
                 (focus)="onSearchFocus()"
@@ -43,8 +43,6 @@
                         (mousedown)="$event.preventDefault()" (click)="clearSearch()">
                         <span class="material-symbols-outlined">close</span>
                     </button>
-                } @else {
-                    <kbd class="hs-kbd" aria-hidden="true">Ctrl K</kbd>
                 }
             </span>
         </div>

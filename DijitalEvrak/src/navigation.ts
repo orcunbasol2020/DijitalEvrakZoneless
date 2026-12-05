@@ -119,6 +119,12 @@ export const navigations: NavigationModel[] = [
         icon: "cloud_sync",
         roles: ["Gelen Evrak", "Yönetici"]
     },
+    {
+        title: "Etiket Oluştur",
+        url: "/qrlist",
+        icon: "qr_code",
+        roles: ["Yönetici"]
+    },
 
     // Giden Evrak menüsü yalnızca Giden Evrak yetkisi olana görünür; Yönetici bu kısıttan muaf
     {
@@ -143,13 +149,7 @@ export const navigations: NavigationModel[] = [
         title: "Zarf Etiketi",
         url: "/ticket",
         icon: "book",
-        roles: ["Giden Evrak"]
-    },
-    {
-        title: "Etiket Oluştur",
-        url: "/qrlist",
-        icon: "qr_code",
-        roles: ["Yönetici"]
+        roles: ["Giden Evrak", "Yönetici"]
     },
     {
         title: "Teslim Al / Zimmetle",

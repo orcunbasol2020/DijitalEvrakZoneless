@@ -241,12 +241,6 @@ export default class Onkayitlar {
     this.currentPage.set(1);
   }
 
-  clearFilters(): void {
-    this.searchQuery.set('');
-    this.listFilter.set('all');
-    this.currentPage.set(1);
-  }
-
   toggleSort(column: SortColumn): void {
     if (this.sortColumn() === column) {
       this.sortDirection.set(this.sortDirection() === 'asc' ? 'desc' : 'asc');
@@ -305,6 +299,8 @@ export default class Onkayitlar {
   private readonly refreshMinMs = 1200;
   private refreshing = false;
   readonly refreshingActive = signal(false);
+  /** Listenin sunucudan son başarıyla çekildiği an (başlığın sağında gösterilir) */
+  readonly lastLoadedAt = signal<Date | null>(null);
   private refreshEndTimer?: ReturnType<typeof setTimeout>;
 
   constructor() {
@@ -344,6 +340,7 @@ export default class Onkayitlar {
     forkJoin({ all: all$, mine: mine$ }).subscribe({
       next: ({ all, mine }) => {
         this.documents.set(all ?? []);
+        this.lastLoadedAt.set(new Date());
         this.mineDocuments.set(mine ?? []);
         this.loading.set(false);
         this.endRefresh(startedAt);

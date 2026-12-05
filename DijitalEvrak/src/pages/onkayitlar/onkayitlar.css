@@ -5,6 +5,49 @@
    Burada yalnızca bu ekrana özgü "okl-" sınıfları var.
    ============================================================ */
 
+/* ---- Üst kart: Gelen Evraklar (documentlist .dl-hero) ile aynı ölçüler ---- */
+.sp-hero.zl-hero.okl-hero::after {
+    content: "pending_actions";
+}
+
+/* Açıklama metni olmadığı için diğer slim başlıklardan daha alçak (~70px) */
+.sp-hero.zl-hero.zl-hero-split.zl-hero-slim.okl-hero {
+    padding-top: 12px;
+    padding-bottom: 12px;
+}
+
+.zl-hero.zl-hero-split.okl-hero .sp-hero-icon {
+    width: 37px;
+    height: 37px;
+    border-radius: 11px;
+}
+
+.zl-hero.zl-hero-split.okl-hero .sp-hero-icon .material-symbols-outlined {
+    font-size: 21px;
+}
+
+.zl-hero.zl-hero-split.okl-hero .sp-hero-title {
+    margin: 0;
+}
+
+/* Son güncelleme zamanı: gradyan zemin üzerinde yarı saydam hap */
+.okl-hero-updated {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.16);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+    color: #fff;
+    font-size: 0.78rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.okl-hero-updated .material-symbols-outlined { font-size: 17px; }
+
 /* Üç istatistik kutusu: Bugün Gelenler, Kaydettiklerim, Tümü.
    Yöneticide Kaydettiklerim yok, iki kutu. */
 .zl-stats.okl-stats {

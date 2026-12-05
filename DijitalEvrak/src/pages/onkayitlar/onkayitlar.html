@@ -3,6 +3,28 @@
 </app-generic>
 
 <div class="st-page">
+  <!-- Üst kart: Gelen Evraklar (documentlist) başlığıyla aynı düzen -->
+  <section class="sp-hero zl-hero zl-hero-split zl-hero-slim okl-hero">
+    <div class="sp-hero-top">
+      <span class="sp-hero-icon">
+        <span class="material-symbols-outlined">pending_actions</span>
+      </span>
+      <div>
+        <h4 class="sp-hero-title">Evrak Kabul</h4>
+      </div>
+    </div>
+
+    <!-- Son veri çekilme zamanı: liste 20 sn'de bir kendiliğinden yenilenir -->
+    @if (lastLoadedAt(); as at) {
+      <div class="zl-hero-side">
+        <span class="okl-hero-updated" title="Listenin sunucudan son çekildiği an">
+          <span class="material-symbols-outlined">schedule</span>
+          Son güncelleme: {{ at | date:'HH:mm:ss' }}
+        </span>
+      </div>
+    }
+  </section>
+
   <!-- İstatistik kutuları: aynı zamanda liste filtresi -->
   <div class="zl-stats okl-stats" [class.is-manager]="isManager()">
     <button type="button" class="zl-stat" [class.is-active]="listFilter() === 'today'" [class.is-refreshing]="refreshingActive() && listFilter() === 'today'" (click)="setListFilter('today')">
@@ -56,7 +78,7 @@
           <input
             type="text"
             class="sp-search-input"
-            placeholder="Belge no veya kaydeden ara..."
+            placeholder="Belge no veya kaydeden adıyla arama"
             [ngModel]="searchQuery()"
             (ngModelChange)="setSearchQuery($event)" />
           <div class="sp-search-end">
@@ -87,27 +109,25 @@
       } @else if (!filteredRows().length) {
         <div class="zl-empty-wrap">
           <div class="sp-empty">
+            <!-- Kutular (Bugün Gelenler, Kaydettiklerim, Tümü) sekme gibi davranır, filtre sayılmaz:
+                 temizle düğmesi yalnızca arama varken çıkar -->
             <span class="sp-empty-icon">
-              <span class="material-symbols-outlined">{{ isFiltering() ? 'search_off' : 'pending_actions' }}</span>
+              <span class="material-symbols-outlined">{{ searchQuery().trim() ? 'search_off' : 'pending_actions' }}</span>
             </span>
-            @if (isFiltering()) {
+            @if (searchQuery().trim()) {
               <div class="sp-empty-title">Sonuç bulunamadı</div>
-              <div class="sp-empty-text">
-                @if (searchQuery().trim()) {
-                  "{{ searchQuery() }}" ile eşleşen bir ön kayıt yok. Farklı bir ifade deneyin ya da filtreyi değiştirin.
-                } @else {
-                  Seçili filtrede ön kayıt bulunmuyor.
-                }
-              </div>
-              <button type="button" class="sp-pill-btn" (click)="clearFilters()">
-                <span class="material-symbols-outlined">restart_alt</span>
-                Filtreleri temizle
+              <div class="sp-empty-text">"{{ searchQuery() }}" ile eşleşen bir ön kayıt yok.</div>
+              <button type="button" class="sp-pill-btn" (click)="setSearchQuery('')">
+                <span class="material-symbols-outlined">close</span>
+                Aramayı temizle
               </button>
+            } @else if (listFilter() === 'today') {
+              <div class="sp-empty-title">Bugün gelen ön kayıt yok</div>
+            } @else if (listFilter() === 'mine') {
+              <div class="sp-empty-title">Kaydettiğiniz ön kayıt yok</div>
             } @else {
               <div class="sp-empty-title">Ön kayıt bulunmuyor</div>
-              <div class="sp-empty-text">
-                Ön kayıt durumunda bekleyen bir evrak yok. Yeni bir ön kayıt yapıldığında burada listelenir.
-              </div>
+              <div class="sp-empty-text">Yeni bir ön kayıt yapıldığında burada listelenir.</div>
             }
           </div>
         </div>
