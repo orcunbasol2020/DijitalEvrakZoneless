@@ -520,13 +520,32 @@ a {
     font-weight: 500;
     white-space: nowrap;
     text-decoration: none;
+    /* Hover parlaması: maddeden geniş, ortasında ince ışık şeridi olan katman; konumu
+       %100 → %0 kayınca şerit soldan sağa geçer. Aktif madde kendi arka planıyla bunu ezer. */
+    background-image: linear-gradient(105deg, transparent 42%, rgba(255, 255, 255, 0.16) 50%, transparent 58%);
+    background-repeat: no-repeat;
+    background-size: 250% 100%;
+    background-position: 100% 0;
     transition: background-color 0.15s, color 0.15s,
         gap var(--sb-transition), padding var(--sb-transition), height var(--sb-transition);
 }
 
 .sb-link:hover {
+    border-radius: 0;
     background-color: var(--sidebar-hover);
     color: var(--sidebar-text-strong);
+    animation: sb-link-shine 0.6s ease-out;
+}
+
+@keyframes sb-link-shine {
+    from { background-position: 100% 0; }
+    to { background-position: 0% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sb-link:hover {
+        animation: none;
+    }
 }
 
 /* Aktif öğe: sağa doğru solan mavi vurgu, ince parlak kenar */

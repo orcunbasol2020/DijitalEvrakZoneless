@@ -40,7 +40,8 @@ export const navigations: NavigationModel[] = [
         title: "Ön Kayıt",
         url: "/onkayit",
         icon: "app_registration",
-        roles: ["Gelen Evrak", "Ön Kayıt"]
+        // Gelen Evrak yetkisi tek başına yetmez; menüde yalnızca Ön Kayıt yetkisi olana görünür
+        roles: ["Ön Kayıt"]
     },
     {
         title: "Evrak Kabul",
@@ -86,7 +87,9 @@ export const navigations: NavigationModel[] = [
         title: "Taranmış Evraklar",
         url: "/scanneddocument",
         icon: "scanner",
-        roles: ["Gelen Evrak"]
+        roles: ["Gelen Evrak"],
+        // Menüde yok; Tarama Klasörleri, Dijitalleştirme Takip ve Ana Sayfa'dan açılır
+        visible: false
     },
     {
         title: "Havale (AI)",
@@ -117,6 +120,7 @@ export const navigations: NavigationModel[] = [
         roles: ["Gelen Evrak", "Yönetici"]
     },
 
+    // Giden Evrak menüsü yalnızca Giden Evrak yetkisi olana görünür; Yönetici bu kısıttan muaf
     {
         category: "Giden Evrak",
         title: undefined,
@@ -126,31 +130,32 @@ export const navigations: NavigationModel[] = [
     {
         title: "Giden Evraklar",
         url: "/gidenevrak/outgoing",
-        icon: "local_post_office"
+        icon: "local_post_office",
+        roles: ["Giden Evrak", "Yönetici"]
     },
     {
         title: "Zarflar",
         url: "/envelope",
         icon: "stacked_email",
-        roles: ["Gelen Evrak", "Birim Evrak Sorumlusu", "Birim Yöneticisi", "Giden Evrak", "Ön Kayıt", "Yönetici"]
+        roles: ["Giden Evrak", "Yönetici"]
     },
     {
         title: "Zarf Etiketi",
         url: "/ticket",
         icon: "book",
-        roles: ["Gelen Evrak", "Birim Evrak Sorumlusu", "Birim Yöneticisi", "Giden Evrak", "Ön Kayıt"]
+        roles: ["Giden Evrak"]
     },
     {
         title: "Teslim Al / Zimmetle",
         url: "/gidenevrak/zimmet",
         icon: "approval_delegation",
-        roles: ["Gelen Evrak", "Giden Evrak", "Ön Kayıt"]
+        roles: ["Giden Evrak"]
     },
     {
         title: "Kargo Takip",
         url: "/kargo-takip",
         icon: "local_shipping",
-        roles: ["Gelen Evrak", "Giden Evrak", "Ön Kayıt", "Yönetici"]
+        roles: ["Giden Evrak", "Yönetici"]
     },
 
     // Zimmet işlemleri: rol kısıtı yok, her kullanıcı görür (her kullanıcıya evrak devredilebilir)
@@ -186,13 +191,13 @@ export const navigations: NavigationModel[] = [
         title: "Kullanıcılar",
         url: "/users",
         icon: "diversity_3",
-        roles: ["Gelen Evrak", "Yönetici"]
+        roles: ["Yönetici"]
     },
     {
         title: "Dış Kurum Kullanıcıları",
         url: "/externaluser",
         icon: "contact_emergency",
-        roles: ["Gelen Evrak"]
+        roles: ["Yönetici"]
     },
     {
         title: "Roller",
@@ -217,25 +222,25 @@ export const navigations: NavigationModel[] = [
         title: "Etiket Oluştur",
         url: "/qrlist",
         icon: "qr_code",
-        roles: ["Gelen Evrak", "Yönetici"]
+        roles: ["Yönetici"]
     },
     {
         title: "Birimler",
         url: "/birimler",
         icon: "apartment",
-        excludeRoles: LIMITED_ROLES
+        roles: ["Yönetici"]
     },
     {
         title: "Dış Kurumlar",
         url: "/externalinstitution",
         icon: "moving_ministry",
-        excludeRoles: LIMITED_ROLES
+        roles: ["Yönetici"]
     },
     {
         title: "Diller",
         url: "/parameters/languages",
         icon: "language_chinese_array",
-        excludeRoles: LIMITED_ROLES
+        roles: ["Yönetici"]
     },
     {
         title: "Atlas Aktarım",
@@ -273,12 +278,12 @@ export const navigations: NavigationModel[] = [
         title: "Raporlar",
         url: "/reports",
         icon: "monitoring",
-        excludeRoles: LIMITED_ROLES
+        roles: ["Yönetici"]
     },
     {
         title: "Nota Raporları",
         url: "/nota-raporlari",
         icon: "public",
-        excludeRoles: LIMITED_ROLES
+        roles: ["Yönetici"]
     }
 ];
