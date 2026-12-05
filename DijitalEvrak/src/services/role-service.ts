@@ -1,5 +1,6 @@
-import { Injectable } from '@angular/core';
+import { inject, Injectable } from '@angular/core';
 import { LIMITED_ROLES, navigations, NavigationModel } from '../navigation';
+import { MenuPermissionService, seesByDefault } from './menu-permission';
 
 /** Backend'de bozuk Türkçe karakterle kayıtlı rol adlarının uygulama içindeki karşılıkları. */
 const ROLE_NAME_FIXES: Record<string, string> = {
@@ -87,6 +88,7 @@ const LOWEST_ROLE_LEVEL = 4;
 
 @Injectable({ providedIn: 'root' })
 export class RoleService {
+  readonly #menuPermission = inject(MenuPermissionService);
 
   /** Kullanıcının rolleri; bozuk yazımlar düzeltilmiş halde döner. */
   get roles(): string[] {
@@ -149,11 +151,22 @@ export class RoleService {
     return levels.length ? Math.min(...levels) : LOWEST_ROLE_LEVEL;
   }
 
+  /**
+   * Menü maddesini görebilir mi. Yönetici Menü Yetkileri ekranında bu adreste değişiklik yaptıysa o
+   * kayıt geçerlidir (bkz. MenuPermissionService.decide); yapmadıysa navigation.ts'deki roles / excludeRoles.
+   */
+  canSeeMenuItem(nav: NavigationModel): boolean {
+    const decided = nav.url
+      ? this.#menuPermission.decide(nav.url, this.roles, role => seesByDefault(nav, role))
+      : undefined;
+    if (decided !== undefined) return decided;
+    return (!nav.roles?.length || this.hasAny(nav.roles))
+      && !(nav.excludeRoles?.length && this.hasAny(nav.excludeRoles));
+  }
+
   getMenu(): NavigationModel[] {
     const visible = navigations.filter(nav => nav.category || (
-      nav.visible !== false
-      && (!nav.roles?.length || this.hasAny(nav.roles))
-      && !(nav.excludeRoles?.length && this.hasAny(nav.excludeRoles))
+      nav.visible !== false && this.canSeeMenuItem(nav)
     ));
 
     // Aynı başlığın rol bazlı sürümleri var (ör. "Gelen Evraklar"); birden çok rolü olan kullanıcıda

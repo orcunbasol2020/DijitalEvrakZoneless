@@ -4,6 +4,7 @@ import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/ro
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
 import { RoleService } from '../../../../services/role-service';
+import { MenuPermissionService } from '../../../../services/menu-permission';
 import { SearchMenuPipe } from '../../../../pipes/search-menu-pipe';
 import { NavigationModel } from '../../../../navigation';
 import { AllocationRequestService } from '../../../../services/allocationrequest';
@@ -48,6 +49,7 @@ export class Sidebar {
   search = signal<string>("");
   readonly isSearching = computed(() => this.search().trim().length > 0);
 
+  /** Menü Yetkileri ekranında kaydedilen yetkiler gelince menü yeniden hesaplanır (getMenu sinyali okur) */
   navigations = computed(() => this.roleService.getMenu());
 
   /** Menü öğeleri kategori bazında gruplanır; arama varken filtre uygulanır. */
@@ -89,6 +91,7 @@ export class Sidebar {
   );
 
   constructor() {
+    inject(MenuPermissionService).load();
     // Sayfa yenilendiğinde ya da menü dışından (kontrol paneli kısayolları vb.) bir sayfaya
     // gidildiğinde, o sayfanın bulunduğu kategori açık gelir; varsayılan kategoriye dönülmez.
     this.expandCategoryOf(this.router.url);

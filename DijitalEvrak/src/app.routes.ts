@@ -238,6 +238,14 @@ export const routes: Routes = [
                 data: { roles: ["Yönetici"] }
             },
             {
+                // Rollerin hangi menüyü gördüğü ve hangi sayfayı açabildiği; Menü Yetkileri ekranından
+                // değiştirilemez, her zaman yalnızca yönetici (bkz. services/menu-permission FIXED_URLS)
+                path: 'menu-yetkileri',
+                loadComponent: () => import('./pages/menu-yetkileri/menu-yetkileri'),
+                canActivate: [roleGuard],
+                data: { roles: ["Yönetici"] }
+            },
+            {
                 // Sunucu hataları (ErrorLogs): stack trace, dosya yolları ve SQL metinleri içerdiği için yalnızca yönetici
                 path: 'error-logs',
                 loadComponent: () => import('./pages/error-logs/error-logs'),

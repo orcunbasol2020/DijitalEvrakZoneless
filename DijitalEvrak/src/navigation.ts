@@ -146,6 +146,12 @@ export const navigations: NavigationModel[] = [
         roles: ["Giden Evrak"]
     },
     {
+        title: "Etiket Oluştur",
+        url: "/qrlist",
+        icon: "qr_code",
+        roles: ["Yönetici"]
+    },
+    {
         title: "Teslim Al / Zimmetle",
         url: "/gidenevrak/zimmet",
         icon: "approval_delegation",
@@ -155,7 +161,9 @@ export const navigations: NavigationModel[] = [
         title: "Kargo Takip",
         url: "/kargo-takip",
         icon: "local_shipping",
-        roles: ["Giden Evrak", "Yönetici"]
+        roles: ["Giden Evrak", "Yönetici"],
+        // Şimdilik menüde gizli
+        visible: false
     },
 
     // Zimmet işlemleri: rol kısıtı yok, her kullanıcı görür (her kullanıcıya evrak devredilebilir)
@@ -205,24 +213,12 @@ export const navigations: NavigationModel[] = [
         icon: "security",
         roles: ["Yönetici"]
     },
-    {
-        title: "Giriş Kayıtları",
-        url: "/users/login-logs",
-        icon: "history",
-        roles: ["Yönetici"]
-    },
 
     {
         category: "Parametreler",
         title: undefined,
         url: undefined,
         icon: undefined
-    },
-    {
-        title: "Etiket Oluştur",
-        url: "/qrlist",
-        icon: "qr_code",
-        roles: ["Yönetici"]
     },
     {
         title: "Birimler",
@@ -242,11 +238,13 @@ export const navigations: NavigationModel[] = [
         icon: "language_chinese_array",
         roles: ["Yönetici"]
     },
+
+    // Yalnızca Yönetici
     {
-        title: "Atlas Aktarım",
-        url: "/atlas-aktarim",
-        icon: "cloud_sync",
-        roles: ["Yönetici"]
+        category: "Ayarlar & Loglar",
+        title: undefined,
+        url: undefined,
+        icon: undefined
     },
     {
         title: "Uygulama Ayarları",
@@ -255,9 +253,28 @@ export const navigations: NavigationModel[] = [
         roles: ["Yönetici"]
     },
     {
-        title: "Hata Kayıtları",
+        // Rollerin menü / sayfa yetkileri; bu madde Menü Yetkileri ekranında değiştirilemez
+        title: "Menü Yetkileri",
+        url: "/menu-yetkileri",
+        icon: "rule_settings",
+        roles: ["Yönetici"]
+    },
+    {
+        title: "Evrak Aktarım",
+        url: "/atlas-aktarim",
+        icon: "cloud_sync",
+        roles: ["Yönetici"]
+    },
+    {
+        title: "Hata Logları",
         url: "/error-logs",
         icon: "bug_report",
+        roles: ["Yönetici"]
+    },
+    {
+        title: "Kullanıcı Girişleri",
+        url: "/users/login-logs",
+        icon: "group",
         roles: ["Yönetici"]
     },
 

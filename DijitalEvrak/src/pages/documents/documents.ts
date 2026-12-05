@@ -157,9 +157,9 @@ export default class Documents {
       category: 'Kullanıcılar'
     },
     {
-      title: 'Giriş Kayıtları',
+      title: 'Kullanıcı Girişleri',
       description: 'Sisteme yapılan başarılı ve başarısız giriş denemelerini inceleyin.',
-      icon: 'history',
+      icon: 'group',
       url: '/users/login-logs',
       category: 'Kullanıcılar'
     }
