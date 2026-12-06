@@ -126,13 +126,13 @@ export const routes: Routes = [
                 path: 'externaluser',
                 loadComponent: () => import('./pages/users/externaluser/externaluser'),
                 canActivate: [roleGuard],
-                data: { roles: ["Gelen Evrak"] }
+                data: { roles: ["Gelen Evrak", "Yönetici"] }
             },
             {
                 path: 'externaluser/:id/zimmetler',
                 loadComponent: () => import('./pages/users/externaluser/externaluser-zimmetleri/externaluser-zimmetleri'),
                 canActivate: [roleGuard],
-                data: { roles: ["Gelen Evrak"] }
+                data: { roles: ["Gelen Evrak", "Yönetici"] }
             },
             {
                 path: 'evrakkayit',
