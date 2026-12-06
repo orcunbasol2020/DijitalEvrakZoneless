@@ -68,7 +68,7 @@ export class StatusOverview {
 
     return {
       total,
-      totalLabel: 'açık gelen evrak',
+      totalLabel: 'gelen evrak',
       note: `${all.length - total} / ${all.length} tamamlandı`,
       bars: [
         bar('Ön kayıtta', 'app_registration', d => d.status === 1),

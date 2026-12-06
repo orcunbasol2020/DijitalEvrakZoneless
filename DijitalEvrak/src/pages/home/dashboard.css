@@ -1975,3 +1975,144 @@ app-gelen-evrak-dashboard app-currentdocument .premium-card .orders-table,
     text-overflow: ellipsis;
     white-space: nowrap;
 }
+
+/* ---------- Günün Özeti: aşamalara göre pasta grafik ---------- */
+.ds {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.ds-top {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+}
+
+.ds-top-num {
+    font-size: 24px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1;
+    color: #0369a1;
+    font-variant-numeric: tabular-nums;
+}
+
+.ds-top-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: #94a3b8;
+}
+
+.ds-chart {
+    height: 240px;
+}
+
+.ds-empty {
+    display: grid;
+    place-items: center;
+    height: 240px;
+    font-size: 12px;
+    color: #94a3b8;
+    text-align: center;
+}
+
+[data-theme="dark"] .ds-top-num {
+    color: #7dd3fc;
+}
+
+/* Başlık ikonu düğme: örnek veri / gerçek veri geçişi */
+.ds-demo-toggle {
+    padding: 0;
+    cursor: pointer;
+    transition: background-color 0.15s, color 0.15s, transform 0.15s;
+}
+
+.ds-demo-toggle:hover {
+    transform: scale(1.05);
+}
+
+.ds-demo-toggle.is-demo {
+    background: #fef3c7;
+    color: #b45309;
+    border-color: rgba(180, 83, 9, 0.25);
+}
+
+.ds-demo-note {
+    color: #b45309;
+    font-weight: 600;
+}
+
+/* Günün Özeti: grafiğin altında önceki / sonraki gün okları */
+.ds-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding-top: 10px;
+    border-top: 1px solid #eef2f7;
+}
+
+.ds-nav-btn {
+    flex: 0 0 auto;
+    width: 30px;
+    height: 30px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 1px solid #dbe3ef;
+    border-radius: 8px;
+    background: #fff;
+    color: #0369a1;
+    cursor: pointer;
+    transition: background-color 0.15s, border-color 0.15s;
+}
+
+.ds-nav-btn .material-symbols-outlined {
+    font-size: 20px;
+}
+
+.ds-nav-btn:hover:not(:disabled) {
+    background: #e0f2fe;
+    border-color: rgba(3, 105, 161, 0.3);
+}
+
+.ds-nav-btn:disabled {
+    color: #cbd5e1;
+    cursor: default;
+}
+
+.ds-nav-label {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    line-height: 1.2;
+    text-align: center;
+}
+
+.ds-nav-main {
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #1e293b;
+}
+
+.ds-nav-sub {
+    font-size: 11px;
+    color: #94a3b8;
+}
+
+[data-theme="dark"] .ds-nav {
+    border-top-color: rgba(148, 163, 184, 0.16);
+}
+
+[data-theme="dark"] .ds-nav-btn {
+    background: transparent;
+    border-color: rgba(148, 163, 184, 0.24);
+    color: #7dd3fc;
+}
+
+[data-theme="dark"] .ds-nav-main {
+    color: #e2e8f0;
+}

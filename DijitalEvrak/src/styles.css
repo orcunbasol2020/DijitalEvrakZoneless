@@ -220,15 +220,17 @@ a {
     flex-shrink: 0;
     display: flex;
     align-items: center;
-    padding: calc(0.75rem + 5px) 0.75rem calc(0.625rem + 5px) calc(0.75rem + 5px);
+    padding: calc(0.75rem - 1px) 0.75rem calc(0.625rem - 1px) calc(0.75rem + 5px);
     border-bottom: 1px solid var(--sidebar-border);
+    /* Sağda koyu lacivert, sola doğru menü zeminine solan hafif mavi tonlu geçiş */
+    background: linear-gradient(270deg, rgba(37, 99, 235, 0.16) 0%, rgba(29, 39, 64, 0.5) 45%, transparent 100%);
     transition: padding var(--sb-transition);
 }
 
 .sb-logo {
     display: flex;
     align-items: center;
-    gap: 0.5rem;
+    gap: calc(0.5rem + 2px);
     width: 100%;
     min-width: 0;
     color: inherit;
@@ -243,12 +245,16 @@ a {
 /* Amblemin dış zemini şeffaf; koyu menüde lacivert şekilleri ayırmak için hafif gölge */
 .sb-logo-mark {
     flex-shrink: 0;
-    width: 65px;
-    height: auto;
+    width: 56px;
+    height: 42px;
+    /* Görselin oranı (1.45) kutudan (1.33) yatık: bozulmadan sığar, üst-altta 1-2px boşluk kalır */
+    object-fit: contain;
     display: block;
-    margin-left: 2px;
+    margin-left: -4px;
+    position: relative;
+    top: -2px;
     filter: drop-shadow(0 3px 8px rgba(0, 0, 0, 0.45));
-    transition: width var(--sb-transition);
+    transition: width var(--sb-transition), height var(--sb-transition);
 }
 
 .sb-logo-text {
@@ -258,7 +264,7 @@ a {
     line-height: 1.2;
     white-space: nowrap;
     overflow: hidden;
-    margin-top: 2px;
+    margin-top: -2px;
     transition: opacity var(--sb-fade) 0.12s;
 }
 
@@ -267,28 +273,37 @@ a {
     text-overflow: ellipsis;
 }
 
-/* Marka yazısı logonun tipografisini yankılar: beyaz "DİJİTAL", gök mavisi "EVRAK",
-   hafif neon ışıma, açık camgöbeği alt yazı ve altında ince gradyan çizgi */
+/* Marka yazısı: ışımasız, keskin tipografi — beyaz "DİJİTAL EVRAK" ("EVRAK" bir kademe ince),
+   altında sakin mavi alt yazı */
+.sb-logo-text {
+    font-family: 'Manrope', 'Inter', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+}
+
 .sb-logo-title {
-    color: #ffffff;
-    font-size: 0.9375rem;
-    font-weight: 800;
-    letter-spacing: 0.04em;
-    text-shadow: 0 0 10px rgba(56, 189, 248, 0.35);
+    color: #f8fafc;
+    font-size: 0.8125rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    word-spacing: calc(0.08em + 1px);
 }
 
 .sb-logo-title-accent {
-    color: #38bdf8;
-    text-shadow: 0 0 10px rgba(56, 189, 248, 0.55);
+    color: #f8fafc;
+    font-weight: 600;
 }
 
 /* Harfler başlığın genişliğine eşit aralıklarla dağıtılır (tipografik lockup) */
 .sb-logo-subtitle {
     display: flex;
     justify-content: space-between;
-    color: rgba(186, 230, 253, 0.75);
-    font-size: 0.6875rem;
+    margin-top: 1px;
+    color: #7cb8f7;
+    font-size: 0.5rem;
     font-weight: 500;
+    text-transform: uppercase;
 }
 
 .sb-logo-subtitle > span {
@@ -417,11 +432,48 @@ a {
     text-align: left;
     cursor: pointer;
     user-select: none;
-    transition: color 0.15s, gap var(--sb-transition), padding var(--sb-transition);
+    transition: color 0.15s, background-color 0.15s, gap var(--sb-transition), padding var(--sb-transition);
 }
 
 .sb-category:hover {
     color: #fff;
+}
+
+/* Kapalı başlık: üzerine gelince açılabileceğini belli eden, sağa doğru solan hafif zemin.
+   Zemin menünün iç boşluğunu taşıp sidebar'ın sol kenarından başlar (yazının yeri değişmez). */
+.sb-group.is-collapsed .sb-category {
+    position: relative;
+    isolation: isolate;
+}
+
+.sb-group.is-collapsed .sb-category:hover::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 0 calc(-0.75rem + 1px);
+    z-index: -1;
+    background-image: linear-gradient(90deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.04) 60%, transparent 100%);
+}
+
+/* Çizgi: üzerine gelince soldan sağa geçen ışık şeridi (menü maddelerindeki parlamanın eşi) */
+.sb-group.is-collapsed .sb-category:hover .sb-category-line {
+    background-color: rgba(255, 255, 255, 0.25);
+    background-image: linear-gradient(90deg, transparent 40%, #22d3ee 50%, transparent 60%);
+    background-repeat: no-repeat;
+    background-size: 250% 100%;
+    background-position: 100% 0;
+    animation: sb-category-line-sweep 0.7s ease-out forwards;
+}
+
+@keyframes sb-category-line-sweep {
+    from { background-position: 100% 0; }
+    to { background-position: 0% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sb-group.is-collapsed .sb-category:hover .sb-category-line {
+        animation: none;
+        background-image: none;
+    }
 }
 
 .sb-category-label {
@@ -483,6 +535,39 @@ a {
 
 .sb-group.is-root .sb-link.active::before {
     left: 0;
+}
+
+/* Üzerine gelince alt kenarda soldan sağa geçen ince ışık yansıması */
+.sb-group.is-root .sb-link::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 1px;
+    background-image: linear-gradient(90deg, transparent 40%, rgba(147, 197, 253, 0.9) 50%, transparent 60%);
+    background-repeat: no-repeat;
+    background-size: 250% 100%;
+    background-position: 100% 0;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.sb-group.is-root .sb-link:hover::after {
+    opacity: 1;
+    animation: sb-root-reflect 0.8s ease-out forwards;
+}
+
+@keyframes sb-root-reflect {
+    from { background-position: 100% 0; }
+    to { background-position: 0% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sb-group.is-root .sb-link:hover::after {
+        animation: none;
+        opacity: 0;
+    }
 }
 
 /* Kategori aç/kapa animasyonu: grid satır yüksekliği 1fr ↔ 0fr */
@@ -678,6 +763,7 @@ a {
 
     body.sb-mini .sb-logo-mark {
         width: 40px;
+        height: 30px;
         margin-left: 0;
     }
 

@@ -9,7 +9,8 @@ import { IncomingDocumentOcrQueueStats } from '../../../models/dashboard/Incomin
 import { RouterLink } from '@angular/router';
 import { RoleService } from '../../../services/role-service';
 import { StatusOverview } from '../status-overview/status-overview';
-import { SmartRouting } from '../smart-routing/smart-routing';
+import { DailySummary } from '../daily-summary/daily-summary';
+import { AdminDashboardData } from '../admin-dashboard/admin-dashboard-data';
 import { Currentdocument } from '../currentdocument/currentdocument';
 import { DeliveryPending } from '../delivery-pending/delivery-pending';
 
@@ -21,11 +22,13 @@ import { DeliveryPending } from '../delivery-pending/delivery-pending';
     CommonModule,
     RouterLink,
     StatusOverview,
-    SmartRouting,
+    DailySummary,
     Currentdocument,
     DeliveryPending
   ],
   selector: 'app-gelen-evrak-dashboard',
+  // Anlık Durum ve Günün Özeti kartlarının ortak verisi; tek seferde yüklenir
+  providers: [AdminDashboardData],
   standalone: true,
   templateUrl: './gelen-evrak-dashboard.html',
   styleUrl: '../dashboard.css',

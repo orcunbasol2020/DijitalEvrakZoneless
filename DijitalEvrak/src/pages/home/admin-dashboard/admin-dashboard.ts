@@ -8,7 +8,7 @@ import { countryOfMission } from '../../map-world/mission-countries';
 import { PendingChart } from '../pending-chart/pending-chart';
 import { Currentdocument } from '../currentdocument/currentdocument';
 import { StatusOverview } from '../status-overview/status-overview';
-import { SmartRouting } from '../smart-routing/smart-routing';
+import { DailySummary } from '../daily-summary/daily-summary';
 import { NotaCounts } from '../nota-counts/nota-counts';
 import { ReportChart } from '../../reports/report-chart';
 import { ExternalInstitutionType } from '../../../services/external-institution';
@@ -69,7 +69,7 @@ const BIRIM_EVRAK_SORUMLUSU = 'Birim Evrak Sorumlusu';
     PendingChart,
     Currentdocument,
     StatusOverview,
-    SmartRouting,
+    DailySummary,
     NotaCounts,
     ReportChart
   ],
