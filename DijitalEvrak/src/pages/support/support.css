@@ -785,13 +785,13 @@
 }
 
 .sp-hero-compact .sp-hero-icon {
-    width: 42px;
-    height: 42px;
-    border-radius: 12px;
+    width: 33px;
+    height: 33px;
+    border-radius: 10px;
 }
 
 .sp-hero-compact .sp-hero-icon .material-symbols-outlined {
-    font-size: 24px;
+    font-size: 19px;
 }
 
 .sp-hero-compact .sp-hero-kicker {
