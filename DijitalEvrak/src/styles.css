@@ -245,8 +245,8 @@ a {
 /* Amblemin dış zemini şeffaf; koyu menüde lacivert şekilleri ayırmak için hafif gölge */
 .sb-logo-mark {
     flex-shrink: 0;
-    width: 56px;
-    height: 42px;
+    width: 53px;
+    height: 40px;
     /* Görselin oranı (1.45) kutudan (1.33) yatık: bozulmadan sığar, üst-altta 1-2px boşluk kalır */
     object-fit: contain;
     display: block;
