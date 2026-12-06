@@ -16,10 +16,6 @@
     </div>
 
     <div class="ad-hero-actions">
-        <a routerLink="/users/login-logs" class="ad-hero-btn">
-            <span class="material-symbols-outlined">group</span>
-            Kullanıcı Girişleri
-        </a>
         <a routerLink="/havale" class="ad-hero-btn">
             <span class="material-symbols-outlined">forward_to_inbox</span>
             Havale
@@ -39,7 +35,8 @@
 <!-- ===================== İstatistik kartları ===================== -->
 <div class="ad-stats">
     @for (s of stats(); track s.label) {
-        <a class="ad-stat" [routerLink]="s.url" [queryParams]="s.queryParams" [title]="s.hint">
+        <a class="ad-stat" [routerLink]="s.url" [queryParams]="s.queryParams" [title]="s.hint"
+            [class.is-changed]="changedStats().has(s.label)">
             <div class="ad-stat-body">
                 <div class="ad-stat-label">{{ s.label }}</div>
                 <div class="ad-stat-value">{{ statsLoading() ? '…' : s.value }}</div>

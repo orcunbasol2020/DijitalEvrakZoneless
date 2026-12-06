@@ -21,10 +21,11 @@
     /* Sol menü aç/kapa: tüm parçalar (menü, üst çubuk, alt bilgi, içerik) aynı zamanlamayı kullanır */
     --sb-transition: 0.32s cubic-bezier(0.22, 1, 0.36, 1);
     --sb-fade: 0.14s ease;
-    /* Sol menü teması: siyah-lacivert zemin, soluk gri yazı; aktif öğe sağa doğru solan mavi vurgu */
-    --sidebar-bg: #0a0e1a;
-    --sidebar-bg-bottom: #0e1528;
-    --sidebar-glow: rgba(59, 130, 246, 0.07);
+    /* Sol menü teması: siyaha yakın mavi-turkuaz zemin (sayfalardaki petrol mavisi kartlarla uyumlu), soluk gri yazı;
+       aktif öğe sağa doğru solan mavi vurgu. Önceki siyah-lacivert: #0a0e1a → #0e1528, ışıma mavi */
+    --sidebar-bg: #061219;
+    --sidebar-bg-bottom: #0a1f2b;
+    --sidebar-glow: rgba(6, 182, 212, 0.08);
     --sidebar-darker: #1d2740;
     --sidebar-even-darker: #1c2a36;
     --sidebar-surface: rgba(255, 255, 255, 0.05);
@@ -72,9 +73,9 @@
     --border-light: #4a5568;
     --bg-light: #2d3748;
 
-    --sidebar-bg: #0a0e1a;
-    --sidebar-bg-bottom: #0e1528;
-    --sidebar-glow: rgba(59, 130, 246, 0.07);
+    --sidebar-bg: #061219;
+    --sidebar-bg-bottom: #0a1f2b;
+    --sidebar-glow: rgba(6, 182, 212, 0.08);
     --sidebar-darker: #0d1117;
     --sidebar-even-darker: #06090f;
     --sidebar-hover: rgba(255, 255, 255, 0.06);
@@ -514,6 +515,11 @@ a {
 
 .sb-group.is-root {
     margin: -0.25rem -0.75rem 0;
+}
+
+/* Üst maddenin (Yönetici / Kontrol Paneli) hemen altındaki ilk başlık (Gelen Evrak) şeritten 6px uzak */
+.sb-group.is-root + .sb-group {
+    margin-top: calc(0.25rem + 6px);
 }
 
 .sb-group.is-root .sb-link {

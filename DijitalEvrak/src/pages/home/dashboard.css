@@ -2116,3 +2116,54 @@ app-gelen-evrak-dashboard app-currentdocument .premium-card .orders-table,
 [data-theme="dark"] .ds-nav-main {
     color: #e2e8f0;
 }
+
+/* İstatistik kartı: otomatik güncellemede değeri değiştiyse (Yönetici paneli) kartın üzerinden ışık,
+   altından ince ışık çizgisi (lazer) iki kez geçer — Ön Kayıtlar ekranındaki yenileme efektiyle aynı dil */
+.ad-stat.is-changed {
+    overflow: hidden;
+}
+
+.ad-stat.is-changed::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(100deg, transparent 20%, rgba(14, 165, 233, 0.16) 50%, transparent 80%);
+    transform: translateX(-100%);
+    animation: ad-stat-shimmer 1.1s ease-in-out 2;
+    pointer-events: none;
+}
+
+.ad-stat.is-changed::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    height: 3px;
+    width: 40%;
+    border-radius: 3px;
+    background: linear-gradient(90deg, #0ea5e9, #06b6d4);
+    transform: translateX(-100%);
+    animation: ad-stat-laser 1.1s ease-in-out 2;
+    pointer-events: none;
+}
+
+@keyframes ad-stat-shimmer {
+    to { transform: translateX(100%); }
+}
+
+@keyframes ad-stat-laser {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(250%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ad-stat.is-changed::before,
+    .ad-stat.is-changed::after {
+        animation: none;
+        transform: none;
+    }
+
+    .ad-stat.is-changed::before {
+        display: none;
+    }
+}

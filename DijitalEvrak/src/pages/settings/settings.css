@@ -236,6 +236,13 @@
     box-shadow: 0 10px 26px rgba(3, 105, 161, 0.28);
 }
 
+/* Kompakt kartın geniş ekran ızgarası yerine burada başlık solda, rozet + düğme sağda tek satır */
+@media (min-width: 992px) {
+    .sp-hero.sp-hero-compact.st-hero-page {
+        display: flex;
+    }
+}
+
 .sp-hero.st-hero-page::after {
     content: "settings";
 }

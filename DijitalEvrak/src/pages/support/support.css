@@ -767,3 +767,62 @@
 [data-theme="dark"] .sp-tag .material-symbols-outlined {
     color: #7dd3fc;
 }
+
+/* ---- Kompakt üst kart (Destek, Dokümanlar): açıklama satırı yok, daha az boşluk;
+   geniş ekranda başlık solda, arama sağda tek satır, konular altta tam genişlik ---- */
+.sp-hero.sp-hero-compact {
+    gap: 12px;
+    padding: 16px 20px;
+}
+
+.sp-hero.sp-hero-compact::after {
+    font-size: 110px;
+    top: -20px;
+}
+
+.sp-hero-compact .sp-hero-top {
+    gap: 12px;
+}
+
+.sp-hero-compact .sp-hero-icon {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+}
+
+.sp-hero-compact .sp-hero-icon .material-symbols-outlined {
+    font-size: 24px;
+}
+
+.sp-hero-compact .sp-hero-kicker {
+    margin-bottom: 1px;
+}
+
+.sp-hero-compact .sp-hero-title {
+    font-size: 18px;
+}
+
+.sp-hero-compact .sp-search-input {
+    padding-top: 9px;
+    padding-bottom: 9px;
+}
+
+@media (min-width: 992px) {
+    .sp-hero.sp-hero-compact {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        align-items: center;
+        column-gap: 28px;
+        row-gap: 12px;
+    }
+
+    .sp-hero-compact .sp-search {
+        width: 100%;
+        max-width: 440px;
+        justify-self: end;
+    }
+
+    .sp-hero-compact .sp-topics {
+        grid-column: 1 / -1;
+    }
+}

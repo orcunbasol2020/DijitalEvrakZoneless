@@ -1,8 +1,6 @@
 import { ChangeDetectionStrategy, Component, ViewEncapsulation, computed, inject, input, signal } from '@angular/core';
-import { AdminDashboardData } from '../admin-dashboard/admin-dashboard-data';
+import { AdminDashboardData, outgoingInCargo, outgoingState } from '../admin-dashboard/admin-dashboard-data';
 import { isPublished } from '../../../models/publishstatus.model';
-import { OutgoingDocumentStatus } from '../../../models/outgoingdocument.model';
-import { DeliveryMethodEnum } from '../../../models/shipment.model';
 
 type Direction = 'incoming' | 'outgoing';
 
@@ -18,8 +16,6 @@ interface StatusView {
   /** Açık (işi bitmemiş) evrak sayısı */
   total: number;
   totalLabel: string;
-  /** Sağ üstteki özet: tamamlanan / tüm evrak */
-  note: string;
   bars: StatusBar[];
 }
 
@@ -69,7 +65,6 @@ export class StatusOverview {
     return {
       total,
       totalLabel: 'gelen evrak',
-      note: `${all.length - total} / ${all.length} tamamlandı`,
       bars: [
         bar('Ön kayıtta', 'app_registration', d => d.status === 1),
         bar('Taranmayı bekleyen', 'scanner', d => !d.documentName),
@@ -84,26 +79,17 @@ export class StatusOverview {
   readonly #outgoingView = computed<StatusView>(() => {
     const all = this.#data.outgoing();
     type Doc = (typeof all)[number];
-    // Backend evrak durumunu gönderimde ilerletmiyor (kargoya verilen evrak Taslak kalıyor, eski
-    // kayıtlarda durum boş); bu yüzden gönderilmiş olmak dağıtım satırlarının gönderim tarihinden de okunur.
-    const state = (d: Doc): 'draft' | 'sent' | 'delivered' | 'returned' => {
-      if (d.status === OutgoingDocumentStatus.TeslimEdildi) return 'delivered';
-      if (d.status === OutgoingDocumentStatus.Iade) return 'returned';
-      const sent = d.status === OutgoingDocumentStatus.Gonderildi || (d.distributions ?? []).some(x => !!x.sentDate);
-      return sent ? 'sent' : 'draft';
-    };
+    // Akıştaki yer ve kargo kuralı Bekleyenler kartıyla ortak (admin-dashboard-data)
+    const state = outgoingState;
     const open = all.filter(d => state(d) !== 'delivered');
     const total = open.length;
     const bar = (label: string, icon: string, test: (d: Doc) => boolean): StatusBar =>
       ({ label, icon, total, value: open.filter(test).length });
-    // Kargoya verilmiş ama dağıtım satırına teslim tarihi düşmemiş evrak
-    const inCargo = (d: Doc) => (d.distributions ?? []).some(x =>
-      x.deliveryMethod === DeliveryMethodEnum.Kargo && !x.deliveryDate);
+    const inCargo = outgoingInCargo;
 
     return {
       total,
       totalLabel: 'açık giden evrak',
-      note: `${all.length - total} / ${all.length} teslim edildi`,
       bars: [
         bar('Ön kayıtta', 'app_registration', d => state(d) === 'draft'),
         bar('Gönderildi, teslim bekleyen', 'send', d => state(d) === 'sent'),
