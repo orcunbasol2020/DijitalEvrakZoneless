@@ -7,16 +7,6 @@
     padding-bottom: 12px;
 }
 
-.zl-hero.zl-hero-split.za-hero .sp-hero-icon {
-    width: 37px;
-    height: 37px;
-    border-radius: 11px;
-}
-
-.zl-hero.zl-hero-split.za-hero .sp-hero-icon .material-symbols-outlined {
-    font-size: 21px;
-}
-
 .zl-hero.zl-hero-split.za-hero .sp-hero-title {
     margin: 0;
 }
@@ -535,14 +525,6 @@
 .za-page .zl-stat.is-active::after { opacity: 1; }
 .za-page .zl-stat.is-active .zl-stat-check { color: #0e7490; }
 
-.za-stat-sub {
-    margin-top: 1px;
-    font-size: 11.5px;
-    color: #94a3b8;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
 
 /* ---- Liste kartı ---- */
 .za-page .st-card {
@@ -698,7 +680,6 @@
 }
 
 [data-theme="dark"] .za-page .zl-stat.is-active .zl-stat-check { color: #67e8f9; }
-[data-theme="dark"] .za-stat-sub { color: #64748b; }
 
 [data-theme="dark"] .za-page .zl-row:hover td { background: rgba(103, 232, 249, 0.04); }
 [data-theme="dark"] .za-page .zl-row.is-open td { background: rgba(103, 232, 249, 0.08); }

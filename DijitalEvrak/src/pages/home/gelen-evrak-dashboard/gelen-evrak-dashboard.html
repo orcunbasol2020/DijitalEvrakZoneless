@@ -17,6 +17,10 @@
 
     <div class="ad-hero-actions">
         @if (canViewReports) {
+        <a routerLink="/havale" class="ad-hero-btn">
+            <span class="material-symbols-outlined">forward_to_inbox</span>
+            Havale
+        </a>
         <a routerLink="/reports" class="ad-hero-btn">
             <span class="material-symbols-outlined">file_download</span>
             Rapor
@@ -121,7 +125,7 @@
     </div>
 
     <div class="col-lg-3">
-        <!-- Akıllı Havale: Yönetici paneliyle ortak bileşen -->
-        <smart-routing class="d-block h-100"></smart-routing>
+        <!-- Günün Özeti: Yönetici paneliyle ortak bileşen -->
+        <daily-summary class="d-block h-100"></daily-summary>
     </div>
 </div>

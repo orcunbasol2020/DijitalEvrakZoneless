@@ -40,7 +40,7 @@ export const routes: Routes = [
                 path: "seri-kayit",
                 loadComponent: () => import("./pages/seri-kayit/seri-kayit"),
                 canActivate: [roleGuard],
-                data: { roles: ["Gelen Evrak", "Yönetici"] }
+                data: { roles: ["Gelen Evrak"] }
             },
             {
                 path: "qrlist",
@@ -51,10 +51,9 @@ export const routes: Routes = [
                 data: { roles: ["Gelen Evrak", "Yönetici"] }
             },
             {
+                // Zimmet menüsü her kullanıcıya açık; rol kısıtı yok
                 path: "zimmet",
-                loadComponent: () => import("./pages/zimmet/zimmet"),
-                canActivate: [roleGuard],
-                data: { roles: ["Yönetici", "Gelen Evrak", "Birim Evrak Sorumlusu", "Birim Yöneticisi", "Ön Kayıt"] }
+                loadComponent: () => import("./pages/zimmet/zimmet")
             },
             {
                 path: 'scanlist',
@@ -127,13 +126,13 @@ export const routes: Routes = [
                 path: 'externaluser',
                 loadComponent: () => import('./pages/users/externaluser/externaluser'),
                 canActivate: [roleGuard],
-                data: { roles: ["Gelen Evrak"] }
+                data: { roles: ["Gelen Evrak", "Yönetici"] }
             },
             {
                 path: 'externaluser/:id/zimmetler',
                 loadComponent: () => import('./pages/users/externaluser/externaluser-zimmetleri/externaluser-zimmetleri'),
                 canActivate: [roleGuard],
-                data: { roles: ["Gelen Evrak"] }
+                data: { roles: ["Gelen Evrak", "Yönetici"] }
             },
             {
                 path: 'evrakkayit',
@@ -235,6 +234,14 @@ export const routes: Routes = [
                 // Paket indirme evrak içeriğini verdiği için yalnızca yönetici.
                 path: 'atlas-aktarim',
                 loadComponent: () => import('./pages/atlas-aktarim/atlas-aktarim'),
+                canActivate: [roleGuard],
+                data: { roles: ["Yönetici"] }
+            },
+            {
+                // Rollerin hangi menüyü gördüğü ve hangi sayfayı açabildiği; Menü Yetkileri ekranından
+                // değiştirilemez, her zaman yalnızca yönetici (bkz. services/menu-permission FIXED_URLS)
+                path: 'menu-yetkileri',
+                loadComponent: () => import('./pages/menu-yetkileri/menu-yetkileri'),
                 canActivate: [roleGuard],
                 data: { roles: ["Yönetici"] }
             },

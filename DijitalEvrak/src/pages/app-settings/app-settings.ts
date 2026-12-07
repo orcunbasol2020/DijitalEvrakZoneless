@@ -185,7 +185,7 @@ const DEFS: SettingDef[] = [
 
   {
     key: 'AtlasTransferEnabled', group: 'atlasTransfer', label: 'Otomatik aktarım', kind: 'bool',
-    note: 'Kapalıyken sıradaki evraklar yalnızca Atlas Aktarım sayfasındaki "Şimdi Çalıştır" ile gönderilir.',
+    note: 'Kapalıyken sıradaki evraklar yalnızca Evrak Aktarım sayfasındaki "Şimdi Çalıştır" ile gönderilir.',
   },
   {
     key: ATLAS_TEST_MODE_KEY, group: 'atlasTransfer', label: 'Hedef servis', kind: 'choice', warn: true,

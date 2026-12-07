@@ -1,8 +1,30 @@
-<app-generic pageTitle="Ön Kayıtlar"
-  [breadcrumbs]="[{title: 'Ön Kayıtlar', url: 'onkayitlar', icon: ''}]">
+<app-generic pageTitle="Evrak Kabul"
+  [breadcrumbs]="[{title: 'Evrak Kabul', url: 'onkayitlar', icon: ''}]">
 </app-generic>
 
 <div class="st-page">
+  <!-- Üst kart: Gelen Evraklar (documentlist) başlığıyla aynı düzen -->
+  <section class="sp-hero zl-hero zl-hero-split zl-hero-slim okl-hero">
+    <div class="sp-hero-top">
+      <span class="sp-hero-icon">
+        <span class="material-symbols-outlined">pending_actions</span>
+      </span>
+      <div>
+        <h4 class="sp-hero-title">Evrak Kabul</h4>
+      </div>
+    </div>
+
+    <!-- Son veri çekilme zamanı: liste 20 sn'de bir kendiliğinden yenilenir -->
+    @if (lastLoadedAt(); as at) {
+      <div class="zl-hero-side">
+        <span class="okl-hero-updated" title="Listenin sunucudan son çekildiği an">
+          <span class="material-symbols-outlined">schedule</span>
+          Son güncelleme: {{ at | date:'HH:mm:ss' }}
+        </span>
+      </div>
+    }
+  </section>
+
   <!-- İstatistik kutuları: aynı zamanda liste filtresi -->
   <div class="zl-stats okl-stats" [class.is-manager]="isManager()">
     <button type="button" class="zl-stat" [class.is-active]="listFilter() === 'today'" [class.is-refreshing]="refreshingActive() && listFilter() === 'today'" (click)="setListFilter('today')">
@@ -56,7 +78,7 @@
           <input
             type="text"
             class="sp-search-input"
-            placeholder="Belge no veya kaydeden ara..."
+            placeholder="Belge no veya kaydeden adıyla arama"
             [ngModel]="searchQuery()"
             (ngModelChange)="setSearchQuery($event)" />
           <div class="sp-search-end">
@@ -87,27 +109,25 @@
       } @else if (!filteredRows().length) {
         <div class="zl-empty-wrap">
           <div class="sp-empty">
+            <!-- Kutular (Bugün Gelenler, Kaydettiklerim, Tümü) sekme gibi davranır, filtre sayılmaz:
+                 temizle düğmesi yalnızca arama varken çıkar -->
             <span class="sp-empty-icon">
-              <span class="material-symbols-outlined">{{ isFiltering() ? 'search_off' : 'pending_actions' }}</span>
+              <span class="material-symbols-outlined">{{ searchQuery().trim() ? 'search_off' : 'pending_actions' }}</span>
             </span>
-            @if (isFiltering()) {
+            @if (searchQuery().trim()) {
               <div class="sp-empty-title">Sonuç bulunamadı</div>
-              <div class="sp-empty-text">
-                @if (searchQuery().trim()) {
-                  "{{ searchQuery() }}" ile eşleşen bir ön kayıt yok. Farklı bir ifade deneyin ya da filtreyi değiştirin.
-                } @else {
-                  Seçili filtrede ön kayıt bulunmuyor.
-                }
-              </div>
-              <button type="button" class="sp-pill-btn" (click)="clearFilters()">
-                <span class="material-symbols-outlined">restart_alt</span>
-                Filtreleri temizle
+              <div class="sp-empty-text">"{{ searchQuery() }}" ile eşleşen bir ön kayıt yok.</div>
+              <button type="button" class="sp-pill-btn" (click)="setSearchQuery('')">
+                <span class="material-symbols-outlined">close</span>
+                Aramayı temizle
               </button>
+            } @else if (listFilter() === 'today') {
+              <div class="sp-empty-title">Bugün gelen ön kayıt yok</div>
+            } @else if (listFilter() === 'mine') {
+              <div class="sp-empty-title">Kaydettiğiniz ön kayıt yok</div>
             } @else {
               <div class="sp-empty-title">Ön kayıt bulunmuyor</div>
-              <div class="sp-empty-text">
-                Ön kayıt durumunda bekleyen bir evrak yok. Yeni bir ön kayıt yapıldığında burada listelenir.
-              </div>
+              <div class="sp-empty-text">Yeni bir ön kayıt yapıldığında burada listelenir.</div>
             }
           </div>
         </div>
@@ -187,7 +207,7 @@
                     </td>
                   }
                   <td class="zl-center">
-                    <button type="button" class="zl-act" title="Süreçler" (click)="goToProcess(item.id)">
+                    <button type="button" class="zl-act" title="Süreç" (click)="openProcess(item)">
                       <span class="material-symbols-outlined">conversion_path</span>
                     </button>
                   </td>
@@ -256,3 +276,111 @@
   (confirmed)="confirmUpload($event)"
   (cancelled)="closeUpload()" />
 
+<!-- Süreç popup'ı: yalnızca işlem geçmişi (eskiden yeniye). Görünüm Zimmet Geçmişi popup'ıyla ortak (zh-);
+     yayınlamayla açılan otomatik zimmet, yayınlama adımının altında alt adım olarak gösterilir. -->
+@if (processVisible()) {
+  <div class="modal-overlay" (click)="closeProcess()">
+    <div class="modal-box zh-modal sp-modal" (click)="$event.stopPropagation()" role="dialog" aria-label="Süreç">
+      <div class="zh-header">
+        <div class="zh-header-top">
+          <div class="zh-title">Süreç</div>
+          <div class="sp-header-tools">
+            <button type="button" class="zh-close" title="Süreçler sayfasında aç" (click)="openProcessPage()">
+              <span class="material-symbols-outlined">open_in_new</span>
+            </button>
+            <button type="button" class="zh-close" title="Kapat" (click)="closeProcess()">
+              <span class="material-symbols-outlined">close</span>
+            </button>
+          </div>
+        </div>
+        <div class="zh-header-main">
+          <div class="zh-header-icon">
+            <span class="material-symbols-outlined">conversion_path</span>
+          </div>
+          <div class="zh-header-text">
+            <div class="zh-doc-no">{{ processDoc()?.qrCode }}</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="zh-body">
+        @if (processLoading()) {
+          <div class="zh-state">
+            <div class="spinner-border spinner-border-sm text-primary"></div>
+            <span>Süreç bilgileri yükleniyor</span>
+          </div>
+        } @else if (processFailed()) {
+          <div class="zh-state is-empty">
+            <span class="zh-state-icon"><span class="material-symbols-outlined">cloud_off</span></span>
+            <div class="zh-state-title">Süreç bilgileri alınamadı</div>
+            <div class="zh-state-desc">Bağlantıyı kontrol edip yeniden deneyin.</div>
+          </div>
+        } @else if (processSteps().length) {
+          <div class="zh-timeline sp-timeline">
+            @for (step of processSteps(); track $index; let last = $last) {
+              @let t = step.t;
+              <div class="zh-row sp-row" [class.is-active]="last" [attr.data-milestone]="processMilestoneKind(t)">
+                <span class="zh-dot sp-tone-{{ processTypeTone(t) }}" [class.is-past]="!last">
+                  <span class="material-symbols-outlined">{{ processTypeIcon(t) }}</span>
+                </span>
+                <div class="zh-card">
+                  <div class="zh-card-main">
+                    <div class="zh-name" [title]="t.transactionTypeName">{{ t.transactionTypeName || '-' }}</div>
+                    <!-- Kişi adının yanında parantez içinde "(Birim / Unvan)" -->
+                    <div class="zh-meta">
+                      @if (t.transactionType === 7) {
+                        <span class="material-symbols-outlined">person</span>
+                        <span class="zh-meta-by">Teslim Alan: <strong>{{ t.userFullName || '-' }}</strong>
+                          @if (personMetaByName(t.userFullName); as meta) {<span class="okl-sp-meta">({{ meta }})</span>}
+                        </span>
+                        <span class="sp-meta-sep">·</span>
+                        <span class="zh-meta-by">Teslim Eden: <strong>{{ t.createdUserFullName || '-' }}</strong>
+                          @if (personMetaByName(t.createdUserFullName); as meta) {<span class="okl-sp-meta">({{ meta }})</span>}
+                        </span>
+                      } @else if (t.transactionType === 8) {
+                        <span class="material-symbols-outlined">smart_toy</span>
+                        <span class="zh-meta-by">Sistem</span>
+                      } @else {
+                        <span class="material-symbols-outlined">person</span>
+                        <span class="zh-meta-by"><strong>{{ t.userFullName || '-' }}</strong>
+                          @if (personMetaByName(t.userFullName); as meta) {<span class="okl-sp-meta">({{ meta }})</span>}
+                        </span>
+                      }
+                    </div>
+                  </div>
+                  <div class="zh-card-side">
+                    @if (last) {
+                      <span class="sp-latest">Güncel</span>
+                    }
+                    <span class="zh-date">
+                      {{ t.createdDate | date:'dd.MM.yyyy HH:mm' }}
+                    </span>
+                  </div>
+                </div>
+              </div>
+              @for (c of step.children; track $index) {
+                <div class="sp-sub">
+                  <span class="material-symbols-outlined sp-sub-arrow">subdirectory_arrow_right</span>
+                  <span class="material-symbols-outlined sp-sub-icon">{{ processTypeIcon(c) }}</span>
+                  <span class="sp-sub-title">{{ c.transactionTypeName || '-' }}</span>
+                  <span class="sp-sub-by"><strong>{{ c.userFullName || '-' }}</strong>
+                    @if (personMetaByName(c.userFullName); as meta) {<span class="okl-sp-meta">({{ meta }})</span>}
+                  </span>
+                  <span class="zh-date">
+                    {{ c.createdDate | date:'dd.MM.yyyy HH:mm' }}
+                  </span>
+                </div>
+              }
+            }
+          </div>
+        } @else {
+          <div class="zh-state is-empty">
+            <span class="zh-state-icon"><span class="material-symbols-outlined">history_toggle_off</span></span>
+            <div class="zh-state-title">Henüz işlem kaydı yok</div>
+            <div class="zh-state-desc">Bu evrak için sistemde kayıtlı bir süreç hareketi bulunmuyor.</div>
+          </div>
+        }
+      </div>
+    </div>
+  </div>
+}

@@ -3,67 +3,117 @@
 </app-generic>
 
 <!-- Kurumlar kaynak sistemden (ComAgency) gelir; burada yalnızca aranır ve listelenir -->
-<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
-  <div class="btn-group" role="group" aria-label="Kurum türü">
-    @for (t of types; track t) {
-      <button type="button" class="btn btn-sm"
-        [class.btn-primary]="type() === t" [class.btn-outline-secondary]="type() !== t"
-        [attr.aria-pressed]="type() === t" (click)="setType(t)">{{ typeLabels[t] }}</button>
+<div class="st-page">
+  <!-- Kurum türü sekmeleri: Ön Kayıtlar / Zimmetlerim'deki seçim kartlarıyla aynı dil -->
+  <div class="ei-tabs" role="tablist" aria-label="Kurum türü">
+    @for (tab of tabs; track tab.type) {
+      <button type="button" class="ei-tab" role="tab" [class.is-active]="type() === tab.type"
+        [attr.aria-selected]="type() === tab.type" (click)="setType(tab.type)">
+        <span class="ei-tab-icon" [class]="'is-' + tab.tone">
+          <span class="material-symbols-outlined">{{ tab.icon }}</span>
+        </span>
+        <span class="ei-tab-body">
+          <span class="ei-tab-label">{{ typeLabels[tab.type] }}</span>
+          <span class="ei-tab-sub">{{ tab.hint }}</span>
+        </span>
+        <span class="material-symbols-outlined ei-tab-check">{{ type() === tab.type ? 'check_circle' : 'radio_button_unchecked' }}</span>
+      </button>
     }
   </div>
-  <input type="search" class="form-control form-control-sm" style="max-width: 320px"
-    placeholder="Ad ya da DETSİS numarası" aria-label="Kurum ara" autocomplete="off"
-    [value]="search()" (input)="onSearch($any($event.target).value)">
-</div>
 
-@if (needsSearch()) {
-  <div class="alert alert-light border d-flex align-items-center gap-2 small">
-    <span class="material-symbols-outlined text-secondary">search</span>
-    Kamu kurumları (DETSİS, ~160.000 kayıt) yalnızca aramayla listelenir: en az {{ minSearch }} harf ya da DETSİS numarası yazın.
-  </div>
-} @else if (truncated()) {
-  <div class="alert alert-light border d-flex align-items-center gap-2 small">
-    <span class="material-symbols-outlined text-secondary">info</span>
-    İlk {{ data().length }} sonuç gösteriliyor; daha az sonuç için aramayı daraltın.
-  </div>
-}
+  <section class="st-card ei-card">
+    <div class="st-card-head zl-list-head ei-head">
+      <span class="st-card-icon">
+        <span class="material-symbols-outlined">{{ activeTab().icon }}</span>
+      </span>
+      <div>
+        <h4 class="st-card-title">{{ typeLabels[type()] }}</h4>
+        <div class="st-card-sub">
+          @if (needsSearch()) {
+            Listelemek için arama yapın
+          } @else if (loading()) {
+            Yükleniyor...
+          } @else {
+            {{ data().length }} kayıt{{ truncated() ? ' (ilk ' + data().length + ' sonuç)' : '' }}
+          }
+        </div>
+      </div>
 
-<div [class.show-filters]="showFilters">
-  <flexi-grid
-    [data]="data()"
-    [loading]="loading()"
-    language="tr"
-    [showCaption]="true"
-    captionTitle="Dış Kurumlar"
-    [showExportExcelBtn]="true"
-    exportExcelFileName="dis-kurumlar"
-    [filterable]="true"
-    (onRefresh)="result.reload()">
-    <ng-template flexiGridCaptionCommandTemplate>
-      <flexi-button
-        btnIcon="filter_alt"
-        btnColor="light"
-        title="Filtre Aç/Kapat"
-        flexiTooltip
-        (click)="showFilters = !showFilters">
-      </flexi-button>
-    </ng-template>
+      <div class="zl-head-tools">
+        <div class="sp-search zl-head-search">
+          <span class="material-symbols-outlined sp-search-icon">search</span>
+          <input type="search" class="sp-search-input" placeholder="Ad ya da DETSİS numarası"
+            aria-label="Kurum ara" autocomplete="off"
+            [value]="search()" (input)="onSearch($any($event.target).value)" (keydown.escape)="onSearch('')">
+        </div>
+        <button type="button" class="zl-icon-btn" [class.is-on]="showFilters" title="Filtre Aç/Kapat"
+          (click)="showFilters = !showFilters">
+          <span class="material-symbols-outlined">filter_alt</span>
+        </button>
+        <button type="button" class="zl-icon-btn" title="Excel'e Aktar" [disabled]="!data().length" (click)="grid.exportExcel()">
+          <span class="material-symbols-outlined">file_export</span>
+        </button>
+        <button type="button" class="zl-icon-btn" title="Güncel Verileri Getir" (click)="result.reload()">
+          <span class="material-symbols-outlined">refresh</span>
+        </button>
+      </div>
+    </div>
 
-    <flexi-grid-column field="name" title="Adı" />
-    <flexi-grid-column field="type" title="Tür" width="140px">
-      <ng-template flexiGridCellTemplate let-item>
-        {{ typeLabels[+item.type] || '-' }}
-      </ng-template>
-    </flexi-grid-column>
-    <flexi-grid-column field="detsisCode" title="DETSİS No" width="110px">
-      <ng-template flexiGridCellTemplate let-item>
-        {{ item.detsisCode || '-' }}
-      </ng-template>
-    </flexi-grid-column>
-    <flexi-grid-column field="address" title="Adres">
-      <ng-template flexiGridCellTemplate let-item>
-        {{ item.address || '-' }}
-      </ng-template>
-    </flexi-grid-column>
-  </flexi-grid>
+    @if (needsSearch()) {
+      <div class="ei-note">
+        <span class="material-symbols-outlined">travel_explore</span>
+        <div>
+          <b>Kamu kurumları aramayla listelenir.</b>
+          DETSİS'te yaklaşık 160.000 kayıt var; en az {{ minSearch }} harf ya da DETSİS numarası yazın.
+        </div>
+      </div>
+    } @else if (truncated()) {
+      <div class="ei-note is-info">
+        <span class="material-symbols-outlined">info</span>
+        <div>İlk {{ data().length }} sonuç gösteriliyor; daha az sonuç için aramayı daraltın.</div>
+      </div>
+    }
+
+    <div class="ei-grid" [class.show-filters]="showFilters" [hidden]="needsSearch()">
+      <flexi-grid
+        #grid
+        [data]="data()"
+        [loading]="loading()"
+        language="tr"
+        [showCaption]="false"
+        exportExcelFileName="dis-kurumlar"
+        [filterable]="true"
+        (onRefresh)="result.reload()">
+
+        <flexi-grid-column field="name" title="Adı">
+          <ng-template flexiGridCellTemplate let-item>
+            <div class="ei-name">
+              <span class="ei-name-icon" [class]="'is-' + activeTab().tone" aria-hidden="true">
+                <span class="material-symbols-outlined">{{ activeTab().icon }}</span>
+              </span>
+              <span class="ei-name-text">{{ item.name }}</span>
+            </div>
+          </ng-template>
+        </flexi-grid-column>
+        <flexi-grid-column field="detsisCode" title="DETSİS No" width="130px">
+          <ng-template flexiGridCellTemplate let-item>
+            @if (item.detsisCode) {
+              <span class="ei-code">{{ item.detsisCode }}</span>
+            } @else {
+              <span class="ei-muted">-</span>
+            }
+          </ng-template>
+        </flexi-grid-column>
+        <flexi-grid-column field="address" title="Adres">
+          <ng-template flexiGridCellTemplate let-item>
+            @if (item.address) {
+              <span class="ei-address">{{ item.address }}</span>
+            } @else {
+              <span class="ei-muted">-</span>
+            }
+          </ng-template>
+        </flexi-grid-column>
+      </flexi-grid>
+    </div>
+  </section>
 </div>

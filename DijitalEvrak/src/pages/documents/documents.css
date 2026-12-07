@@ -10,17 +10,6 @@
     content: "menu_book";
 }
 
-/* Açıklama metni geniş ekranda tek satırda kalsın (support.css'teki 560px sınırı kaldırılır) */
-.dc-hero .sp-hero-text {
-    max-width: none;
-}
-
-@media (min-width: 992px) {
-    .dc-hero .sp-hero-text {
-        white-space: nowrap;
-    }
-}
-
 /* ---- Kategori başlıklı modül grupları ---- */
 .dc-groups {
     display: flex;

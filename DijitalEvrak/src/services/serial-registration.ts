@@ -12,8 +12,8 @@ import {
 } from '../models/incoming-document/incoming-document.model';
 import { environment } from '../environments/environment';
 
-/** Seri Kayıt ekranını görenler: gelen evrak kaydını yapan roller */
-export const SERIAL_REGISTRATION_ROLES = ['Gelen Evrak', 'Yönetici'];
+/** Seri Kayıt ekranını görenler: yalnızca evrak kayıt personeli (Gelen Evrak) */
+export const SERIAL_REGISTRATION_ROLES = ['Gelen Evrak'];
 
 /**
  * Sıradaki iş: havuzdaki eşleşmemiş tarama ("scan:<id>") ya da taraması bağlanmış ama Evrak Kayıt'ta

@@ -1,5 +1,5 @@
-<app-generic pageTitle="Dijitalleştirme Takip"
-    [breadcrumbs]="[{title: 'Dijitalleştirme Takip', url: 'dijitallestirme-takip', icon:''}]" />
+<app-generic pageTitle="Aktarım Takip"
+    [breadcrumbs]="[{title: 'Aktarım Takip', url: 'dijitallestirme-takip', icon:''}]" />
 
 <div class="dt-page">
 
@@ -11,7 +11,7 @@
     <div class="ad-hero-text">
         <div class="ad-hero-kicker">
             <span class="material-symbols-outlined">cloud_sync</span>
-            Dijitalleştirme Takip
+            Aktarım Takip
         </div>
     </div>
 
@@ -222,19 +222,19 @@
                                 </td>
 
                                 <td class="dt-col-number">
-                                    <!-- Bağlanmış evrak Evrak Kayıt'ta; havuzdaki tarama (numara ya da Manuel eşleştir) Taranan Belgeler'de açılır -->
+                                    <!-- Bağlanmış evrak Evrak Kayıt'ta; havuzdaki tarama (numara ya da Manuel eşleştir) Taranmış Evraklar'da açılır -->
                                     @let number = numberText(row);
                                     @if (row.incomingDocumentId && row.documentNumber) {
                                         <button type="button" class="dt-number-link" title="Evrak Kayıt'ta aç"
                                             (click)="openRegistration(row, $event)">{{ row.documentNumber }}</button>
                                     } @else if (number && canOpenInPool(row)) {
-                                        <button type="button" class="dt-number-link" title="Taranan Belgeler'de aç"
+                                        <button type="button" class="dt-number-link" title="Taranmış Evraklar'da aç"
                                             (click)="openInPool(row, $event)">{{ number }}</button>
                                     } @else if (number) {
                                         <span class="dt-number">{{ number }}</span>
                                     } @else if (canOpenInPool(row)) {
                                         <button type="button" class="dt-match-btn"
-                                            title="Taranan Belgeler'de aç ve evrak numarasıyla eşleştir"
+                                            title="Taranmış Evraklar'da aç ve evrak numarasıyla eşleştir"
                                             (click)="openInPool(row, $event)">
                                             <span class="material-symbols-outlined">add_link</span>
                                             Manuel eşleştir
@@ -331,7 +331,7 @@
                                                         } @else if (canOpenInPool(row)) {
                                                             <button type="button" class="dt-dv-btn is-primary" (click)="openInPool(row, $event)">
                                                                 <span class="material-symbols-outlined">document_scanner</span>
-                                                                Taranan Belgeler'de aç
+                                                                Taranmış Evraklar'da aç
                                                             </button>
                                                         }
                                                         @if (row.incomingDocumentId && row.steps.publishing.status !== 'pending') {

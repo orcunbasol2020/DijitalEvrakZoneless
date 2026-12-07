@@ -5,7 +5,8 @@ import { HttpService } from '../../../services/http';
 import { ExternalInstitution, ExternalInstitutionModel, ExternalInstitutionType } from '../../../services/external-institution';
 import { Department, DepartmentModel } from '../../../services/department';
 import { IncomingDocumentModel } from '../../../models/incoming-document/incoming-document.model';
-import { OutgoingDocumentModel } from '../../../models/outgoingdocument.model';
+import { OutgoingDocumentModel, OutgoingDocumentStatus } from '../../../models/outgoingdocument.model';
+import { DeliveryMethodEnum } from '../../../models/shipment.model';
 import { idKey } from '../../../models/ids';
 import { UserService } from '../../../services/user';
 import { UserModel } from '../../users/users';
@@ -35,6 +36,23 @@ export function outgoingNotaMissions(d: OutgoingDocumentModel, missionIds: Reado
   const legacy = key(d.externalInstitutonId);
   if (legacy && missionIds.has(legacy)) recipients.add(legacy);
   return recipients;
+}
+
+/**
+ * Giden evrakın akıştaki yeri. Backend evrak durumunu gönderimde ilerletmiyor (kargoya verilen evrak
+ * Taslak kalıyor, eski kayıtlarda durum boş); bu yüzden gönderilmiş olmak dağıtım satırlarının
+ * gönderim tarihinden de okunur. Anlık Durum ve Bekleyenler kartları aynı kuralı kullanır.
+ */
+export function outgoingState(d: OutgoingDocumentModel): 'draft' | 'sent' | 'delivered' | 'returned' {
+  if (d.status === OutgoingDocumentStatus.TeslimEdildi) return 'delivered';
+  if (d.status === OutgoingDocumentStatus.Iade) return 'returned';
+  const sent = d.status === OutgoingDocumentStatus.Gonderildi || (d.distributions ?? []).some(x => !!x.sentDate);
+  return sent ? 'sent' : 'draft';
+}
+
+/** Kargoya verilmiş ama dağıtım satırına teslim tarihi düşmemiş giden evrak */
+export function outgoingInCargo(d: OutgoingDocumentModel): boolean {
+  return (d.distributions ?? []).some(x => x.deliveryMethod === DeliveryMethodEnum.Kargo && !x.deliveryDate);
 }
 
 /**
@@ -91,6 +109,28 @@ export class AdminDashboardData {
         this.users.set(users ?? []);
       }
       this.loading.set(false);
+    });
+  }
+
+  #refreshing = false;
+
+  /**
+   * Arka planda sessiz yenileme (panelin 30 sn'lik otomatik güncellemesi): yalnızca gelen / giden evrak
+   * yeniden çekilir, kartlar "Yükleniyor"a dönmez. Hata olursa eldeki veri korunur; önceki istek
+   * bitmeden yenisi başlamaz.
+   */
+  refresh(): void {
+    // İlk yükleme başarısızsa misyon / birim listeleri de yok; o durumda Yenile düğmesiyle tam yükleme gerekir
+    if (this.#refreshing || this.loading() || this.failed()) return;
+    this.#refreshing = true;
+    forkJoin({
+      incoming: this.#http.get<IncomingDocumentModel[]>('api/IncomingDocuments/GetAll'),
+      outgoing: this.#http.get<OutgoingDocumentModel[]>('api/OutgoingDocuments/GetAll'),
+    }).pipe(catchError(() => of(null))).subscribe(result => {
+      this.#refreshing = false;
+      if (!result) return;
+      this.incoming.set(result.incoming.filter(d => !d.isDeleted));
+      this.outgoing.set(result.outgoing.filter(d => !d.isDeleted));
     });
   }
 }

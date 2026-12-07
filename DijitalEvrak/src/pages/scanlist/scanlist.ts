@@ -8,7 +8,8 @@ import {
   computed,
   inject,
   effect,
-  untracked
+  untracked,
+  DestroyRef
 } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import GenericModel from '../../../components/generic-model/generic-model';
@@ -93,7 +94,7 @@ const QUEUES: readonly QueueDef[] = [
   { key: 'waiting', label: 'Kayıt Bekleyen', icon: 'inbox' },
   { key: 'mine', label: 'Üzerimdekiler', icon: 'pending_actions' },
   { key: 'others', label: 'Başka Personelde', icon: 'group' },
-  { key: 'published', label: 'Yayınlanan', hint: 'Atlas\'a yayına gönderildi', icon: 'task_alt' },
+  { key: 'published', label: 'Yayınlanan', icon: 'task_alt' },
   { key: 'all', label: 'Tümü', icon: 'select_all' }
 ];
 
@@ -181,6 +182,8 @@ export default class Scanlist {
   readonly personFilter = signal<string | null>(null);
   readonly fileFilter = signal<FileView>('all');
   readonly ocrReadyOnly = signal(false);
+  /** "OCR verisi hazır" süzgeç düğmesi: şimdilik gizli; açmak için true */
+  readonly ocrReadyVisible = false;
   // Yalnızca bugün kaydedilen evraklar (kayıt tarihi); Gelen Evrak Paneli'nin "Bugün Gelen" kartı açar
   readonly todayOnly = signal(false);
   readonly publishFilter = signal<PublishView>('all');
@@ -340,6 +343,9 @@ export default class Scanlist {
     this.publishFilter.set('all');
     this.page.set(1);
     try { sessionStorage.setItem(QUEUE_STORAGE_KEY, q); } catch { /* depolama kapalı olabilir */ }
+    // Kuyruk seçilince liste sessizce tazelenir; seçilen kart otomatik yenilemedeki
+    // "yükleniyor" görünümüne geçer (yenileme zaten sürüyorsa görünüm yeni karta taşınır)
+    this.loadDocuments(true);
   }
 
   private readStoredQueue(): QueueView {
@@ -452,6 +458,12 @@ export default class Scanlist {
     // Nereden (dış kurum) adı satırda ve aramada kullanıldığından listeler baştan çekilir
     this.loadLookupsOnce();
 
+    const refreshTimer = setInterval(() => this.loadDocuments(true), this.autoRefreshMs);
+    inject(DestroyRef).onDestroy(() => {
+      clearInterval(refreshTimer);
+      clearTimeout(this.refreshEndTimer);
+    });
+
     // Üst menüdeki "işlem bekleyenlerim" yönlendirmesi Üzerimdekiler kuyruğunu açar;
     // istek bir kez tüketilir ki sonraki ziyaretler kullanıcının seçtiği sekmede açılsın.
     effect(() => {
@@ -478,15 +490,43 @@ export default class Scanlist {
 
   // Tüm gelen evraklar tek istekte çekilir; kuyruklara ayırma ve süzme istemcide yapılır.
   // Boş liste toast yerine listenin boş durum alanında anlatılır.
-  loadDocuments(): void {
-    this.loading.set(true);
-    this.loadFailed.set(false);
+  // Liste 30 sn'de bir sessizce yenilenir (Ön Kayıtlar'daki gibi): liste yerinde kalır, sayfa
+  // korunur; yenileme sürerken seçili kuyruk kartı "yükleniyor" görünümüne geçer. İstek çok
+  // hızlı dönse de görünüm en az refreshMinMs kadar kalır ki fark edilsin.
+  private readonly autoRefreshMs = 30000;
+  private readonly refreshMinMs = 1200;
+  private refreshing = false;
+  readonly refreshingActive = signal(false);
+  private refreshEndTimer?: ReturnType<typeof setTimeout>;
+
+  private endRefresh(startedAt: number): void {
+    this.refreshing = false;
+    clearTimeout(this.refreshEndTimer);
+    const remaining = Math.max(0, this.refreshMinMs - (Date.now() - startedAt));
+    this.refreshEndTimer = setTimeout(() => this.refreshingActive.set(false), remaining);
+  }
+
+  loadDocuments(silent = false): void {
+    if (silent && (this.refreshing || this.loading())) return;
+    this.refreshing = true;
+    const startedAt = Date.now();
+    clearTimeout(this.refreshEndTimer);
+    this.refreshingActive.set(true);
+    if (!silent) {
+      this.loading.set(true);
+      this.loadFailed.set(false);
+    }
     this.incomingDocumentService.getAllIncomingDocuments(this.departmentFilterId).subscribe({
       next: (docs) => {
         this.scanListData.set((docs ?? []).filter(d => !d.isDeleted));
         this.loading.set(false);
+        this.loadFailed.set(false);
+        this.endRefresh(startedAt);
       },
       error: (err) => {
+        this.endRefresh(startedAt);
+        // Arka plan yenilemesi hatasında mevcut liste korunur, uyarı gösterilmez
+        if (silent) return;
         console.error('Gelen evraklar alınamadı:', err);
         this.loading.set(false);
         this.loadFailed.set(true);
@@ -816,6 +856,9 @@ export default class Scanlist {
   // Belge pencerede evraka bağlanır (numarada evrak yoksa backend yeni gelen evrak açar);
   // ardından evrak, Evrak Yükle'deki gibi İşleme Al akışıyla Evrak Kayıt'ta açılır.
   readonly scanPullOpen = signal(false);
+
+  /** "Taranandan Çek" düğmesi: şimdilik gizli; açmak için true */
+  readonly scanPullVisible = false;
 
   openScanPull(): void {
     if (!this.canUploadDocument()) return;

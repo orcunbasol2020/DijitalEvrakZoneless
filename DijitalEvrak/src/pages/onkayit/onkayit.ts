@@ -11,7 +11,11 @@ import { IncomingDocumentPreRegisterModel } from '../../models/incoming-document
 import { Common } from '../../services/common';
 import { DocumentAllocationModel } from '../../models/documentallocation.model';
 import { DocumentAllocation } from '../../services/documentallocation';
-import { normalizeDocumentNo } from '../../utils/document-number';
+import { isValidDocumentNo, normalizeDocumentNo } from '../../utils/document-number';
+
+// Barkod okuyucu karakterleri birkaç ms arayla gönderir; bundan yavaş gelen
+// tuşlar elle basılmış sayılır ve tampon baştan başlar.
+const SCANNER_KEY_GAP_MS = 50;
 
 
 @Component({
@@ -32,6 +36,7 @@ import { normalizeDocumentNo } from '../../utils/document-number';
 export default class Onkayit implements OnInit, AfterViewInit, OnDestroy {
   // === QR READER ===
   private buffer: string = '';
+  private lastKeyTime = 0;
   private keydownHandler: any;
   @ViewChild('qrInput') qrInput?: ElementRef<HTMLInputElement>;
   // QR okutma alanı odaktayken "Okumaya Hazır" durumunu gösterir.
@@ -107,13 +112,20 @@ export default class Onkayit implements OnInit, AfterViewInit, OnDestroy {
       return;
     }
 
+    // Önceki tuştan uzun süre sonra gelen tuş okuyucudan değildir; elle basılan
+    // tuşlar birikip Enter ile okutma sanılmasın diye tampon sıfırlanır.
+    const now = performance.now();
+    const isFast = now - this.lastKeyTime <= SCANNER_KEY_GAP_MS;
+    this.lastKeyTime = now;
+
     // Alan açıkken sonuç gösteriliyor olsa bile yeni okutma kabul edilir
     // (onQrScanned önceki sonucu sıfırlar; istek sürerken zaten yoksayar).
     if (e.key === 'Enter') {
-      this.onQrScanned(this.buffer.trim());
+      const value = isFast ? this.buffer.trim() : '';
       this.buffer = '';
+      if (value) this.onQrScanned(value);
     } else if (e.key.length === 1) {
-      this.buffer += e.key;
+      this.buffer = (isFast ? this.buffer : '') + e.key;
     }
   }
 
@@ -176,6 +188,18 @@ export default class Onkayit implements OnInit, AfterViewInit, OnDestroy {
         'Lütfen QR Kodu Okutunuz veya Belge Numarasını Girerek Enter Tuşuna Basınız.',
         'warning'
       );
+      return;
+    }
+
+    // Evrak numarası biçiminde olmayan okutmalar (ürün, kargo, kimlik barkodu
+    // vb.) sunucuya gönderilmez; aksi halde bunlar için ön kayıt açılırdı.
+    if (!isValidDocumentNo(result)) {
+      this.#toast.showToast(
+        'Geçersiz Evrak Numarası',
+        `Okutulan kod (${result.length > 30 ? result.slice(0, 30) + '…' : result}) evrak numarası değil. Evrak numarası 2026/12345678 biçiminde olmalı.`,
+        'warning'
+      );
+      this.cdr.markForCheck();
       return;
     }
 

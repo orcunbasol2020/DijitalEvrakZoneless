@@ -4,7 +4,7 @@
     <a routerLink="/" class="sb-logo" title="Kontrol Paneli"
        (mouseenter)="showMiniTooltip($event, 'Dijital Evrak Takip Sistemi')"
        (mouseleave)="hideMiniTooltip()">
-      <img class="sb-logo-mark" src="assets/images/dijital-evrak-mark-neon.png" width="690" height="530" alt="" />
+      <img class="sb-logo-mark" src="assets/images/dijital-evrak-mark-tr-ribbon.png" width="240" height="166" alt="" />
       <span class="sb-logo-text">
         <span class="sb-logo-title">DİJİTAL <span class="sb-logo-title-accent">EVRAK</span></span>
         <span class="sb-logo-subtitle" aria-label="Takip Sistemi">
@@ -39,7 +39,7 @@
   <nav class="sb-nav" aria-label="Ana menü">
 
     @for (group of groups(); track group.category ?? '__root') {
-      <div class="sb-group" [class.is-collapsed]="isGroupCollapsed(group)">
+      <div class="sb-group" [class.is-collapsed]="isGroupCollapsed(group)" [class.is-root]="!group.category">
 
         @if (group.category) {
           <button type="button"
@@ -48,7 +48,7 @@
                   [attr.aria-expanded]="!isGroupCollapsed(group)">
             <span class="sb-category-label">{{ group.label }}</span>
             <span class="sb-category-line"></span>
-            <span class="material-symbols-outlined sb-category-chevron">expand_more</span>
+            <span class="material-symbols-outlined sb-category-chevron">{{ isGroupCollapsed(group) ? 'add' : 'remove' }}</span>
           </button>
         }
 

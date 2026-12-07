@@ -94,7 +94,7 @@ export default class DijitallestirmeTakip {
   readonly #roleService = inject(RoleService);
   readonly #incomingDocumentService = inject(IncomingDocumentService);
 
-  /** Taranan Belgeler (scanneddocument) sayfasının rolü; route tanımıyla aynı. Roller oturumdan okunur, sayfa açıkken değişmez. */
+  /** Taranmış Evraklar (scanneddocument) sayfasının rolü; route tanımıyla aynı. Roller oturumdan okunur, sayfa açıkken değişmez. */
   readonly canOpenPool = this.#roleService.has('Gelen Evrak');
 
   readonly stages = STAGES;
@@ -155,7 +155,7 @@ export default class DijitallestirmeTakip {
     this.filtersOpen.update(open => !open);
   }
 
-  // ---- Seçim adres çubuğunda: Taranan Belgeler'e ya da Evrak Kayıt'a gidip geri dönünce aynı kart,
+  // ---- Seçim adres çubuğunda: Taranmış Evraklar'a ya da Evrak Kayıt'a gidip geri dönünce aynı kart,
   // sayfa, sıralama ve filtrelerle açılır. Varsayılan değerler adrese yazılmaz. ----
   readonly #urlState = computed<Record<string, string | null>>(() => {
     const group = this.groupFilter();
@@ -580,7 +580,7 @@ export default class DijitallestirmeTakip {
   }
 
   /**
-   * Tarama hâlâ havuzdaysa (evraka bağlanmamış) Taranan Belgeler'de açılabilir. Sayfa yalnızca
+   * Tarama hâlâ havuzdaysa (evraka bağlanmamış) Taranmış Evraklar'da açılabilir. Sayfa yalnızca
    * "Gelen Evrak" rolüne açık; diğer kullanıcılarda numara düz metin kalır.
    */
   canOpenInPool(row: DigitizationTrackingItem): boolean {
@@ -588,7 +588,7 @@ export default class DijitallestirmeTakip {
   }
 
   /**
-   * Barkod okunmuş olsun olmasın havuzdaki tarama Taranan Belgeler'de açılır. Anahtar depodaki dosya adıdır
+   * Barkod okunmuş olsun olmasın havuzdaki tarama Taranmış Evraklar'da açılır. Anahtar depodaki dosya adıdır
    * (documentName özgün addır, havuzdaki adla aynı değildir). Okunan numara da gönderilir; dosya adı
    * eşleşmezse (ya da fileName dönmeyen eski backend'de) tarama numarasıyla bulunur.
    */
@@ -604,7 +604,7 @@ export default class DijitallestirmeTakip {
     });
   }
 
-  /** Evraka bağlanmış tarama: Evrak Kayıt evrak numarasıyla açılır (Taranan Belgeler'deki "Kaydet ve aç" ile aynı). */
+  /** Evraka bağlanmış tarama: Evrak Kayıt evrak numarasıyla açılır (Taranmış Evraklar'daki "Kaydet ve aç" ile aynı). */
   openRegistration(row: DigitizationTrackingItem, event?: Event): void {
     event?.stopPropagation();
     if (!row.documentNumber) return;

@@ -7,6 +7,7 @@
   <nav class="sq-queues" aria-label="Evrak kuyrukları">
     @for (q of queues; track q.key) {
       <button type="button" class="sq-queue" [class.is-active]="activeQueue() === q.key"
+        [class.is-refreshing]="refreshingActive() && activeQueue() === q.key"
         [class.is-all]="q.key === 'all'" [attr.data-queue]="q.key"
         [attr.aria-pressed]="activeQueue() === q.key" (click)="setQueue(q.key)">
         <span class="sq-queue-icon"><span class="material-symbols-outlined">{{ q.icon }}</span></span>
@@ -80,13 +81,15 @@
             <option ngValue="without">Dosyası yok</option>
           </select>
         }
-        <button type="button" class="sq-toggle" [class.is-on]="ocrReadyOnly()"
-          [attr.aria-pressed]="ocrReadyOnly()"
-          title="Yalnızca OCR verisi hazır olanlar: Evrak Kayıt'ta alanlar dolu gelir"
-          (click)="setFilter(ocrReadyOnly, !ocrReadyOnly())">
-          <span class="material-symbols-outlined">auto_awesome</span>
-          OCR verisi hazır
-        </button>
+        @if (ocrReadyVisible) {
+          <button type="button" class="sq-toggle" [class.is-on]="ocrReadyOnly()"
+            [attr.aria-pressed]="ocrReadyOnly()"
+            title="Yalnızca OCR verisi hazır olanlar: Evrak Kayıt'ta alanlar dolu gelir"
+            (click)="setFilter(ocrReadyOnly, !ocrReadyOnly())">
+            <span class="material-symbols-outlined">auto_awesome</span>
+            OCR verisi hazır
+          </button>
+        }
         <button type="button" class="sq-toggle" [class.is-on]="todayOnly()"
           [attr.aria-pressed]="todayOnly()"
           title="Yalnızca bugün kaydedilen evraklar"
@@ -111,19 +114,18 @@
             <span class="sq-tool-badge">{{ ocrErrorRows().length }}</span>
           </button>
         }
-        <button type="button" class="sq-tool sq-icon-only" title="Yenile" [disabled]="loading()" (click)="loadDocuments()">
-          <span class="material-symbols-outlined" [class.sq-spin]="loading()">refresh</span>
-        </button>
         <button type="button" class="sq-tool sq-icon-only" title="Listeyi Excel'e aktar"
           [disabled]="!filteredRows().length" (click)="exportCsv()">
           <span class="material-symbols-outlined">download</span>
         </button>
         @if (canUploadDocument()) {
-          <button type="button" class="sq-tool" title="Evrak numarasıyla taranmış belgeyi bulup evraka bağla"
-            (click)="openScanPull()">
-            <span class="material-symbols-outlined">document_scanner</span>
-            Taranandan Çek
-          </button>
+          @if (scanPullVisible) {
+            <button type="button" class="sq-tool" title="Evrak numarasıyla taranmış belgeyi bulup evraka bağla"
+              (click)="openScanPull()">
+              <span class="material-symbols-outlined">document_scanner</span>
+              Taranandan Çek
+            </button>
+          }
           <button type="button" class="sq-tool sq-tool-primary" (click)="openNewUpload()">
             <span class="material-symbols-outlined">upload_file</span>
             Evrak Yükle
@@ -132,16 +134,9 @@
       </div>
     </div>
 
-    <div class="sq-listhead">
-      <span class="sq-listhead-count">
-        @if (hasActiveFilters()) {
-          <strong>{{ filteredRows().length }}</strong> sonuç
-        } @else {
-          <strong>{{ filteredRows().length }}</strong> evrak
-        }
-      </span>
-      <!-- Yayınlanan kuyruğunda yayın durumuna göre ikinci düzey süzgeç: Sırala'nın solunda -->
-      @if (activeQueue() === 'published') {
+    <!-- Yayınlanan kuyruğunda yayın durumuna göre ikinci düzey süzgeç; sayı ve sıralama listenin altında -->
+    @if (activeQueue() === 'published') {
+      <div class="sq-listhead">
         <div class="sq-subtabs" role="tablist" aria-label="Yayın durumu">
           <button type="button" role="tab" [class.is-active]="publishFilter() === 'all'" (click)="setFilter(publishFilter, 'all')">Tümü</button>
           <button type="button" role="tab" [class.is-active]="publishFilter() === 'done'" (click)="setFilter(publishFilter, 'done')">
@@ -154,17 +149,8 @@
             <i class="sq-dot is-err"></i>Aktarım Hatalı
           </button>
         </div>
-      }
-      <label class="sq-sort">
-        <span>Sırala</span>
-        <select [ngModel]="sortBy()" (ngModelChange)="setFilter(sortBy, $event)" aria-label="Sıralama">
-          <option ngValue="priority">Önceliğe göre</option>
-          <option ngValue="newest">En yeni</option>
-          <option ngValue="oldest">En eski</option>
-          <option ngValue="number">Evrak numarası</option>
-        </select>
-      </label>
-    </div>
+      </div>
+    }
 
     <!-- Liste -->
     <!-- Yayın etiketi sütunu yalnızca yayınlanan evrak içerebilen kuyruklarda açılır -->
@@ -201,20 +187,40 @@
       }
     </div>
 
-    @if (pageCount() > 1) {
-      <div class="sq-pager">
-        <span class="sq-pager-range">{{ rangeLabel() }}</span>
-        <div class="sq-pager-btns">
-          <button type="button" title="Önceki sayfa" [disabled]="currentPage() === 1" (click)="goToPage(currentPage() - 1)">
-            <span class="material-symbols-outlined">chevron_left</span>
-          </button>
-          <span class="sq-pager-page">{{ currentPage() }} / {{ pageCount() }}</span>
-          <button type="button" title="Sonraki sayfa" [disabled]="currentPage() === pageCount()" (click)="goToPage(currentPage() + 1)">
-            <span class="material-symbols-outlined">chevron_right</span>
-          </button>
-        </div>
+    <!-- Liste altı: solda evrak sayısı (sayfalıysa gösterilen aralık), sağda sayfalama ve sıralama -->
+    <div class="sq-pager">
+      <span class="sq-listhead-count">
+        @if (pageCount() > 1) {
+          <strong>{{ rangeLabel() }}</strong> {{ hasActiveFilters() ? 'sonuç' : 'evrak' }}
+        } @else if (hasActiveFilters()) {
+          <strong>{{ filteredRows().length }}</strong> sonuç
+        } @else {
+          <strong>{{ filteredRows().length }}</strong> evrak
+        }
+      </span>
+      <div class="sq-pager-tools">
+        @if (pageCount() > 1) {
+          <div class="sq-pager-btns">
+            <button type="button" title="Önceki sayfa" [disabled]="currentPage() === 1" (click)="goToPage(currentPage() - 1)">
+              <span class="material-symbols-outlined">chevron_left</span>
+            </button>
+            <span class="sq-pager-page">{{ currentPage() }} / {{ pageCount() }}</span>
+            <button type="button" title="Sonraki sayfa" [disabled]="currentPage() === pageCount()" (click)="goToPage(currentPage() + 1)">
+              <span class="material-symbols-outlined">chevron_right</span>
+            </button>
+          </div>
+        }
+        <label class="sq-sort">
+          <span>Sırala</span>
+          <select [ngModel]="sortBy()" (ngModelChange)="setFilter(sortBy, $event)" aria-label="Sıralama">
+            <option ngValue="priority">Önceliğe göre</option>
+            <option ngValue="newest">En yeni</option>
+            <option ngValue="oldest">En eski</option>
+            <option ngValue="number">Evrak numarası</option>
+          </select>
+        </label>
       </div>
-    }
+    </div>
   </section>
 </div>
 
@@ -226,17 +232,6 @@
   @let published = queueOf(item) === 'published';
   <article class="sq-row" [class.is-attention]="isAttention(item)" [class.is-mine]="mine"
     [attr.data-tier]="urgencyDegreeBadgeClassMap[item.urgencyDegree] || 'degree-tier-1'">
-    <div class="sq-degrees">
-      <span class="degree-badge-circle urgency-badge {{ urgencyDegreeBadgeClassMap[item.urgencyDegree] || 'degree-tier-1' }}"
-        [title]="'İvedilik: ' + (urgencyDegreeMap[item.urgencyDegree] || '-')">
-        {{ urgencyDegreeInitialMap[item.urgencyDegree] || '-' }}
-      </span>
-      <span class="degree-badge-circle security-badge {{ securityDegreeBadgeClassMap[item.securityDegree] || 'degree-tier-1' }}"
-        [title]="'Gizlilik: ' + (securityDegreeMap[item.securityDegree] || '-')">
-        <span class="material-symbols-outlined">{{ securityDegreeIconMap[item.securityDegree] || 'help' }}</span>
-      </span>
-    </div>
-
     <!-- Sol: üstte evrak no + tür, altta tek satır künye (kurum · belge tarihi) -->
     <div class="sq-main">
       <div class="sq-head">
@@ -251,6 +246,20 @@
           <span title="Belge tarihi">{{ item.documentDate | date:'dd.MM.yyyy' }}</span>
         }
       </div>
+    </div>
+
+    <!-- 2. ve 3. sütun: ivedilik ve gizlilik rozetleri -->
+    <div class="sq-degree">
+      <span class="degree-badge-circle urgency-badge {{ urgencyDegreeBadgeClassMap[item.urgencyDegree] || 'degree-tier-1' }}"
+        [title]="'İvedilik: ' + (urgencyDegreeMap[item.urgencyDegree] || '-')">
+        {{ urgencyDegreeInitialMap[item.urgencyDegree] || '-' }}
+      </span>
+    </div>
+    <div class="sq-degree">
+      <span class="degree-badge-circle security-badge {{ securityDegreeBadgeClassMap[item.securityDegree] || 'degree-tier-1' }}"
+        [title]="'Gizlilik: ' + (securityDegreeMap[item.securityDegree] || '-')">
+        <span class="material-symbols-outlined">{{ securityDegreeIconMap[item.securityDegree] || 'help' }}</span>
+      </span>
     </div>
 
     <!-- Yayın etiketi: düğmelerin solunda, sabit genişlikli yuvada -->
@@ -268,13 +277,6 @@
     </div>
     <!-- Dosya, OCR ve atanan personel satırda gösterilmez; Evrak Bilgileri popup'ında yer alır -->
     <div class="sq-actions">
-      <!-- Evrak Bilgileri yazılı düğme olarak çıkmaz; her durumda ikon çubuğundaki "i" ile açılır -->
-      @if (act.kind !== 'info') {
-        <button type="button" class="sq-primary is-{{ act.kind }}" [title]="act.title" (click)="runPrimary(item)">
-          <span class="material-symbols-outlined">{{ act.icon }}</span>
-          <span>{{ act.label }}</span>
-        </button>
-      }
       <div class="sq-iconbar">
         <button type="button" title="Evrak Bilgileri" (click)="openInfo(item)">
           <span class="material-symbols-outlined">info</span>
@@ -295,6 +297,13 @@
           <span class="material-symbols-outlined">delete</span>
         </button>
       </div>
+      <!-- Birincil düğme (İşleme Al, Detay...) en sağda; Evrak Bilgileri yazılı düğme olarak çıkmaz, ikon çubuğundaki "i" ile açılır -->
+      @if (act.kind !== 'info') {
+        <button type="button" class="sq-primary is-{{ act.kind }}" [title]="act.title" (click)="runPrimary(item)">
+          <span class="material-symbols-outlined">{{ act.icon }}</span>
+          <span>{{ act.label }}</span>
+        </button>
+      }
     </div>
 
   </article>

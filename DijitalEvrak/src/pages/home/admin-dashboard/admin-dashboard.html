@@ -16,9 +16,9 @@
     </div>
 
     <div class="ad-hero-actions">
-        <a routerLink="/users/login-logs" class="ad-hero-btn">
-            <span class="material-symbols-outlined">history</span>
-            Giriş Kayıtları
+        <a routerLink="/havale" class="ad-hero-btn">
+            <span class="material-symbols-outlined">forward_to_inbox</span>
+            Havale
         </a>
         <a routerLink="/reports" class="ad-hero-btn">
             <span class="material-symbols-outlined">file_download</span>
@@ -35,7 +35,8 @@
 <!-- ===================== İstatistik kartları ===================== -->
 <div class="ad-stats">
     @for (s of stats(); track s.label) {
-        <a class="ad-stat" [routerLink]="s.url" [queryParams]="s.queryParams" [title]="s.hint">
+        <a class="ad-stat" [routerLink]="s.url" [queryParams]="s.queryParams" [title]="s.hint"
+            [class.is-changed]="changedStats().has(s.label)">
             <div class="ad-stat-body">
                 <div class="ad-stat-label">{{ s.label }}</div>
                 <div class="ad-stat-value">{{ statsLoading() ? '…' : s.value }}</div>
@@ -70,8 +71,8 @@
     </div>
 
     <div class="col-lg-3">
-        <!-- Akıllı Havale: Gelen Evrak paneliyle ortak bileşen -->
-        <smart-routing class="d-block h-100"></smart-routing>
+        <!-- Günün Özeti: Gelen Evrak paneliyle ortak bileşen -->
+        <daily-summary class="d-block h-100"></daily-summary>
     </div>
 </div>
 

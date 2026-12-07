@@ -1,6 +1,6 @@
 import DashboardSwitch from '../dashboard-switch/dashboard-switch';
 import { idKey } from '../../../models/ids';
-import { Component, ChangeDetectionStrategy, ViewEncapsulation, computed, inject, signal, viewChild } from '@angular/core';
+import { Component, ChangeDetectionStrategy, DestroyRef, ViewEncapsulation, computed, effect, inject, signal, viewChild } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { CommonModule, DatePipe } from '@angular/common';
 import { MapWorld, MissionMapCountry } from '../../map-world/map-world';
@@ -8,7 +8,7 @@ import { countryOfMission } from '../../map-world/mission-countries';
 import { PendingChart } from '../pending-chart/pending-chart';
 import { Currentdocument } from '../currentdocument/currentdocument';
 import { StatusOverview } from '../status-overview/status-overview';
-import { SmartRouting } from '../smart-routing/smart-routing';
+import { DailySummary } from '../daily-summary/daily-summary';
 import { NotaCounts } from '../nota-counts/nota-counts';
 import { ReportChart } from '../../reports/report-chart';
 import { ExternalInstitutionType } from '../../../services/external-institution';
@@ -22,6 +22,10 @@ type Direction = 'incoming' | 'outgoing';
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Misyon haritasının kapsadığı gün sayısı */
 const MAP_DAYS = 30;
+/** İstatistik kartlarının otomatik güncelleme aralığı */
+const AUTO_REFRESH_MS = 30_000;
+/** Değişen kartta ışık çizgisinin görünme süresi (iki geçiş) */
+const CHANGE_HIGHLIGHT_MS = 2200;
 
 const fmt = (n: number) => n.toLocaleString('tr-TR');
 
@@ -69,7 +73,7 @@ const BIRIM_EVRAK_SORUMLUSU = 'Birim Evrak Sorumlusu';
     PendingChart,
     Currentdocument,
     StatusOverview,
-    SmartRouting,
+    DailySummary,
     NotaCounts,
     ReportChart
   ],
@@ -91,6 +95,35 @@ export class AdminDashboard {
   readonly refreshing = signal(false);
   private readonly attentionCard = viewChild(Currentdocument);
   readonly #data = inject(AdminDashboardData);
+
+  // ---- Otomatik güncelleme ----
+  // 30 sn'de bir gelen / giden evrak sessizce yeniden çekilir; değeri değişen istatistik kartının altından
+  // Ön Kayıtlar ekranındaki gibi ışık çizgisi (lazer) geçer. İlk yüklemede vurgu yapılmaz.
+  /** Son yenilemede değeri değişen kartların etiketleri */
+  readonly changedStats = signal<ReadonlySet<string>>(new Set());
+  #lastValues = new Map<string, string>();
+  #changeTimer?: ReturnType<typeof setTimeout>;
+
+  constructor() {
+    const timer = setInterval(() => this.#data.refresh(), AUTO_REFRESH_MS);
+    inject(DestroyRef).onDestroy(() => {
+      clearInterval(timer);
+      clearTimeout(this.#changeTimer);
+    });
+
+    effect(() => {
+      if (this.statsLoading()) return;
+      const stats = this.stats();
+      const first = this.#lastValues.size === 0;
+      const changed = new Set(stats.filter(s => !first && this.#lastValues.get(s.label) !== s.value).map(s => s.label));
+      this.#lastValues = new Map(stats.map(s => [s.label, s.value]));
+      this.lastUpdated.set(new Date());
+      if (!changed.size) return;
+      this.changedStats.set(changed);
+      clearTimeout(this.#changeTimer);
+      this.#changeTimer = setTimeout(() => this.changedStats.set(new Set()), CHANGE_HIGHLIGHT_MS);
+    });
+  }
 
   refresh(): void {
     if (this.refreshing()) return;

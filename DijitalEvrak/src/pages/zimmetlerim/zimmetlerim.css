@@ -56,17 +56,17 @@
 }
 
 .zl-hero.zl-hero-split .sp-hero-icon {
-    width: 56px;
-    height: 56px;
-    border-radius: 16px;
+    width: 33px;
+    height: 33px;
+    border-radius: 10px;
 }
 
 .zl-hero.zl-hero-split .sp-hero-icon .material-symbols-outlined {
-    font-size: 30px;
+    font-size: 19px;
 }
 
 .zl-hero.zl-hero-split .sp-hero-title {
-    font-size: 20px;
+    font-size: 18px;
 }
 
 .zl-hero.zl-hero-split .sp-hero-text {
@@ -1675,3 +1675,13 @@
 }
 
 [data-theme="dark"] .zm-page .zl-row.is-transferred .zl-route-to { color: #718096; }
+
+/* Üst kart: Gelen Evraklar (documentlist) başlığıyla aynı yükseklik ve ikon boyutu */
+.sp-hero.zl-hero.zl-hero-split.zl-hero-slim.zm-hero {
+    padding-top: 12px;
+    padding-bottom: 12px;
+}
+
+.zl-hero.zl-hero-split.zm-hero .sp-hero-title {
+    margin: 0;
+}

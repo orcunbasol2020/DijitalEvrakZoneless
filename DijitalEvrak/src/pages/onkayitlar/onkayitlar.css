@@ -5,6 +5,39 @@
    Burada yalnızca bu ekrana özgü "okl-" sınıfları var.
    ============================================================ */
 
+/* ---- Üst kart: Gelen Evraklar (documentlist .dl-hero) ile aynı ölçüler ---- */
+.sp-hero.zl-hero.okl-hero::after {
+    content: "pending_actions";
+}
+
+/* Açıklama metni olmadığı için diğer slim başlıklardan daha alçak (~70px) */
+.sp-hero.zl-hero.zl-hero-split.zl-hero-slim.okl-hero {
+    padding-top: 12px;
+    padding-bottom: 12px;
+}
+
+.zl-hero.zl-hero-split.okl-hero .sp-hero-title {
+    margin: 0;
+}
+
+/* Son güncelleme zamanı: gradyan zemin üzerinde yarı saydam hap */
+.okl-hero-updated {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.16);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+    color: #fff;
+    font-size: 0.78rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.okl-hero-updated .material-symbols-outlined { font-size: 17px; }
+
 /* Üç istatistik kutusu: Bugün Gelenler, Kaydettiklerim, Tümü.
    Yöneticide Kaydettiklerim yok, iki kutu. */
 .zl-stats.okl-stats {
@@ -212,4 +245,16 @@
 [data-theme="dark"] .zl-row:hover .okl-copy-btn.is-copied {
     background: rgba(34, 197, 94, 0.2);
     color: #86efac;
+}
+
+/* Süreç popup'ı: kişi adının yanındaki "(Birim / Unvan)" */
+.okl-sp-meta {
+    margin-left: 4px;
+    font-size: 11.5px;
+    font-weight: 500;
+    color: #64748b;
+}
+
+[data-theme="dark"] .okl-sp-meta {
+    color: #94a3b8;
 }

@@ -1,0 +1,74 @@
+<div class="card premium-card h-100">
+    <div class="card-header dashboard-header ad-head ad-head-compact">
+        <!-- İkona tıklayınca örnek veri / gerçek veri arasında geçilir -->
+        <button type="button" class="ad-head-icon ds-demo-toggle" [class.is-demo]="demo()" (click)="toggleDemo()"
+                [title]="demo() ? 'Gerçek veriye dön' : 'Örnek veriyle göster'" [attr.aria-pressed]="demo()">
+            <span class="material-symbols-outlined">pie_chart</span>
+        </button>
+        <div class="ad-head-text">
+            <h5 class="ad-head-title">Günün Özeti</h5>
+            @if (demo()) {
+                <div class="ad-head-sub ds-demo-note">Örnek veri</div>
+            }
+        </div>
+        <div class="ad-tabs">
+            <button type="button" class="ad-tab" [class.is-active]="period() === 'today'" (click)="setPeriod('today')">Bugün</button>
+            <button type="button" class="ad-tab" [class.is-active]="period() === 'week'" (click)="setPeriod('week')">7 Gün</button>
+        </div>
+    </div>
+
+    <div class="card-body">
+        @if (loading() && !demo()) {
+            <div class="ad-nota-state">
+                <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                Yükleniyor...
+            </div>
+        } @else if (failed() && !demo()) {
+            <div class="ad-nota-state">
+                <span class="material-symbols-outlined">error</span>
+                Veriler alınamadı.
+                <button type="button" class="btn btn-link btn-sm p-0" (click)="reload()">Tekrar dene</button>
+            </div>
+        } @else {
+            <!-- Seçilen gün / 7 günde kaydedilen gelen ve giden evrak, nota / kurum evrakı ayrımıyla dilimlenir -->
+            <div class="ds">
+                <div class="ds-top">
+                    <span class="ds-top-num">{{ total() }}</span>
+                    <span class="ds-top-label">evrak</span>
+                </div>
+
+                @if (total() > 0) {
+                    <div [reportChart]="chartOption()" class="ds-chart"></div>
+                } @else {
+                    <div class="ds-empty">{{ period() === 'today' ? 'Bu gün evrak kaydedilmedi.' : 'Bu 7 günde evrak kaydedilmedi.' }}</div>
+                }
+
+                <!-- Önceki / sonraki gün (7 Gün'de hafta); bugünden ileri gidilmez -->
+                <div class="ds-nav">
+                    <button type="button" class="ds-nav-btn" (click)="prev()"
+                            [title]="period() === 'today' ? 'Önceki gün' : 'Önceki 7 gün'" [attr.aria-label]="period() === 'today' ? 'Önceki gün' : 'Önceki 7 gün'">
+                        <span class="material-symbols-outlined">chevron_left</span>
+                    </button>
+                    <div class="ds-nav-label" aria-live="polite">
+                        @if (period() === 'today') {
+                            <span class="ds-nav-main">{{ rangeName() ?? (range().from | date:'d MMMM yyyy') }}</span>
+                            <span class="ds-nav-sub">{{ range().from | date:(rangeName() ? 'd MMMM, EEEE' : 'EEEE') }}</span>
+                        } @else {
+                            @if (rangeName(); as name) {
+                                <span class="ds-nav-main">{{ name }}</span>
+                                <span class="ds-nav-sub">{{ range().from | date:'d MMM' }} – {{ range().to - 1 | date:'d MMM yyyy' }}</span>
+                            } @else {
+                                <span class="ds-nav-main">{{ range().from | date:'d MMM' }} – {{ range().to - 1 | date:'d MMM yyyy' }}</span>
+                                <span class="ds-nav-sub">7 gün</span>
+                            }
+                        }
+                    </div>
+                    <button type="button" class="ds-nav-btn" (click)="next()" [disabled]="offset() === 0"
+                            [title]="period() === 'today' ? 'Sonraki gün' : 'Sonraki 7 gün'" [attr.aria-label]="period() === 'today' ? 'Sonraki gün' : 'Sonraki 7 gün'">
+                        <span class="material-symbols-outlined">chevron_right</span>
+                    </button>
+                </div>
+            </div>
+        }
+    </div>
+</div>

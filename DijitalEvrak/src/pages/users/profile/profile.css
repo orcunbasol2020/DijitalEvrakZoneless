@@ -18,6 +18,13 @@
     box-shadow: 0 10px 26px rgba(3, 105, 161, 0.28);
 }
 
+/* Kompakt kartın geniş ekran ızgarası yerine burada başlık solda, rozetler + düğme sağda tek satır */
+@media (min-width: 992px) {
+    .sp-hero.sp-hero-compact.pf-hero {
+        display: flex;
+    }
+}
+
 /* Filigran: destek ikonu yerine kalkan */
 .sp-hero.pf-hero::after {
     content: "verified_user";

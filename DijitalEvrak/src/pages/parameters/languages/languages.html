@@ -2,142 +2,209 @@
   [breadcrumbs]="[{title: 'Diller', url: 'parameters/languages', icon: ''}]">
 </app-generic>
 
-<div [class.show-filters]="showFilters">
-  <flexi-grid
-    [data]="data()"
-    [loading]="loading()"
-    language="tr"
-    [showCaption]="true"
-    captionTitle="Diller"
-    [showExportExcelBtn]="true"
-    exportExcelFileName="diller"
-    [filterable]="true"
-    (onRefresh)="result.reload()">
-    <ng-template flexiGridCaptionCommandTemplate>
-
-      <!-- Filtre Aç/Kapa butonu -->
-      <flexi-button
-        btnIcon="filter_alt"
-        btnColor="light"
-        title="Filtre Aç/Kapat"
-        flexiTooltip
-        (click)="showFilters = !showFilters">
-      </flexi-button>
-
-      <flexi-button
-        (click)="openCreateModal()"
-        btnIcon="add"
-        btnColor="primary"
-        title="Dil Ekle"
-        flexiTooltip />
-    </ng-template>
-
-    <flexi-grid-column field="name" title="Dil Adı" />
-
-    <flexi-grid-column
-      field="ocrSupport"
-      title="OCR Desteği"
-      width="120px"
-      textAlign="center"
-      filterType="boolean"
-      [booleanData]="['Desteklenmiyor', 'Destekleniyor']">
-      <ng-template flexiGridCellTemplate let-item>
-        <span
-          class="material-symbols-outlined"
-          style="font-size: 1.35rem; vertical-align: middle;"
-          [ngStyle]="{ color: item.ocrSupport ? '#4CAF50' : '#cfd8dc' }">
-          {{ item.ocrSupport ? 'check_circle' : 'remove_circle_outline' }}
-        </span>
-      </ng-template>
-    </flexi-grid-column>
-
-    <flexi-grid-column
-      field="isActive"
-      title="Aktif"
-      textAlign="center"
-      filterType="boolean"
-      [booleanData]="['Pasif', 'Aktif']"
-      width="100px">
-      <ng-template flexiGridCellTemplate let-item>
-        <div class="d-flex justify-content-center">
-          <div class="form-check form-switch">
-            <input
-              (change)="toggleActive(item)"
-              class="form-check-input"
-              type="checkbox"
-              role="switch"
-              [id]="item.id"
-              name="item.id"
-              [(ngModel)]="item.isActive">
-          </div>
-        </div>
-      </ng-template>
-    </flexi-grid-column>
-
-    <ng-template flexiGridColumnCommandTemplate let-item>
-      <flexi-button
-        (click)="openEditModal(item)"
-        btnIcon="edit"
-        btnColor="info"
-        title="Güncelle"
-        flexiTooltip />
-
-      <flexi-button
-        (click)="delete(item)"
-        btnIcon="delete"
-        btnColor="warning"
-        title="Sil"
-        flexiTooltip />
-    </ng-template>
-
-  </flexi-grid>
-</div>
-
-<!-- Ekle / Düzenle Modal -->
-@if (modalVisible()) {
-  <div class="modal-overlay" (click)="closeModal()">
-    <div class="modal-box" style="width: 420px;" (click)="$event.stopPropagation()">
-      <div class="modal-header">
-        <h5 class="d-flex align-items-center mb-0">
-          <span class="material-symbols-outlined me-2 text-secondary">language</span>
-          {{ editingId() ? 'Dili Güncelle' : 'Yeni Dil Ekle' }}
-        </h5>
+<div class="st-page">
+  <!-- Liste: Roller sayfasıyla aynı kart başlığı ve tablo -->
+  <section class="st-card">
+    <div class="st-card-head rl-head">
+      <span class="st-card-icon">
+        <span class="material-symbols-outlined">translate</span>
+      </span>
+      <div>
+        <h4 class="st-card-title">Dil Listesi</h4>
       </div>
-      <div class="modal-body">
-        <div class="mb-3">
-          <label class="form-label">Dil Adı</label>
+      <div class="zl-head-tools rl-head-tools">
+        <div class="zl-search rl-search">
+          <span class="material-symbols-outlined">search</span>
           <input
             type="text"
-            class="form-control"
-            placeholder="Örn. Türkçe"
-            [(ngModel)]="form.name" />
+            placeholder="Dil ara..."
+            [ngModel]="searchQuery()"
+            (ngModelChange)="searchQuery.set($event)" />
+          @if (searchQuery().trim()) {
+            <button type="button" class="rl-search-clear" title="Aramayı temizle" (click)="searchQuery.set('')">
+              <span class="material-symbols-outlined">close</span>
+            </button>
+          }
         </div>
-
-        <div class="form-check form-switch mb-2">
-          <input
-            class="form-check-input"
-            type="checkbox"
-            role="switch"
-            id="ocrSupportSwitch"
-            [(ngModel)]="form.ocrSupport">
-          <label class="form-check-label" for="ocrSupportSwitch">OCR Desteği</label>
+        <!-- Durum süzgeci: Tümü / Aktif / Pasif (sayılarla) -->
+        <div class="rl-seg" role="group" aria-label="Duruma göre süz">
+          <button type="button" [class.is-on]="statusFilter() === 'all'" [attr.aria-pressed]="statusFilter() === 'all'" (click)="statusFilter.set('all')">
+            Tümü <span class="rl-seg-n">{{ totalCount() }}</span>
+          </button>
+          <button type="button" [class.is-on]="statusFilter() === 'active'" [attr.aria-pressed]="statusFilter() === 'active'" (click)="statusFilter.set('active')">
+            Aktif <span class="rl-seg-n">{{ activeCount() }}</span>
+          </button>
+          <button type="button" [class.is-on]="statusFilter() === 'passive'" [attr.aria-pressed]="statusFilter() === 'passive'" (click)="statusFilter.set('passive')">
+            Pasif <span class="rl-seg-n">{{ passiveCount() }}</span>
+          </button>
         </div>
+        <button type="button" class="zl-icon-btn" title="Güncel Verileri Getir" (click)="refresh()">
+          <span class="material-symbols-outlined">refresh</span>
+        </button>
+        <button type="button" class="zl-btn-primary" (click)="openCreateModal()">
+          <span class="material-symbols-outlined">add</span>
+          Dil Ekle
+        </button>
+      </div>
+    </div>
 
-        <div class="form-check form-switch">
-          <input
-            class="form-check-input"
-            type="checkbox"
-            role="switch"
-            id="isActiveSwitch"
-            [(ngModel)]="form.isActive">
-          <label class="form-check-label" for="isActiveSwitch">Aktif</label>
+    <div class="st-card-body zl-body">
+      @if (loading()) {
+        <div class="zl-loading">
+          <span class="spinner-border" role="status"></span>
+          Diller yükleniyor...
+        </div>
+      } @else if (!filteredLanguages().length) {
+        <div class="zl-empty-wrap">
+          <div class="sp-empty">
+            <span class="sp-empty-icon">
+              <span class="material-symbols-outlined">{{ isFiltering() ? 'search_off' : 'translate' }}</span>
+            </span>
+            @if (isFiltering()) {
+              <div class="sp-empty-title">Sonuç bulunamadı</div>
+              <div class="sp-empty-text">
+                @if (searchQuery().trim()) {
+                  "{{ searchQuery() }}" ile eşleşen bir dil yok. Farklı bir ifade deneyin ya da durum filtresini değiştirin.
+                } @else {
+                  Seçili durumda dil bulunmuyor.
+                }
+              </div>
+              <button type="button" class="sp-pill-btn" (click)="clearFilters()">
+                <span class="material-symbols-outlined">restart_alt</span>
+                Filtreleri temizle
+              </button>
+            } @else {
+              <div class="sp-empty-title">Henüz dil yok</div>
+              <div class="sp-empty-text">Evrak kaydında seçilebilmesi için ilk dili ekleyin.</div>
+              <button type="button" class="sp-pill-btn" (click)="openCreateModal()">
+                <span class="material-symbols-outlined">add</span>
+                Dil Ekle
+              </button>
+            }
+          </div>
+        </div>
+      } @else {
+        <div class="zl-table-wrap">
+          <table class="zl-table">
+            <thead>
+              <tr>
+                <th class="zl-th-sort is-active" (click)="toggleSort()">
+                  <span class="zl-th-inner">DİL ADI <span class="material-symbols-outlined zl-sort-icon">{{ sortDirection() === 'asc' ? 'arrow_upward' : 'arrow_downward' }}</span></span>
+                </th>
+                <th class="rl-th-status">DURUM</th>
+                <th class="zl-center rl-th-act"></th>
+              </tr>
+            </thead>
+
+            <tbody>
+              @for (item of filteredLanguages(); track item.id) {
+                <tr class="zl-row rl-row" [class.is-passive]="!isActive(item)" (click)="openEditModal(item)">
+                  <td>
+                    <span class="rl-role">
+                      <span class="rl-role-icon material-symbols-outlined" aria-hidden="true">translate</span>
+                      <span class="rl-role-text">
+                        <span class="rl-role-name">{{ item.name || '-' }}</span>
+                      </span>
+                    </span>
+                  </td>
+                  <td>
+                    <!-- Minimal anahtar: tıklayınca durum anında değişir (sunucu hatasında geri alınır) -->
+                    <button type="button" class="rl-toggle" role="switch"
+                      [class.is-on]="isActive(item)"
+                      [attr.aria-checked]="isActive(item)"
+                      [attr.aria-label]="item.name + ' dili ' + (isActive(item) ? 'aktif' : 'pasif')"
+                      [title]="isActive(item) ? 'Pasif yap' : 'Aktif yap'"
+                      (click)="toggleActive(item); $event.stopPropagation()">
+                      <span class="rl-toggle-track"><span class="rl-toggle-knob"></span></span>
+                      <span class="rl-toggle-label">{{ isActive(item) ? 'Aktif' : 'Pasif' }}</span>
+                    </button>
+                  </td>
+                  <td class="zl-center">
+                    <span class="rl-acts">
+                      <button type="button" class="zl-act" title="Güncelle"
+                        (click)="openEditModal(item); $event.stopPropagation()">
+                        <span class="material-symbols-outlined">edit</span>
+                      </button>
+                      <button type="button" class="zl-act rl-act-delete" title="Sil"
+                        (click)="delete(item); $event.stopPropagation()">
+                        <span class="material-symbols-outlined">delete</span>
+                      </button>
+                    </span>
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+
+    @if (!loading() && filteredLanguages().length) {
+      <div class="zl-footer">
+        <div class="zl-range">
+          Toplam <b>{{ filteredLanguages().length }}</b> dil gösteriliyor
         </div>
       </div>
-      <div class="modal-footer">
-        <button class="btn btn-secondary" [disabled]="saving()" (click)="closeModal()">İptal</button>
-        <button class="btn btn-primary" [disabled]="saving()" (click)="save()">
+    }
+  </section>
+</div>
+
+<!-- Ekle / Düzenle penceresi: Roller ile aynı -->
+@if (modalVisible()) {
+  <div class="modal-overlay" (click)="closeModal()">
+    <div class="modal-box zl-modal rl-modal" (click)="$event.stopPropagation()">
+      <div class="zl-modal-head">
+        <span class="st-card-icon">
+          <span class="material-symbols-outlined">{{ editingId() ? 'edit' : 'translate' }}</span>
+        </span>
+        <div>
+          <h4 class="st-card-title">{{ editingId() ? 'Dili Güncelle' : 'Yeni Dil Ekle' }}</h4>
+          <div class="st-card-sub">
+            {{ editingId() ? 'Dil adını, OCR desteğini ve durumunu düzenleyin' : 'Yeni dilin adını, OCR desteğini ve durumunu belirleyin' }}
+          </div>
+        </div>
+      </div>
+
+      <div class="zl-modal-body">
+        <label class="rl-label" for="languageNameInput">Dil Adı</label>
+        <div class="zl-search">
+          <span class="material-symbols-outlined">translate</span>
+          <input
+            id="languageNameInput"
+            type="text"
+            placeholder="Örn. Türkçe"
+            [(ngModel)]="form.name"
+            (keydown.enter)="save()" />
+        </div>
+
+        <button type="button" class="rl-toggle-row" (click)="form.ocrSupport = !form.ocrSupport">
+          <span class="rl-toggle-text">
+            <span class="rl-toggle-title d-block">OCR Desteği</span>
+            <span class="rl-toggle-sub d-block">Taranan evrakta metin okumaya (OCR) uygun dil</span>
+          </span>
+          <span class="rl-toggle" role="switch" [class.is-on]="form.ocrSupport" [attr.aria-checked]="form.ocrSupport">
+            <span class="rl-toggle-track"><span class="rl-toggle-knob"></span></span>
+          </span>
+        </button>
+
+        <button type="button" class="rl-toggle-row" (click)="form.isActive = !form.isActive">
+          <span class="rl-toggle-text">
+            <span class="rl-toggle-title d-block">Aktif</span>
+            <span class="rl-toggle-sub d-block">Evrak kaydında seçilebilir olup olmadığını belirler</span>
+          </span>
+          <span class="rl-toggle" role="switch" [class.is-on]="form.isActive" [attr.aria-checked]="form.isActive">
+            <span class="rl-toggle-track"><span class="rl-toggle-knob"></span></span>
+          </span>
+        </button>
+      </div>
+
+      <div class="zl-modal-foot">
+        <button type="button" class="zl-btn-ghost" [disabled]="saving()" (click)="closeModal()">İptal</button>
+        <button type="button" class="zl-btn-primary" [disabled]="saving()" (click)="save()">
           @if (saving()) {
-            <span class="spinner-border spinner-border-sm me-1"></span>
+            <span class="spinner-border"></span>
+          } @else {
+            <span class="material-symbols-outlined">save</span>
           }
           Kaydet
         </button>

@@ -1,0 +1,155 @@
+<app-generic pageTitle="Menü Yetkileri"
+  [breadcrumbs]="[{title: 'Menü Yetkileri', url: 'menu-yetkileri', icon: ''}]">
+</app-generic>
+
+<div class="mp-page" [class.has-savebar]="dirtyCount()">
+
+  @if (loaded() && !available()) {
+    <div class="mp-alert">
+      <span class="material-symbols-outlined">warning</span>
+      <span>Kayıtlı menü yetkileri okunamadı; değişiklikler kaydedilemez. Bu sürede koddaki yetkiler geçerlidir.</span>
+    </div>
+  }
+
+  @if (rolesLoading() || !loaded()) {
+    <div class="mp-state">
+      <span class="material-symbols-outlined mp-spin">progress_activity</span>Yükleniyor...
+    </div>
+  } @else if (rolesFailed()) {
+    <div class="mp-state is-error">
+      <span class="material-symbols-outlined">cloud_off</span>Roller alınamadı. Sayfayı yenileyip tekrar deneyin.
+    </div>
+  } @else {
+    <div class="mp-layout">
+
+      <!-- Sol: roller -->
+      <aside class="mp-roles" aria-label="Roller">
+        <div class="mp-roles-title">Rol seçin</div>
+        @for (role of roles(); track role) {
+          <button type="button" class="mp-role" [class.is-active]="selectedRole() === role"
+            [attr.aria-pressed]="selectedRole() === role" (click)="selectRole(role)">
+            <span class="mp-role-icon"><span class="material-symbols-outlined">{{ roleIcon(role) }}</span></span>
+            <span class="mp-role-text">
+              <span class="mp-role-name">{{ role }}</span>
+              <span class="mp-role-sub">{{ roleOnCount(role) }} / {{ totalMenus }} menü</span>
+            </span>
+            @if (roleDirtyCount(role)) {
+              <span class="mp-role-badge" title="Kaydedilmemiş değişiklik">{{ roleDirtyCount(role) }}</span>
+            }
+          </button>
+        }
+      </aside>
+
+      <!-- Sağ: seçili rolün menüleri -->
+      @if (selectedRole(); as role) {
+        <section class="mp-panel">
+          <header class="mp-panel-head">
+            <span class="mp-panel-icon"><span class="material-symbols-outlined">{{ roleIcon(role) }}</span></span>
+            <div class="mp-panel-text">
+              <h4 class="mp-panel-title">{{ role }}</h4>
+            </div>
+            <div class="mp-panel-tools">
+              <button type="button" class="mp-link" (click)="toggleAllOpen()">
+                <span class="material-symbols-outlined">{{ allOpen() ? 'unfold_less' : 'unfold_more' }}</span>
+                {{ allOpen() ? 'Tümünü daralt' : 'Tümünü genişlet' }}
+              </button>
+              <label class="mp-search">
+                <span class="material-symbols-outlined">search</span>
+                <input type="search" placeholder="Menü ara" aria-label="Menü ara"
+                  [value]="search()" (input)="search.set($any($event.target).value)" />
+              </label>
+              @if (roleChangedCount(role)) {
+                <button type="button" class="mp-btn" [disabled]="saving()" (click)="resetRole(role)"
+                  title="Bu rolün tüm menülerini varsayılana döndür">
+                  <span class="material-symbols-outlined">restart_alt</span>Varsayılana döndür
+                </button>
+              }
+            </div>
+          </header>
+
+          <div class="mp-accordion">
+          @for (group of visibleGroups(); track group.category) {
+            @let open = isOpen(group);
+            @let onCount = groupOnCount(group, role);
+            <div class="mp-group" [class.is-open]="open">
+              <div class="mp-group-head">
+                <button type="button" class="mp-group-toggle" [attr.aria-expanded]="open" (click)="toggleOpen(group)">
+                  <span class="mp-group-icon"><span class="material-symbols-outlined">{{ group.icon }}</span></span>
+                  <span class="mp-group-title">{{ group.label }}</span>
+                  <span class="mp-group-count">{{ onCount }} / {{ group.rows.length }} açık</span>
+                  @if (groupDirty(group, role)) {
+                    <span class="mp-group-dirty" title="Kaydedilmemiş değişiklik var"></span>
+                  }
+                  <span class="material-symbols-outlined mp-group-chevron">expand_more</span>
+                </button>
+                <!-- Kategorinin tümü: hepsi açıksa kapatır, değilse hepsini açar -->
+                <button type="button" role="switch" class="mp-switch"
+                  [class.is-on]="onCount === group.rows.length" [class.is-partial]="onCount > 0 && onCount < group.rows.length"
+                  [attr.aria-checked]="onCount === group.rows.length ? 'true' : onCount ? 'mixed' : 'false'"
+                  [attr.aria-label]="group.label + ' kategorisinin tümü'"
+                  [title]="onCount === group.rows.length ? 'Tümünü kapat' : 'Tümünü aç'"
+                  [disabled]="saving()" (click)="toggleGroup(group, role)">
+                  <span class="mp-switch-knob"></span>
+                </button>
+              </div>
+
+              <div class="mp-group-body">
+                <ul class="mp-items">
+                  @for (row of group.rows; track row.url) {
+                    @let on = isOn(row, role);
+                    <li class="mp-item" [class.is-on]="on" [class.is-dirty]="isDirty(row, role)">
+                      <span class="material-symbols-outlined mp-item-icon">{{ row.icon }}</span>
+                      <span class="mp-item-title">{{ row.title }}</span>
+                      @if (isDirty(row, role)) {
+                        <span class="mp-item-note is-dirty">Kaydedilmedi</span>
+                      } @else if (isChanged(row, role)) {
+                        <span class="mp-item-note" title="Koddaki varsayılandan farklı">Değiştirildi</span>
+                      }
+                      @if (isChanged(row, role)) {
+                        <button type="button" class="mp-item-reset" [disabled]="saving()"
+                          [title]="'Varsayılana döndür (' + (on ? 'kapalı' : 'açık') + ')'" (click)="resetCell(row, role)">
+                          <span class="material-symbols-outlined">undo</span>
+                        </button>
+                      }
+                      <button type="button" role="switch" class="mp-switch" [class.is-on]="on"
+                        [attr.aria-checked]="on" [attr.aria-label]="row.title + ' menüsü ' + role + ' rolünde'"
+                        [disabled]="saving()" (click)="toggle(row, role)">
+                        <span class="mp-switch-knob"></span>
+                      </button>
+                    </li>
+                  }
+                </ul>
+              </div>
+            </div>
+          } @empty {
+            <div class="mp-state">
+              <span class="material-symbols-outlined">search_off</span>"{{ search() }}" ile eşleşen menü yok
+            </div>
+          }
+          </div>
+        </section>
+      }
+    </div>
+  }
+
+  <!-- Kaydet çubuğu: yalnızca kaydedilmemiş değişiklik varken -->
+  @if (dirtyCount() || saveError()) {
+    <div class="mp-savebar" role="region" aria-label="Kaydedilmemiş değişiklikler">
+      @if (saveError(); as err) {
+        <span class="mp-savebar-text is-error"><span class="material-symbols-outlined">error</span>{{ err }}</span>
+      } @else {
+        <span class="mp-savebar-text">
+          <span class="material-symbols-outlined">edit_note</span>
+          <strong>{{ dirtyCount() }}</strong> kaydedilmemiş değişiklik
+        </span>
+      }
+      <div class="mp-savebar-tools">
+        <button type="button" class="mp-btn" [disabled]="saving()" (click)="discard()">Vazgeç</button>
+        <button type="button" class="mp-btn mp-btn-primary" [disabled]="saving() || !dirtyCount() || !available()" (click)="save()">
+          <span class="material-symbols-outlined" [class.mp-spin]="saving()">{{ saving() ? 'progress_activity' : 'save' }}</span>
+          {{ saving() ? 'Kaydediliyor...' : 'Kaydet' }}
+        </button>
+      </div>
+    </div>
+  }
+</div>

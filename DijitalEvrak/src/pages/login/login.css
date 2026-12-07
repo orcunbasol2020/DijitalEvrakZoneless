@@ -131,6 +131,7 @@
 /* Sadece dar ekranda görünür (sağ panel gizlenince markayı taşır) */
 .login-brand-mobile {
   display: none;
+  font-family: 'Manrope', 'Inter', sans-serif;
   flex-direction: column;
   align-items: center;
   line-height: 1.1;
@@ -531,6 +532,7 @@
    harf harf o genişliğe yayılır. Arka plan yok, yazılar doğrudan gradyan üstünde. */
 .login-right-brand {
   display: inline-flex;
+  font-family: 'Manrope', 'Inter', sans-serif;
   flex-direction: column;
   align-items: stretch;
   line-height: 1;

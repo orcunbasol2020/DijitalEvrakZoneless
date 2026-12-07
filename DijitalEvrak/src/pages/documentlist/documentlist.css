@@ -18,16 +18,6 @@
     padding-bottom: 12px;
 }
 
-.zl-hero.zl-hero-split.dl-hero .sp-hero-icon {
-    width: 37px;
-    height: 37px;
-    border-radius: 11px;
-}
-
-.zl-hero.zl-hero-split.dl-hero .sp-hero-icon .material-symbols-outlined {
-    font-size: 21px;
-}
-
 .zl-hero.zl-hero-split.dl-hero .sp-hero-title {
     margin: 0;
 }

@@ -23,7 +23,7 @@
     <div class="search-container hs" [class.is-open]="searchOpen()">
         <div class="hs-field">
             <span class="material-symbols-outlined hs-icon" aria-hidden="true">search</span>
-            <input #searchInput type="text" class="hs-input" placeholder="Evrak no veya konu ara…"
+            <input #searchInput type="text" class="hs-input" placeholder="Belge no veya konu ile arama"
                 [ngModel]="search()"
                 (ngModelChange)="onSearchInput($event)"
                 (focus)="onSearchFocus()"
@@ -43,8 +43,6 @@
                         (mousedown)="$event.preventDefault()" (click)="clearSearch()">
                         <span class="material-symbols-outlined">close</span>
                     </button>
-                } @else {
-                    <kbd class="hs-kbd" aria-hidden="true">Ctrl K</kbd>
                 }
             </span>
         </div>
@@ -316,28 +314,6 @@
                         </li>
                     }
                     <li>
-                        <button type="button" class="dropdown-item user-dropdown-item" (click)="photoEditorOpen.set(true)">
-                            <span class="user-dropdown-icon user-dropdown-icon-primary">
-                                <span class="material-symbols-outlined">photo_camera</span>
-                            </span>
-                            <span class="user-dropdown-item-text">
-                                <span class="user-dropdown-item-title">Profil Resmi</span>
-                                <span class="user-dropdown-item-sub">Resminizi yükleyin ya da değiştirin</span>
-                            </span>
-                        </button>
-                    </li>
-                    <li>
-                        <a class="dropdown-item user-dropdown-item" routerLink="/zimmetlerim" routerLinkActive="active">
-                            <span class="user-dropdown-icon user-dropdown-icon-info">
-                                <span class="material-symbols-outlined">assignment_ind</span>
-                            </span>
-                            <span class="user-dropdown-item-text">
-                                <span class="user-dropdown-item-title">Zimmetlerim</span>
-                                <span class="user-dropdown-item-sub">Üzerinizdeki evrakları yönetin</span>
-                            </span>
-                        </a>
-                    </li>
-                    <li>
                         <a class="dropdown-item user-dropdown-item" routerLink="/settings" routerLinkActive="active">
                             <span class="user-dropdown-icon user-dropdown-icon-secondary">
                                 <span class="material-symbols-outlined">settings</span>
@@ -345,6 +321,30 @@
                             <span class="user-dropdown-item-text">
                                 <span class="user-dropdown-item-title">Ayarlar</span>
                                 <span class="user-dropdown-item-sub">Hesap ve görünüm tercihleri</span>
+                            </span>
+                        </a>
+                    </li>
+                    <!-- Yardım: herkese açık (eskiden kenar menüdeki Yardım bölümüydü) -->
+                    <li><hr class="dropdown-divider"></li>
+                    <li>
+                        <a class="dropdown-item user-dropdown-item user-dropdown-item-help" routerLink="/support" routerLinkActive="active">
+                            <span class="user-dropdown-icon user-dropdown-icon-info">
+                                <span class="material-symbols-outlined">support_agent</span>
+                            </span>
+                            <span class="user-dropdown-item-text">
+                                <span class="user-dropdown-item-title">Destek</span>
+                                <span class="user-dropdown-item-sub">Sık sorulan sorular ve iletişim</span>
+                            </span>
+                        </a>
+                    </li>
+                    <li>
+                        <a class="dropdown-item user-dropdown-item user-dropdown-item-help" routerLink="/documents" routerLinkActive="active">
+                            <span class="user-dropdown-icon user-dropdown-icon-primary">
+                                <span class="material-symbols-outlined">menu_book</span>
+                            </span>
+                            <span class="user-dropdown-item-text">
+                                <span class="user-dropdown-item-title">Dokümanlar</span>
+                                <span class="user-dropdown-item-sub">Ekran ve kullanım kılavuzları</span>
                             </span>
                         </a>
                     </li>

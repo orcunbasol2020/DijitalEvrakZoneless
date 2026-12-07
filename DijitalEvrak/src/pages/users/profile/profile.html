@@ -5,24 +5,17 @@
 
 <div class="st-page">
   <!-- Üst kart: sayfa kimliği (kullanıcı bilgisi zaten sağ üst menüde ve sol menüde var) -->
-  <section class="sp-hero pf-hero">
+  <section class="sp-hero sp-hero-compact pf-hero">
     <div class="sp-hero-top">
       <span class="sp-hero-icon">
         <span class="material-symbols-outlined">verified_user</span>
       </span>
       <div>
         <h4 class="sp-hero-title">Yetkilerim</h4>
-        <div class="sp-hero-text">
-          Sistemde tanımlı roller ve hesabınızda hangilerinin aktif olduğunu buradan görebilirsiniz.
-        </div>
       </div>
     </div>
 
     <div class="pf-hero-side">
-      <span class="st-chip">
-        <span class="material-symbols-outlined">verified_user</span>
-        {{ activeRoleCount() }} / {{ data().length }} yetki
-      </span>
       @if (recentLogins()?.visible()) {
         <button type="button" class="st-chip pf-chip-btn" [class.is-warning]="recentLogins()?.hasFailure()"
           title="Son girişlerinize git" (click)="scrollToLogins()">

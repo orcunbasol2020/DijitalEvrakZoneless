@@ -1,0 +1,266 @@
+/* ============================================================
+   Dış Kurumlar sayfası
+   Kart iskeleti (st-*) settings.css'ten, arama kutusu (sp-search) support.css'ten,
+   başlık araçları (zl-*) zimmetlerim.css'ten gelir; burada yalnızca "ei-" sınıfları var.
+   ============================================================ */
+
+/* ---- Tür sekmeleri: seçim kartları ---- */
+.ei-tabs {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.ei-tab {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: #fff;
+    border: 1px solid #e7eaf0;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease, background-color 0.15s ease;
+}
+
+.ei-tab:hover {
+    border-color: #d5dbe5;
+    box-shadow: 0 8px 22px rgba(15, 23, 42, 0.06);
+    transform: translateY(-1px);
+}
+
+.ei-tab:focus-visible {
+    outline: 2px solid #0ea5e9;
+    outline-offset: 2px;
+}
+
+.ei-tab.is-active {
+    border-color: #7dd3fc;
+    background: #f0f9ff;
+    box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.12);
+}
+
+.ei-tab-icon {
+    flex: 0 0 auto;
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: #fff;
+    box-shadow: 0 6px 14px rgba(15, 23, 42, 0.12);
+}
+
+.ei-tab-icon .material-symbols-outlined {
+    font-size: 21px;
+}
+
+/* Tonlar sitenin petrol mavisi ailesinden; dilekçe sıcak amber ile ayrışır */
+.ei-tab-icon.is-mission  { background: linear-gradient(135deg, #0c4a6e, #0369a1); }
+.ei-tab-icon.is-public   { background: linear-gradient(135deg, #0284c7, #22d3ee); }
+.ei-tab-icon.is-intl     { background: linear-gradient(135deg, #0f766e, #14b8a6); }
+.ei-tab-icon.is-petition { background: linear-gradient(135deg, #d97706, #fbbf24); }
+
+.ei-tab-body {
+    flex: 1 1 auto;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    line-height: 1.25;
+}
+
+.ei-tab-label {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: #1e293b;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ei-tab-sub {
+    font-size: 11.5px;
+    color: #94a3b8;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.ei-tab-check {
+    flex: 0 0 auto;
+    font-size: 20px;
+    color: #cbd5e1;
+    transition: color 0.15s ease;
+}
+
+.ei-tab.is-active .ei-tab-check {
+    color: #0ea5e9;
+}
+
+/* ---- Liste kartı ---- */
+.ei-head {
+    flex-wrap: wrap;
+}
+
+.ei-head .zl-icon-btn.is-on {
+    color: #0369a1;
+    background: #e0f2fe;
+    border-color: #7dd3fc;
+}
+
+.ei-head .zl-icon-btn:disabled {
+    opacity: 0.45;
+    cursor: default;
+    pointer-events: none;
+}
+
+/* Bilgi notu: arama gerektiğinde / sonuç sınırlandığında kart başlığının altında */
+.ei-note {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    margin: 16px 18px;
+    padding: 14px 16px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #f8fafc 0%, #eef4fc 100%);
+    border: 1px solid #dbe3ef;
+    font-size: 13px;
+    color: #475569;
+}
+
+.ei-note b {
+    display: block;
+    margin-bottom: 2px;
+    color: #0c4a6e;
+}
+
+.ei-note .material-symbols-outlined {
+    flex: 0 0 auto;
+    font-size: 22px;
+    color: #0369a1;
+}
+
+.ei-note.is-info {
+    margin-bottom: 0;
+    padding: 10px 14px;
+    align-items: center;
+}
+
+/* Izgara kartın içinde: kendi çerçevesi, gölgesi ve köşe yuvarlaması yok */
+.ei-grid .flexi-grid-table-container,
+.ei-grid .flexi-grid-table-container-wrapper {
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+}
+
+/* Ad hücresi: türün ikonu küçük rozet olarak, ad yanında */
+.ei-name {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.ei-name-icon {
+    flex: 0 0 auto;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.ei-name-icon .material-symbols-outlined {
+    font-size: 16px;
+}
+
+.ei-name-icon.is-mission  { background: #e0f2fe; color: #0c4a6e; }
+.ei-name-icon.is-public   { background: #e0f7fd; color: #0284c7; }
+.ei-name-icon.is-intl     { background: #ccfbf1; color: #0f766e; }
+.ei-name-icon.is-petition { background: #fef3c7; color: #b45309; }
+
+.ei-name-text {
+    font-weight: 600;
+    color: #1e293b;
+}
+
+/* DETSİS numarası: eşit aralıklı rakamlarla hap */
+.ei-code {
+    display: inline-flex;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: #0369a1;
+    background: #f0f9ff;
+    border: 1px solid #bae6fd;
+}
+
+.ei-address {
+    font-size: 12.5px;
+    color: #475569;
+}
+
+.ei-muted {
+    color: #cbd5e1;
+}
+
+@media (max-width: 991.98px) {
+    .ei-tabs {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 575.98px) {
+    .ei-tabs {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* ---- Koyu tema ---- */
+[data-theme="dark"] .ei-tab {
+    background: var(--bs-body-bg);
+    border-color: rgba(148, 163, 184, 0.2);
+}
+
+[data-theme="dark"] .ei-tab.is-active {
+    background: rgba(14, 165, 233, 0.12);
+    border-color: rgba(125, 211, 252, 0.4);
+}
+
+[data-theme="dark"] .ei-tab-label,
+[data-theme="dark"] .ei-name-text {
+    color: #e2e8f0;
+}
+
+[data-theme="dark"] .ei-head .zl-icon-btn.is-on {
+    color: #7dd3fc;
+    background: rgba(14, 165, 233, 0.16);
+    border-color: rgba(125, 211, 252, 0.4);
+}
+
+[data-theme="dark"] .ei-note {
+    background: rgba(148, 163, 184, 0.08);
+    border-color: rgba(148, 163, 184, 0.2);
+    color: #cbd5e1;
+}
+
+[data-theme="dark"] .ei-note b {
+    color: #7dd3fc;
+}
+
+[data-theme="dark"] .ei-code {
+    color: #7dd3fc;
+    background: rgba(14, 165, 233, 0.12);
+    border-color: rgba(125, 211, 252, 0.3);
+}
+
+[data-theme="dark"] .ei-address {
+    color: #cbd5e1;
+}
