@@ -108,7 +108,7 @@ export default class Documents {
       category: 'Gelen Evrak'
     },
     {
-      title: 'Aktarım Takip',
+      title: 'Dijitalleştirme Takip',
       description: 'Tarama, OCR, kayıt ve Atlas EBYS aktarım sürecini uçtan uca izleyin.',
       icon: 'cloud_sync',
       url: '/dijitallestirme-takip',

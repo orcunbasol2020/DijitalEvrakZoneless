@@ -450,9 +450,14 @@ export default class Scanlist {
   constructor() {
     // Gelen Evrak Paneli'nin "Bugün Gelen" kartından gelindiğinde: bugün kaydedilen tüm evraklar
     // (kuyruk fark etmeksizin). Kullanıcının saklanan kuyruk seçimi değiştirilmez.
-    if (inject(ActivatedRoute).snapshot.queryParamMap.get('filtre') === 'bugun-gelen') {
+    const filtre = inject(ActivatedRoute).snapshot.queryParamMap.get('filtre');
+    if (filtre === 'bugun-gelen') {
       this.activeQueue.set('all');
       this.todayOnly.set(true);
+    } else if (filtre === 'aktarilmadi') {
+      // Panelin "Atlas'a aktarılmadı" uyarısından: Yayınlanan kuyruğunda yalnızca aktarımı hatalı olanlar
+      this.activeQueue.set('published');
+      this.publishFilter.set('failed');
     }
     this.loadDocuments();
     // Nereden (dış kurum) adı satırda ve aramada kullanıldığından listeler baştan çekilir

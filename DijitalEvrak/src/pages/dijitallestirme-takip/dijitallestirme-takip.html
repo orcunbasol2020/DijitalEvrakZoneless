@@ -1,140 +1,88 @@
-<app-generic pageTitle="Aktarım Takip"
-    [breadcrumbs]="[{title: 'Aktarım Takip', url: 'dijitallestirme-takip', icon:''}]" />
+<app-generic pageTitle="Dijitalleştirme Takip"
+    [breadcrumbs]="[{title: 'Dijitalleştirme Takip', url: 'dijitallestirme-takip', icon:''}]" />
 
 <div class="dt-page">
 
-<!-- Karşılama şeridi: Kontrol Paneli ile aynı mavi gradyan -->
-<section class="ad-hero dt-hero">
-    <div class="ad-hero-glow ad-hero-glow-a"></div>
-    <div class="ad-hero-glow ad-hero-glow-b"></div>
-
-    <div class="ad-hero-text">
-        <div class="ad-hero-kicker">
-            <span class="material-symbols-outlined">cloud_sync</span>
-            Aktarım Takip
-        </div>
-    </div>
-
-    <div class="ad-hero-actions">
-        <!-- Filtreler kapalı açılır; varsayılandan farklı filtre varsa sayısı rozetle görünür -->
-        <button type="button" class="ad-hero-btn dt-filter-toggle" [class.is-open]="filtersOpen()"
-            [attr.aria-expanded]="filtersOpen()" aria-controls="dt-filters" (click)="toggleFilters()">
-            <span class="material-symbols-outlined">{{ filtersOpen() ? 'filter_list_off' : 'filter_list' }}</span>
-            Filtrele
-            @if (activeFilterCount(); as n) {
-                <span class="dt-filter-count">{{ n }}</span>
+<!-- Liste kartı: üst çubukta durum sekmeleri (sayılı), her zaman açık arama, Filtrele ve Yenile.
+     Sayfa adı üst çubukta (app-generic) zaten yazdığı için burada başlık tekrarlanmaz. -->
+<div class="card premium-card orders-card dt-card">
+    <div class="dt-toolbar">
+        <!-- Durum sekmeleri: filtrelerden bağımsız sayılar; her tarama tam bir gruba düşer -->
+        <div class="dt-tabs" role="tablist" aria-label="Durum">
+            @for (g of groups; track g.key) {
+                <button type="button" role="tab" class="dt-tab" [class.is-active]="groupFilter() === g.key"
+                    [class.has-alert]="g.key === 'error' && statsLoaded() && statCount('error') > 0"
+                    [attr.aria-selected]="groupFilter() === g.key" (click)="setGroup(g.key)">
+                    {{ g.label }}
+                    <span class="dt-tab-count">{{ statsLoaded() ? statCount(g.key) : '–' }}</span>
+                </button>
             }
-        </button>
-        <button type="button" class="ad-hero-btn ad-hero-btn-icon" title="Güncel verileri getir" aria-label="Yenile"
-            [class.is-spinning]="loading() || statsResource.isLoading()" [disabled]="loading()" (click)="refresh()">
-            <span class="material-symbols-outlined">refresh</span>
-        </button>
-    </div>
-</section>
-
-<!-- Özet kartları: filtrelerden bağımsız; her tarama tam bir gruba düşer, tıklanınca liste o gruba göre süzülür.
-     Ekran Bekleyenler ile açılır; tüm taramalar en sağdaki Tümü kartında. -->
-<div class="ad-stats dt-stats">
-    @for (g of groups; track g.key) {
-        <button type="button" class="ad-stat" [class]="'dt-stat-' + g.key" [class.is-selected]="groupFilter() === g.key"
-            [attr.aria-pressed]="groupFilter() === g.key" (click)="setGroup(g.key)">
-            <div class="ad-stat-body">
-                <div class="ad-stat-label">{{ g.label.toLocaleUpperCase('tr') }}</div>
-                <div class="ad-stat-value">{{ statsLoaded() ? statCount(g.key) : '—' }}</div>
-            </div>
-            <span class="ad-stat-icon"><span class="material-symbols-outlined">{{ g.icon }}</span></span>
-        </button>
-    }
-
-    <button type="button" class="ad-stat" [class.is-selected]="groupFilter() === ''"
-        [attr.aria-pressed]="groupFilter() === ''" (click)="setGroup('')">
-        <div class="ad-stat-body">
-            <div class="ad-stat-label">TÜMÜ</div>
-            <div class="ad-stat-value">{{ statsLoaded() ? stats().total : '—' }}</div>
+            <button type="button" role="tab" class="dt-tab" [class.is-active]="groupFilter() === ''"
+                [attr.aria-selected]="groupFilter() === ''" (click)="setGroup('')">
+                Tümü
+                <span class="dt-tab-count">{{ statsLoaded() ? stats().total : '–' }}</span>
+            </button>
         </div>
-        <span class="ad-stat-icon"><span class="material-symbols-outlined">description</span></span>
-    </button>
-</div>
 
-<!-- Filtreler: sunucuda uygulanır; başlıktaki Filtrele ile açılır / kapanır, kapalı başlar -->
-@if (filtersOpen()) {
-<div id="dt-filters" class="card premium-card dt-filter-card mb-3">
-    <div class="card-body">
-        <div class="row g-3 align-items-end">
-
-            <div class="col-xl-4 col-md-6">
-                <label class="form-label" for="dt-search">ARA</label>
-                <div class="input-group">
-                    <span class="input-group-text bg-white">
-                        <span class="material-symbols-outlined dt-input-icon">search</span>
-                    </span>
-                    <input id="dt-search" type="search" class="form-control" autocomplete="off"
-                        placeholder="Evrak no, dosya adı veya konu"
-                        [ngModel]="searchInput()" (ngModelChange)="setSearch($event)">
-                    @if (searchInput()) {
-                        <button type="button" class="btn btn-outline-secondary" title="Aramayı temizle" (click)="clearSearch()">
-                            <span class="material-symbols-outlined dt-input-icon">close</span>
-                        </button>
-                    }
-                </div>
+        <div class="dt-tools">
+            <!-- En çok kullanılan süzgeç: her zaman açık -->
+            <div class="dt-search">
+                <span class="material-symbols-outlined">search</span>
+                <input type="search" autocomplete="off" placeholder="Evrak no, dosya adı veya konu"
+                    aria-label="Ara" [ngModel]="searchInput()" (ngModelChange)="setSearch($event)">
+                @if (searchInput()) {
+                    <button type="button" class="dt-search-clear" title="Aramayı temizle" (click)="clearSearch()">
+                        <span class="material-symbols-outlined">close</span>
+                    </button>
+                }
             </div>
+            <!-- Kaynak ve tarih panelde; seçili olanların sayısı rozette -->
+            <button type="button" class="dt-tool-btn" [class.is-open]="filtersOpen()"
+                [attr.aria-expanded]="filtersOpen()" aria-controls="dt-filters" (click)="toggleFilters()">
+                <span class="material-symbols-outlined">tune</span>
+                Filtrele
+                @if (activeFilterCount(); as n) {
+                    <span class="dt-filter-count">{{ n }}</span>
+                }
+            </button>
+            <button type="button" class="dt-tool-btn is-icon" title="Güncel verileri getir" aria-label="Yenile"
+                [disabled]="loading()" (click)="refresh()">
+                <span class="material-symbols-outlined" [class.spin]="loading() || statsResource.isLoading()">refresh</span>
+            </button>
+        </div>
+    </div>
 
-            <div class="col-xl-2 col-md-6">
-                <label class="form-label" for="dt-group">DURUM</label>
-                <select id="dt-group" class="form-select" [ngModel]="groupFilter()" (ngModelChange)="setGroup($event)">
-                    <option value="">Tümü</option>
-                    @for (g of groups; track g.key) {
-                        <option [value]="g.key">{{ g.label }}</option>
-                    }
-                </select>
-            </div>
-
-            <div class="col-xl-2 col-md-6">
-                <label class="form-label" for="dt-source">KAYNAK</label>
-                <select id="dt-source" class="form-select" [ngModel]="sourceFilter()" (ngModelChange)="setSource($event)">
+    <!-- Filtreler: sunucuda uygulanır; Filtrele ile açılır / kapanır, kapalı başlar -->
+    @if (filtersOpen()) {
+        <div id="dt-filters" class="dt-filters">
+            <label class="dt-filter">
+                <span class="dt-filter-label">Kaynak</span>
+                <select class="form-select form-select-sm" [ngModel]="sourceFilter()" (ngModelChange)="setSource($event)">
                     <option value="">Tümü</option>
                     <option value="evrak">Evrak</option>
                     <option value="nota">Nota</option>
                 </select>
-            </div>
-
-            <div class="col-xl-4 col-md-6">
-                <label class="form-label" for="dt-start">TARAMA TARİHİ</label>
-                <div class="input-group">
-                    <input id="dt-start" type="date" class="form-control" aria-label="Başlangıç tarihi"
+            </label>
+            <div class="dt-filter">
+                <span class="dt-filter-label">Tarama tarihi</span>
+                <div class="dt-date-range">
+                    <input type="date" class="form-control form-control-sm" aria-label="Başlangıç tarihi"
                         [max]="endDate() || today" [ngModel]="startDate()" (ngModelChange)="setStartDate($event)">
-                    <span class="input-group-text bg-white">–</span>
-                    <input type="date" class="form-control" aria-label="Bitiş tarihi"
+                    <span>–</span>
+                    <input type="date" class="form-control form-control-sm" aria-label="Bitiş tarihi"
                         [min]="startDate()" [max]="today" [ngModel]="endDate()" (ngModelChange)="setEndDate($event)">
-                    <button type="button" class="btn btn-outline-secondary" title="Filtreleri temizle"
-                        aria-label="Filtreleri temizle" [disabled]="!isFiltering()" (click)="clearFilters()">
-                        <span class="material-symbols-outlined dt-input-icon">filter_alt_off</span>
-                    </button>
                 </div>
             </div>
-
+            <button type="button" class="dt-link-btn" [disabled]="!isFiltering()" (click)="clearFilters()">
+                Filtreleri temizle
+            </button>
+            @if (rangeError(); as msg) {
+                <div class="dt-range-error" role="alert">
+                    <span class="material-symbols-outlined">warning</span>{{ msg }}
+                </div>
+            }
         </div>
-
-        @if (rangeError(); as msg) {
-            <div class="dt-range-error" role="alert">
-                <span class="material-symbols-outlined">warning</span>{{ msg }}
-            </div>
-        }
-    </div>
-</div>
-}
-
-<!-- Süreç listesi -->
-<div class="card premium-card orders-card">
-    <div class="card-header dashboard-header ad-head">
-        <span class="ad-head-icon"><span class="material-symbols-outlined">timeline</span></span>
-        <div class="ad-head-text">
-            <h5 class="ad-head-title">Belge Süreç Listesi</h5>
-        </div>
-        @if (result.hasValue()) {
-            <span class="ad-period">{{ totalCount() }} kayıt</span>
-        }
-    </div>
+    }
 
     <div class="card-body p-0 position-relative">
 
@@ -171,58 +119,38 @@
                 }
             </div>
         } @else if (rows().length) {
-            <div class="table-responsive">
+            <div class="table-responsive" (scroll)="hideStepTip()">
                 <table class="table table-hover mb-0 align-middle zimmet-table dt-table">
                     <thead class="table-light">
                         <tr>
+                            <!-- Evrak no ilk sütun: personel evrakı numarasıyla arar; konu altında -->
+                            <th class="sortable-th" [attr.aria-sort]="ariaSort('documentNumber')" (click)="toggleSort('documentNumber')">
+                                Evrak No
+                                <span class="material-symbols-outlined sort-icon" [class.active]="sortBy() === 'documentNumber'">{{ sortIcon('documentNumber') }}</span>
+                            </th>
                             <th class="sortable-th" [attr.aria-sort]="ariaSort('documentName')" (click)="toggleSort('documentName')">
-                                Belge
+                                Taranan Evrak Adı
                                 <span class="material-symbols-outlined sort-icon" [class.active]="sortBy() === 'documentName'">{{ sortIcon('documentName') }}</span>
                             </th>
                             <th class="sortable-th" [attr.aria-sort]="ariaSort('source')" (click)="toggleSort('source')">
                                 Tür
                                 <span class="material-symbols-outlined sort-icon" [class.active]="sortBy() === 'source'">{{ sortIcon('source') }}</span>
                             </th>
-                            <th class="sortable-th" [attr.aria-sort]="ariaSort('documentNumber')" (click)="toggleSort('documentNumber')">
-                                Evrak No
-                                <span class="material-symbols-outlined sort-icon" [class.active]="sortBy() === 'documentNumber'">{{ sortIcon('documentNumber') }}</span>
-                            </th>
                             <th>Süreç</th>
                             <th class="sortable-th" [attr.aria-sort]="ariaSort('status')" (click)="toggleSort('status')">
                                 Durum
                                 <span class="material-symbols-outlined sort-icon" [class.active]="sortBy() === 'status'">{{ sortIcon('status') }}</span>
-                            </th>
-                            <th class="sortable-th" [attr.aria-sort]="ariaSort('scannedAt')" (click)="toggleSort('scannedAt')">
-                                Tarama
-                                <span class="material-symbols-outlined sort-icon" [class.active]="sortBy() === 'scannedAt'">{{ sortIcon('scannedAt') }}</span>
                             </th>
                             <th class="text-end"><span class="visually-hidden">İşlem</span></th>
                         </tr>
                     </thead>
 
                     <tbody>
-                        @for (row of rows(); track row.scannedDocumentId; let odd = $odd) {
+                        @for (row of rows(); track row.scannedDocumentId) {
                             @let open = expandedId() === row.scannedDocumentId;
-                            <tr class="clickable-row" [class.dt-row-alt]="odd" [class.is-open]="open" (click)="toggleDetail(row.scannedDocumentId)">
-                                <td class="dt-col-doc">
-                                    <div class="dt-doc">
-                                        <div class="dt-doc-text">
-                                            <div class="dt-doc-name" [title]="row.documentName ?? ''">{{ displayName(row) }}</div>
-                                            @if (row.subject) {
-                                                <div class="dt-doc-meta">
-                                                    <span class="dt-doc-subject" [title]="row.subject">{{ row.subject }}</span>
-                                                </div>
-                                            }
-                                        </div>
-                                    </div>
-                                </td>
-
-                                <td class="dt-col-source">
-                                    <span class="badge rounded-pill dt-type-badge" [class.is-nota]="row.source === 'nota'">{{ sourceLabel[row.source] || row.source }}</span>
-                                </td>
-
+                            <tr class="clickable-row" [class.is-open]="open" (click)="toggleDetail(row.scannedDocumentId)">
                                 <td class="dt-col-number">
-                                    <!-- Bağlanmış evrak Evrak Kayıt'ta; havuzdaki tarama (numara ya da Manuel eşleştir) Taranmış Evraklar'da açılır -->
+                                    <!-- Bağlanmış evrak Evrak Kayıt'ta; havuzdaki tarama (numara ya da Manuel eşleştir) Taranmış Evraklar'da açılır. Konu altında. -->
                                     @let number = numberText(row);
                                     @if (row.incomingDocumentId && row.documentNumber) {
                                         <button type="button" class="dt-number-link" title="Evrak Kayıt'ta aç"
@@ -234,7 +162,7 @@
                                         <span class="dt-number">{{ number }}</span>
                                     } @else if (canOpenInPool(row)) {
                                         <button type="button" class="dt-match-btn"
-                                            title="Taranmış Evraklar'da aç ve evrak numarasıyla eşleştir"
+                                            [title]="(row.steps.qrRead.status === 'warning' ? 'QR okunamadı. ' : '') + 'Taranmış Evraklar\'da aç ve evrak numarasıyla eşleştir'"
                                             (click)="openInPool(row, $event)">
                                             <span class="material-symbols-outlined">add_link</span>
                                             Manuel eşleştir
@@ -243,19 +171,35 @@
                                     } @else {
                                         <span class="text-muted">—</span>
                                     }
+                                    @if (row.subject) {
+                                        <div class="dt-doc-subject dt-number-subject" [title]="row.subject">{{ row.subject }}</div>
+                                    }
+                                </td>
+
+                                <td class="dt-col-doc">
+                                    <div class="dt-doc">
+                                        <div class="dt-doc-text">
+                                            <div class="dt-doc-name" [title]="row.documentName ?? ''">{{ displayName(row) }}</div>
+                                        </div>
+                                    </div>
+                                </td>
+
+                                <td class="dt-col-source">
+                                    <span class="badge rounded-pill dt-type-badge" [class.is-nota]="row.source === 'nota'">{{ sourceLabel[row.source] || row.source }}</span>
                                 </td>
 
                                 <td>
                                     <ol class="dt-steps" [attr.aria-label]="'Süreç: ' + currentStageLabel(row)">
-                                        @for (s of stages; track s.key; let last = $last) {
+                                        @for (s of stages; track s.key; let last = $last; let i = $index) {
                                             @let view = stepView(row, s.key);
-                                            <li class="dt-step" [class]="'is-' + view" [title]="stepTooltip(row, s)">
+                                            <!-- Her aşama kendi simgesiyle; durum renkle anlatılır. Bulunulan aşama halkalı, süren aşama nabız atar.
+                                                 Üzerine gelince bilgi kartı (showStepTip) açılır. -->
+                                            <li class="dt-step" [class]="'is-' + view" [class.is-current]="row.currentStage === s.key"
+                                                tabindex="0"
+                                                (mouseenter)="showStepTip($event, row, i)" (mouseleave)="hideStepTip()"
+                                                (focus)="showStepTip($event, row, i)" (blur)="hideStepTip()">
                                                 <span class="dt-step-dot">
-                                                    @if (view === 'pending') {
-                                                        <span class="material-symbols-outlined">{{ s.icon }}</span>
-                                                    } @else {
-                                                        <span class="material-symbols-outlined" [class.spin]="view === 'processing'">{{ stepStatusIcon[view] }}</span>
-                                                    }
+                                                    <span class="material-symbols-outlined">{{ view === 'error' ? 'priority_high' : s.icon }}</span>
                                                 </span>
                                                 <span class="visually-hidden">{{ stepTooltip(row, s) }}</span>
                                                 @if (!last) {
@@ -268,31 +212,29 @@
 
                                 <td>
                                     @let badge = statusBadge(row);
-                                    <span class="badge rounded-pill process-status-badge" [class]="'process-status-' + badge.tone">
-                                        <span class="material-symbols-outlined align-middle" [class.spin]="badge.spin">{{ badge.icon }}</span>
+                                    <!-- Bekleyen durumlarda ipucu bu aşamada kaç gündür / saattir beklendiğini söyler -->
+                                    <span class="badge rounded-pill process-status-badge" [class]="'process-status-' + badge.tone"
+                                        [attr.title]="waitingTooltip(row)">
+                                        <!-- Sade: yalnızca metin (simge ve renk yok) -->
                                         {{ badge.label }}
                                     </span>
-                                    @if (badge.sub) {
+                                    <!-- Hatalı: kısa neden (iki satır), tıklanınca Hata Detayı -->
+                                    @if (errorText(row); as err) {
+                                        <button type="button" class="dt-error-snippet" [title]="'Hatanın tamamını göster: ' + err"
+                                            (click)="openErrorDetail(row, $event)">{{ err }}</button>
+                                    } @else if (badge.sub) {
                                         <div class="dt-stage-now">{{ badge.sub }}</div>
                                     }
                                 </td>
 
-                                <td class="dt-col-date">
-                                    @if (row.steps.scanned.date) {
-                                        <div>{{ row.steps.scanned.date | date: 'dd.MM.yyyy' }}</div>
-                                        <div class="dt-time">{{ row.steps.scanned.date | date: 'HH:mm' }}</div>
-                                    } @else {
-                                        <span class="text-muted">—</span>
-                                    }
-                                </td>
-
                                 <td class="text-end dt-col-actions">
-                                    @if (row.canRetryAtlasTransfer) {
+                                    <!-- Hatalı satırda önce neden görülür; Yeniden Dene Hata Detayı penceresinde -->
+                                    @if (groupOf(row) === 'error' && row.incomingDocumentId) {
                                         <button type="button" class="btn btn-sm btn-outline-danger dt-retry"
-                                            [disabled]="isRetrying(row)" (click)="retry(row, $event)"
-                                            title="Atlas aktarımını yeniden sıraya al">
-                                            <span class="material-symbols-outlined dt-btn-icon" [class.spin]="isRetrying(row)">restart_alt</span>
-                                            Yeniden dene
+                                            (click)="openErrorDetail(row, $event)"
+                                            title="Hatanın nedenini gör; düzeltildiyse oradan yeniden sıraya al">
+                                            <span class="material-symbols-outlined dt-btn-icon">report</span>
+                                            Hata Detayı
                                         </button>
                                     }
                                     <button type="button" class="btn btn-sm btn-light dt-toggle"
@@ -305,7 +247,7 @@
 
                             @if (open) {
                                 <tr class="detail-row">
-                                    <td colspan="7">
+                                    <td colspan="6">
                                         <!-- Ayrıntı: başlık (ad, ilerleme, eylemler) · aşama çizelgesi · bilgiler -->
                                         <div class="dt-dv" (click)="$event.stopPropagation()">
                                             <div class="dt-dv-card">
@@ -340,10 +282,10 @@
                                                                 Aktarım detayı
                                                             </button>
                                                         }
-                                                        @if (row.canRetryAtlasTransfer) {
-                                                            <button type="button" class="dt-dv-btn is-danger" [disabled]="isRetrying(row)" (click)="retry(row, $event)">
-                                                                <span class="material-symbols-outlined" [class.spin]="isRetrying(row)">restart_alt</span>
-                                                                Yeniden dene
+                                                        @if (groupOf(row) === 'error' && row.incomingDocumentId) {
+                                                            <button type="button" class="dt-dv-btn is-danger" (click)="openErrorDetail(row, $event)">
+                                                                <span class="material-symbols-outlined">report</span>
+                                                                Hata Detayı
                                                             </button>
                                                         }
                                                     </div>
@@ -407,6 +349,47 @@
         <div class="card-footer d-flex justify-content-between align-items-center flex-wrap gap-2">
             <div class="d-flex align-items-center gap-2 text-muted small">
                 <span>{{ totalCount() }} kayıttan {{ pageRangeStart() }}–{{ pageRangeEnd() }} arası</span>
+                <!-- Liste 30 sn'de bir kendiliğinden yenilenir -->
+                @if (lastUpdated(); as at) {
+                    <span class="dt-updated" title="Liste 30 saniyede bir kendiliğinden yenilenir">· Son güncelleme {{ at | date:'HH:mm:ss' }}</span>
+                }
+            </div>
+
+            <!-- Sağda: sayfa numaraları, en sağda sayfa boyutu -->
+            <div class="d-flex align-items-center gap-3 ms-auto">
+                @if (totalPages() > 1) {
+                    <nav aria-label="Sayfalama">
+                        <ul class="pagination pagination-sm mb-0">
+                            <li class="page-item" [class.disabled]="currentPage() === 1">
+                                <button type="button" class="page-link" aria-label="Önceki sayfa" (click)="goToPage(currentPage() - 1)">
+                                    <span class="material-symbols-outlined dt-btn-icon">chevron_left</span>
+                                </button>
+                            </li>
+                            @if (pageNumbers()[0] > 1) {
+                                <li class="page-item"><button type="button" class="page-link" (click)="goToPage(1)">1</button></li>
+                            }
+                            @if (pageNumbers()[0] > 2) {
+                                <li class="page-item disabled"><span class="page-link">…</span></li>
+                            }
+                            @for (p of pageNumbers(); track p) {
+                                <li class="page-item" [class.active]="p === currentPage()">
+                                    <button type="button" class="page-link" [attr.aria-current]="p === currentPage() ? 'page' : null" (click)="goToPage(p)">{{ p }}</button>
+                                </li>
+                            }
+                            @if (pageNumbers()[pageNumbers().length - 1] < totalPages() - 1) {
+                                <li class="page-item disabled"><span class="page-link">…</span></li>
+                            }
+                            @if (pageNumbers()[pageNumbers().length - 1] < totalPages()) {
+                                <li class="page-item"><button type="button" class="page-link" (click)="goToPage(totalPages())">{{ totalPages() }}</button></li>
+                            }
+                            <li class="page-item" [class.disabled]="currentPage() === totalPages()">
+                                <button type="button" class="page-link" aria-label="Sonraki sayfa" (click)="goToPage(currentPage() + 1)">
+                                    <span class="material-symbols-outlined dt-btn-icon">chevron_right</span>
+                                </button>
+                            </li>
+                        </ul>
+                    </nav>
+                }
                 <select class="form-select form-select-sm dt-page-size" aria-label="Sayfa başına kayıt"
                     [ngModel]="pageSize()" (ngModelChange)="setPageSize($event)">
                     @for (n of pageSizeOptions; track n) {
@@ -414,40 +397,6 @@
                     }
                 </select>
             </div>
-
-            @if (totalPages() > 1) {
-                <nav aria-label="Sayfalama">
-                    <ul class="pagination pagination-sm mb-0">
-                        <li class="page-item" [class.disabled]="currentPage() === 1">
-                            <button type="button" class="page-link" aria-label="Önceki sayfa" (click)="goToPage(currentPage() - 1)">
-                                <span class="material-symbols-outlined dt-btn-icon">chevron_left</span>
-                            </button>
-                        </li>
-                        @if (pageNumbers()[0] > 1) {
-                            <li class="page-item"><button type="button" class="page-link" (click)="goToPage(1)">1</button></li>
-                        }
-                        @if (pageNumbers()[0] > 2) {
-                            <li class="page-item disabled"><span class="page-link">…</span></li>
-                        }
-                        @for (p of pageNumbers(); track p) {
-                            <li class="page-item" [class.active]="p === currentPage()">
-                                <button type="button" class="page-link" [attr.aria-current]="p === currentPage() ? 'page' : null" (click)="goToPage(p)">{{ p }}</button>
-                            </li>
-                        }
-                        @if (pageNumbers()[pageNumbers().length - 1] < totalPages() - 1) {
-                            <li class="page-item disabled"><span class="page-link">…</span></li>
-                        }
-                        @if (pageNumbers()[pageNumbers().length - 1] < totalPages()) {
-                            <li class="page-item"><button type="button" class="page-link" (click)="goToPage(totalPages())">{{ totalPages() }}</button></li>
-                        }
-                        <li class="page-item" [class.disabled]="currentPage() === totalPages()">
-                            <button type="button" class="page-link" aria-label="Sonraki sayfa" (click)="goToPage(currentPage() + 1)">
-                                <span class="material-symbols-outlined dt-btn-icon">chevron_right</span>
-                            </button>
-                        </li>
-                    </ul>
-                </nav>
-            }
         </div>
     }
 </div>
@@ -455,26 +404,87 @@
 </div>
 
 <!-- Evrakın Atlas aktarım detayı: Atlas Aktarım sayfasındaki bileşen -->
-@if (atlasDetailId(); as docId) {
+@if (atlasModal(); as m) {
     <div class="modal-overlay" (click)="closeAtlasDetail()">
         <div class="modal-box ship-modal dt-modal" role="dialog" aria-modal="true" aria-labelledby="dt-atlas-title"
             (click)="$event.stopPropagation()">
             <div class="ship-head">
-                <span class="ship-head-icon"><span class="material-symbols-outlined">package_2</span></span>
+                <span class="ship-head-icon"><span class="material-symbols-outlined">{{ m.view === 'errors' ? 'report' : 'package_2' }}</span></span>
                 <div class="ship-head-text">
-                    <h5 id="dt-atlas-title" class="ship-head-title">Evrak Aktarım Detayı</h5>
-                    <div class="ship-head-sub">EYP paketleri ve gönderim denemeleri</div>
+                    <h5 id="dt-atlas-title" class="ship-head-title">{{ m.view === 'errors' ? 'Hata Detayı' : 'Evrak Aktarım Detayı' }}</h5>
+                    <div class="ship-head-sub">
+                        {{ m.row.documentNumber || '' }}{{ m.row.documentNumber && m.row.subject ? ' · ' : '' }}{{ m.row.subject || '' }}
+                    </div>
                 </div>
                 <button type="button" class="ship-close" title="Kapat" (click)="closeAtlasDetail()">
                     <span class="material-symbols-outlined">close</span>
                 </button>
             </div>
+            <!-- Görünüm seçici: hatanın tam metni ya da paketler / denemeler -->
+            <div class="dt-modal-tabs" role="tablist">
+                <button type="button" role="tab" class="dt-modal-tab" [class.is-active]="m.view === 'errors'"
+                    [attr.aria-selected]="m.view === 'errors'" (click)="setAtlasView('errors')">
+                    <span class="material-symbols-outlined">report</span>
+                    Hata Detayı
+                </button>
+                <button type="button" role="tab" class="dt-modal-tab" [class.is-active]="m.view === 'transfer'"
+                    [attr.aria-selected]="m.view === 'transfer'" (click)="setAtlasView('transfer')">
+                    <span class="material-symbols-outlined">package_2</span>
+                    Aktarım Detayı
+                </button>
+            </div>
             <div class="ship-body">
-                <app-atlas-transfer-detail [documentId]="docId" [editLink]="true" (changed)="afterAtlasChanged()" />
+                @if (m.view === 'errors') {
+                    <app-atlas-error-detail [documentId]="m.row.incomingDocumentId" />
+                } @else {
+                    <app-atlas-transfer-detail [documentId]="m.row.incomingDocumentId" [editLink]="true" [showHeader]="false"
+                        (changed)="afterAtlasChanged()" />
+                }
             </div>
             <div class="ship-foot">
+                @if (m.row.documentNumber) {
+                    <button type="button" class="btn btn-outline-secondary me-auto" (click)="openRegistration(m.row, $event)"
+                        title="Eksik bilgiyi düzeltmek için evrakı Evrak Kayıt'ta aç">
+                        <span class="material-symbols-outlined dt-btn-icon">edit_document</span>
+                        Evrak Kayıt'ta aç
+                    </button>
+                }
+                <!-- Aktarım Detayı görünümünde bileşenin kendi Yeniden Dene düğmesi var -->
+                @if (m.view === 'errors' && m.row.canRetryAtlasTransfer) {
+                    <button type="button" class="btn btn-danger" [disabled]="isRetrying(m.row)" (click)="retryFromModal()"
+                        title="Neden giderildiyse evrak güncel bilgileriyle yeni bir paketle yeniden sıraya alınır">
+                        <span class="material-symbols-outlined dt-btn-icon" [class.spin]="isRetrying(m.row)">restart_alt</span>
+                        Yeniden Dene
+                    </button>
+                }
                 <button type="button" class="btn btn-secondary" (click)="closeAtlasDetail()">Kapat</button>
             </div>
         </div>
+    </div>
+}
+
+<!-- Süreç bilgi kartı: tablo kaydırılabilir kutuda olduğu için sabit konumlu tek kart (kesilmesin) -->
+@if (stepTip(); as tip) {
+    <div class="dt-step-card" [class]="'dt-step-card is-' + tip.status + (tip.below ? ' is-below' : '')"
+        [style.left.px]="tip.x" [style.top.px]="tip.y" role="tooltip">
+        <div class="dt-step-card-head">
+            <span class="dt-step-card-icon"><span class="material-symbols-outlined">{{ tip.icon }}</span></span>
+            <span class="dt-step-card-title">{{ tip.title }}</span>
+            @if (tip.statusText) {
+                <span class="dt-step-card-status">{{ tip.statusText }}</span>
+            }
+        </div>
+        @if (tip.date) {
+            <div class="dt-step-card-row">
+                <span class="material-symbols-outlined">event</span>
+                {{ tip.date }}
+                @if (tip.elapsed) {
+                    <span class="dt-step-card-elapsed" title="Önceki aşamadan bu yana">{{ tip.elapsed }}</span>
+                }
+            </div>
+        }
+        @if (tip.note) {
+            <div class="dt-step-card-note">{{ tip.note }}</div>
+        }
     </div>
 }

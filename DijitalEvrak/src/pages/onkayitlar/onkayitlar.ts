@@ -7,14 +7,15 @@ import {
   inject,
   signal
 } from '@angular/core';
-import { httpResource } from '@angular/common/http';
+import { httpResource, HttpErrorResponse } from '@angular/common/http';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { FlexiToastService } from 'flexi-toast';
 import { forkJoin, of } from 'rxjs';
 import GenericModel from '../../../components/generic-model/generic-model';
-import { IncomingDocumentService } from '../../services/incomingdocument';
+import { IncomingDocumentService, incomingErrorMessage } from '../../services/incomingdocument';
+import { isSentToPublish } from '../../models/publishstatus.model';
 import { DocumentAssignmentService } from '../../services/documentassignment';
 import { Common } from '../../services/common';
 import { IncomingDocumentModel } from '../../models/incoming-document/incoming-document.model';
@@ -30,6 +31,18 @@ import {
 
 // Ön kayıt: DocumentStatusEnum.OnKayit
 const ON_KAYIT_STATUS = 1;
+
+const PAGE_SIZE_OPTIONS = [10, 25, 50, 100] as const;
+const PAGE_SIZE_KEY = 'onkayitlar.pageSize';
+
+/** Kayıtlı sayfa boyutu; yoksa ya da okunamazsa 10. */
+function readPageSize(): number {
+  try {
+    const saved = Number(localStorage.getItem(PAGE_SIZE_KEY));
+    if (PAGE_SIZE_OPTIONS.includes(saved as typeof PAGE_SIZE_OPTIONS[number])) return saved;
+  } catch { /* depolama kapalı */ }
+  return PAGE_SIZE_OPTIONS[0];
+}
 
 type ListFilter = 'all' | 'mine' | 'today';
 type SortColumn = 'qrCode' | 'createdByName' | 'createdDate';
@@ -216,9 +229,6 @@ export default class Onkayitlar {
     });
   });
 
-  // "Tümü" dışındaki her kutu ya da arama "filtre uygulanıyor" sayılır; bugün
-  // gelen yoksa boş durum "Filtreleri temizle" ile Tümü'ne dönmeyi önerir.
-  readonly isFiltering = computed(() => !!this.searchQuery().trim() || this.listFilter() !== 'all');
 
   readonly totalCount = computed(() => this.rows().length);
   readonly mineCount = computed(() => this.mineRows().length);
@@ -256,17 +266,26 @@ export default class Onkayitlar {
     return this.sortDirection() === 'asc' ? 'arrow_upward' : 'arrow_downward';
   }
 
-  // Sayfalama
-  readonly pageSize = 10;
+  // Sayfalama: varsayılan 10; kullanıcı artırabilir, seçim bu tarayıcıda hatırlanır
+  readonly pageSizeOptions = PAGE_SIZE_OPTIONS;
+  readonly pageSize = signal<number>(readPageSize());
   readonly currentPage = signal(1);
 
+  setPageSize(value: number | string): void {
+    const size = Number(value);
+    if (!PAGE_SIZE_OPTIONS.includes(size as typeof PAGE_SIZE_OPTIONS[number])) return;
+    this.pageSize.set(size);
+    this.currentPage.set(1);
+    try { localStorage.setItem(PAGE_SIZE_KEY, String(size)); } catch { /* depolama kapalı: yalnızca bu oturum */ }
+  }
+
   readonly totalPages = computed(() =>
-    Math.max(1, Math.ceil(this.filteredRows().length / this.pageSize)));
+    Math.max(1, Math.ceil(this.filteredRows().length / this.pageSize())));
 
   readonly pagedRows = computed(() => {
     const page = Math.min(this.currentPage(), this.totalPages());
-    const start = (page - 1) * this.pageSize;
-    return this.filteredRows().slice(start, start + this.pageSize);
+    const start = (page - 1) * this.pageSize();
+    return this.filteredRows().slice(start, start + this.pageSize());
   });
 
   readonly pageNumbers = computed(() => {
@@ -281,10 +300,10 @@ export default class Onkayitlar {
   });
 
   readonly pageRangeStart = computed(() =>
-    this.filteredRows().length === 0 ? 0 : (Math.min(this.currentPage(), this.totalPages()) - 1) * this.pageSize + 1);
+    this.filteredRows().length === 0 ? 0 : (Math.min(this.currentPage(), this.totalPages()) - 1) * this.pageSize() + 1);
 
   readonly pageRangeEnd = computed(() =>
-    Math.min(Math.min(this.currentPage(), this.totalPages()) * this.pageSize, this.filteredRows().length));
+    Math.min(Math.min(this.currentPage(), this.totalPages()) * this.pageSize(), this.filteredRows().length));
 
   goToPage(page: number): void {
     const clamped = Math.min(Math.max(page, 1), this.totalPages());
@@ -394,6 +413,49 @@ export default class Onkayitlar {
         this.toast.showToast('Hata', 'Atama oluşturulamadı', 'error');
         onError?.();
       }
+    });
+  }
+
+  // ---- Ön kaydı silme ----
+  // Hatalı girilen ön kayıt, onaydan sonra silinir. Yönetici her kaydı, diğerleri yalnızca
+  // kendi kaydını siler; başkasının işleme aldığı ya da yayına gönderilmiş evrak silinmez.
+  // Kurallar backend'de de denetlenir; buton yalnızca uygun satırlarda görünür.
+  readonly deletingId = signal<string | null>(null);
+  // Silme modu kapalıyken sil düğmeleri ve sütunu hiç görünmez (yanlışlıkla silmeye karşı)
+  readonly deleteMode = signal(false);
+
+  canDelete(row: OnKayitRow): boolean {
+    if (!row.id || this.isAssignedToOther(row) || isSentToPublish(row)) return false;
+    return this.isManager() || this.isMe(row.createdById);
+  }
+
+  deleteTitle(row: OnKayitRow): string {
+    return `Ön kaydı sil: ${row.qrCode || ''}`.trim();
+  }
+
+  deleteRow(row: OnKayitRow): void {
+    const id = row.id;
+    if (!id || !this.canDelete(row) || this.deletingId()) return;
+    const no = row.qrCode ? `"${row.qrCode}" numaralı ön kayıt` : 'Bu ön kayıt';
+    this.toast.showSwal('Ön Kaydı Sil', `${no} silinsin mi? Bu işlem geri alınamaz.`, 'Sil', () => {
+      this.deletingId.set(id);
+      this.incomingDocumentService.deletePreRegistration(id).subscribe({
+        next: res => {
+          this.deletingId.set(null);
+          // Liste yenilenene kadar satır hemen kalkar
+          this.documents.update(list => list.filter(d => d.id !== id));
+          this.mineDocuments.update(list => list.filter(d => d.id !== id));
+          this.toast.showToast('Silindi', res?.message || 'Ön kayıt silindi.', 'success');
+          this.loadDocuments(true);
+        },
+        error: (err: HttpErrorResponse) => {
+          this.deletingId.set(null);
+          const fallback = err?.status === 404 || err?.status === 405
+            ? 'Sunucuda ön kayıt silme özelliği henüz yok.'
+            : 'Ön kayıt silinemedi.';
+          this.toast.showToast('Silinemedi', incomingErrorMessage(err, fallback), 'error');
+        }
+      });
     });
   }
 

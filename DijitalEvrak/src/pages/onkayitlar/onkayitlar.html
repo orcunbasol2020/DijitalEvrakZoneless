@@ -89,14 +89,15 @@
             }
           </div>
         </div>
-        <span class="st-count"
-          [class.is-none]="isFiltering() && !filteredRows().length">
-          <span class="material-symbols-outlined">filter_list</span>
-          {{ filteredRows().length }} / {{ totalCount() }}
-        </span>
-        <button type="button" class="zl-icon-btn" title="Güncel Verileri Getir" (click)="loadDocuments()">
-          <span class="material-symbols-outlined">refresh</span>
-        </button>
+        <!-- Kayıt sayısı yok: üstteki kutular zaten gösteriyor -->
+        <!-- Silme modu: açıkken silinebilen satırlarda sil düğmesi görünür (yanlışlıkla silmeye karşı) -->
+        <div class="form-check form-switch okl-delete-switch" [class.is-on]="deleteMode()"
+          title="Açıkken silinebilen ön kayıtlarda sil düğmesi görünür">
+          <label class="form-check-label" for="oklDeleteMode">Silme Modu :</label>
+          <input class="form-check-input" type="checkbox" role="switch" id="oklDeleteMode"
+            [checked]="deleteMode()" (change)="deleteMode.set(!deleteMode())" />
+        </div>
+        <!-- Yenile düğmesi yok: liste 20 sn'de bir kendiliğinden yenilenir -->
       </div>
     </div>
 
@@ -151,6 +152,9 @@
                 }
                 <th class="zl-center">SÜREÇ</th>
                 <th class="zl-center">ZİMMET</th>
+                @if (deleteMode()) {
+                  <th class="zl-center" aria-label="Sil"></th>
+                }
               </tr>
             </thead>
 
@@ -216,6 +220,22 @@
                       <span class="material-symbols-outlined">article_person</span>
                     </button>
                   </td>
+                  <!-- Hatalı ön kaydı silme (Silme modu açıkken): kendi kaydı (Yönetici: hepsi), başkası işleme almadıysa -->
+                  @if (deleteMode()) {
+                    <td class="zl-center">
+                      @if (canDelete(item)) {
+                        <button type="button" class="zl-act okl-act-delete"
+                          [title]="deleteTitle(item)" [attr.aria-label]="deleteTitle(item)"
+                          [disabled]="deletingId() !== null" (click)="deleteRow(item)">
+                          @if (deletingId() === item.id) {
+                            <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                          } @else {
+                            <span class="material-symbols-outlined">delete</span>
+                          }
+                        </button>
+                      }
+                    </td>
+                  }
                 </tr>
               }
             </tbody>
@@ -225,10 +245,21 @@
     </div>
 
     @if (!loading() && filteredRows().length) {
-      <div class="zl-footer">
+      <div class="zl-footer okl-footer">
         <div class="zl-range">
           Toplam <b>{{ filteredRows().length }}</b> kayıttan <b>{{ pageRangeStart() }}-{{ pageRangeEnd() }}</b> arası gösteriliyor
         </div>
+
+        <!-- Sayfa boyutu: varsayılan 10, seçim bu tarayıcıda hatırlanır -->
+        <label class="okl-page-size">
+          Sayfa başına
+          <select class="form-select form-select-sm" aria-label="Sayfa başına kayıt"
+            [ngModel]="pageSize()" (ngModelChange)="setPageSize($event)">
+            @for (size of pageSizeOptions; track size) {
+              <option [ngValue]="size">{{ size }}</option>
+            }
+          </select>
+        </label>
 
         @if (totalPages() > 1) {
           <div class="zl-pager">
@@ -254,15 +285,6 @@
               <span class="material-symbols-outlined">chevron_right</span>
             </button>
           </div>
-        }
-      </div>
-
-      <div class="zl-footnote">
-        <span class="material-symbols-outlined">info</span>
-        @if (isManager()) {
-          Sıralamak için sütun başlığına tıklayın
-        } @else {
-          Sıralamak için sütun başlığına tıklayın; taranmış evraklar Evrak Kayıt ile işleme alınabilir, taranmamış evraklara belge yüklenebilir
         }
       </div>
     }

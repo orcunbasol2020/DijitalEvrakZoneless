@@ -284,6 +284,15 @@ export class IncomingDocumentService {
       `${this.baseUrl}GetByDirection?documentDirection=${encodeURIComponent(documentDirection)}`
     );
   }
+  /**
+   * Hatalı ön kaydı siler (soft delete). Backend yalnızca Ön Kayıt durumundaki, yayına gönderilmemiş,
+   * başkasının işleme almadığı evrakı; Yönetici her kaydı, diğerleri yalnızca kendi kaydını siler.
+   * Hata nedeni backend'in Message alanından okunur (bkz. incomingErrorMessage).
+   */
+  deletePreRegistration(id: string) {
+    return this.httpService.post<{ message?: string }>(`${this.baseUrl}DeletePreRegistration`, { id }, skipErrorToast());
+  }
+
   deleteIncomingDocument(id: string) {
     return this.httpService.delete(
       `${this.baseUrl}${encodeURIComponent(id)}`

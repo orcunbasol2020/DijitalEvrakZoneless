@@ -114,7 +114,7 @@ export const navigations: NavigationModel[] = [
         roles: ["Gelen Evrak", "Yönetici"]
     },
     {
-        title: "Aktarım Takip",
+        title: "Dijitalleştirme Takip",
         url: "/dijitallestirme-takip",
         icon: "cloud_sync",
         roles: ["Gelen Evrak", "Yönetici"]

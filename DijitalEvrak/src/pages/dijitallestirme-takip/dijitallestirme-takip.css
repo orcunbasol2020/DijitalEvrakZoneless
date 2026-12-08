@@ -88,9 +88,20 @@
 }
 
 /* ---------- Genel Durum rozeti: panelin açık zeminli rozet dili ---------- */
+/* Okunaklı rozet: 12.5px, normal harf aralığı, simge solda; aynı genişlikte ki sütun düzgün hizalansın */
 .dt-page .process-status-badge {
+    min-width: 124px;
+    justify-content: flex-start;
+    padding: 0.45em 0.85em;
     border: 1px solid transparent;
     box-shadow: none;
+    font-size: 12.5px;
+    letter-spacing: 0;
+    line-height: 1.2;
+}
+
+.dt-page .process-status-badge .material-symbols-outlined {
+    font-size: 16px;
 }
 
 .dt-page .process-status-completed {
@@ -291,8 +302,8 @@
 }
 
 .dt-page .dt-col-doc {
-    min-width: 240px;
-    max-width: 340px;
+    min-width: 160px;
+    max-width: 240px;
 }
 
 .dt-page .dt-doc {
@@ -397,12 +408,16 @@
     justify-content: center;
 }
 
-/* ---------- Satırdaki süreç göstergesi ---------- */
+/* ---------- Satırdaki süreç göstergesi ----------
+   Her aşama kendi simgesiyle gösterilir (tarayıcı, QR, gelen kutusu, kaydet, yayın, bulut);
+   durum renkle anlatılır: tamamlanan dolu petrol-turkuaz, süren amber halka ve nabız,
+   hatalı kırmızı, QR okunamadı amber, uygulanmayan kesikli, bekleyen soluk. Bulunulan
+   aşama hafif büyür ve dış halka alır. */
 .dt-page .dt-steps {
     display: flex;
     align-items: center;
     margin: 0;
-    padding: 0;
+    padding: 2px 0;
     list-style: none;
 }
 
@@ -412,6 +427,7 @@
 }
 
 .dt-page .dt-step-dot {
+    position: relative;
     flex: none;
     width: 26px;
     height: 26px;
@@ -419,24 +435,21 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    border: 2px solid #cbd5e1;
-    background: #fff;
-    color: #94a3b8;
+    border: 1.5px solid #e2e8f0;
+    background: #f8fafc;
+    color: #b6c2d1;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
 
 .dt-page .dt-step-dot .material-symbols-outlined {
     font-size: 15px;
-    font-weight: 700;
-}
-
-.dt-page .dt-step.is-pending .dt-step-dot .material-symbols-outlined {
-    font-size: 14px;
-    font-weight: 400;
+    font-variation-settings: "FILL" 0, "wght" 400;
 }
 
 .dt-page .dt-step-line {
-    width: 16px;
+    width: 14px;
     height: 2px;
+    border-radius: 2px;
     background: #e2e8f0;
 }
 
@@ -444,34 +457,77 @@
     background: linear-gradient(90deg, #0284c7, #22d3ee);
 }
 
+/* Tamamlanan: dolu simge, petrol → turkuaz */
 .dt-page .dt-step.is-completed .dt-step-dot {
     color: #fff;
     border-color: transparent;
-    background: linear-gradient(135deg, #0284c7, #22d3ee);
+    background: linear-gradient(135deg, #0369a1, #06b6d4);
+    box-shadow: 0 2px 6px -2px rgba(3, 105, 161, 0.55);
 }
 
+.dt-page .dt-step.is-completed .dt-step-dot .material-symbols-outlined {
+    font-variation-settings: "FILL" 1, "wght" 500;
+}
+
+/* Süren: amber halka, yumuşak nabız */
 .dt-page .dt-step.is-processing .dt-step-dot {
-    color: #d97706;
-    border-color: #fbbf24;
+    color: #b45309;
+    border: 2px solid #f59e0b;
     background: #fffbeb;
+    animation: dt-step-pulse 1.6s ease-out infinite;
 }
 
+@keyframes dt-step-pulse {
+    0% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0.45); }
+    70% { box-shadow: 0 0 0 6px rgba(245, 158, 11, 0); }
+    100% { box-shadow: 0 0 0 0 rgba(245, 158, 11, 0); }
+}
+
+/* Hatalı: kırmızı, ünlem */
 .dt-page .dt-step.is-error .dt-step-dot {
     color: #fff;
     border-color: transparent;
-    background: linear-gradient(135deg, #dc2626, #f87171);
+    background: linear-gradient(135deg, #b91c1c, #ef4444);
+    box-shadow: 0 2px 6px -2px rgba(185, 28, 28, 0.6);
 }
 
+.dt-page .dt-step.is-error .dt-step-dot .material-symbols-outlined {
+    font-variation-settings: "FILL" 1, "wght" 700;
+}
+
+/* QR okunamadı (uyarı): amber zemin */
 .dt-page .dt-step.is-warning .dt-step-dot {
     color: #fff;
     border-color: transparent;
     background: linear-gradient(135deg, #d97706, #fbbf24);
 }
 
+/* Uygulanmaz: kesikli çerçeve */
 .dt-page .dt-step.is-skipped .dt-step-dot {
     border-style: dashed;
-    color: #94a3b8;
-    background: #f8fafc;
+    border-color: #cbd5e1;
+    background: transparent;
+    color: #cbd5e1;
+}
+
+/* Tüm simgeler aynı boyda; üzerine gelinen biraz büyür. Bulunulan aşama yalnızca dış halkayla ayrılır. */
+.dt-page .dt-step:hover .dt-step-dot {
+    transform: scale(1.2);
+}
+
+.dt-page .dt-step.is-current.is-completed .dt-step-dot {
+    box-shadow: 0 0 0 3px rgba(6, 182, 212, 0.2), 0 2px 6px -2px rgba(3, 105, 161, 0.55);
+}
+
+.dt-page .dt-step.is-current.is-error .dt-step-dot {
+    box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.2), 0 2px 6px -2px rgba(185, 28, 28, 0.6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .dt-page .dt-step.is-processing .dt-step-dot {
+        animation: none;
+        box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.2);
+    }
 }
 
 .dt-page .dt-page-size {
@@ -479,7 +535,8 @@
 }
 
 .modal-box.ship-modal.dt-modal {
-    width: 640px;
+    /* Hata Detayı deneme tablosu ve uzun hata metinleri için geniş */
+    width: 820px;
 }
 
 
@@ -514,31 +571,33 @@
 }
 
 [data-theme="dark"] .dt-page .dt-step-dot {
-    border-color: #475569;
+    border-color: #334155;
     background: #1e293b;
-    color: #94a3b8;
+    color: #64748b;
 }
 
 [data-theme="dark"] .dt-page .dt-step.is-skipped .dt-step-dot {
-    background: #0f172a;
+    border-color: #475569;
+    background: transparent;
+    color: #475569;
 }
 
 [data-theme="dark"] .dt-page .dt-step.is-processing .dt-step-dot {
     color: #fcd34d;
-    border-color: #b45309;
+    border-color: #d97706;
     background: rgba(245, 158, 11, 0.14);
 }
 
 [data-theme="dark"] .dt-page .dt-step.is-completed .dt-step-dot {
     color: #fff;
     border-color: transparent;
-    background: linear-gradient(135deg, #0284c7, #22d3ee);
+    background: linear-gradient(135deg, #0369a1, #06b6d4);
 }
 
 [data-theme="dark"] .dt-page .dt-step.is-error .dt-step-dot {
     color: #fff;
     border-color: transparent;
-    background: linear-gradient(135deg, #dc2626, #f87171);
+    background: linear-gradient(135deg, #b91c1c, #ef4444);
 }
 
 [data-theme="dark"] .dt-page .dt-step.is-warning .dt-step-dot {
@@ -854,15 +913,6 @@
 .dt-page .dt-filter-toggle.is-open .dt-filter-count {
     color: #fff;
     background: #0369a1;
-}
-
-/* ---------- Satırlar: bir beyaz, bir çok açık gri (açık ayrıntı satırı ve üzerine gelme önceliklidir) ---------- */
-.dt-page .dt-table tbody tr.dt-row-alt:not(.is-open) > td {
-    background-color: #f8fafc;
-}
-
-[data-theme="dark"] .dt-page .dt-table tbody tr.dt-row-alt:not(.is-open) > td {
-    background-color: rgba(255, 255, 255, 0.025);
 }
 
 /* Üzerine gelince açık turkuaz: Bootstrap'in gri hover katmanı (inset gölge) da aynı renkle ezilir */
@@ -1480,4 +1530,697 @@
 
 [data-theme="dark"] .dt-page .premium-card .card-header.ad-head {
     background: rgba(255, 255, 255, 0.09);
+}
+
+/* ============================================================
+   Takip iyileştirmeleri: evrak no altında konu, hatalı satırda kısa neden,
+   hatalı kartın vurgusu, pencere sekmeleri
+   ============================================================ */
+
+/* Evrak no altında konu: tek satır, taşan kısım üç nokta (tamamı ipucunda) */
+.dt-page .dt-number-subject {
+    display: block;
+    max-width: 280px;
+    margin-top: 2px;
+    font-weight: 400;
+}
+
+/* Hatalı satırın kısa nedeni: iki satır, tıklanınca Hata Detayı */
+.dt-page .dt-error-snippet {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    max-width: 280px;
+    margin-top: 6px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: #b91c1c;
+    font-size: 12px;
+    line-height: 1.4;
+    text-align: left;
+    white-space: normal;
+    cursor: pointer;
+}
+
+.dt-page .dt-error-snippet:hover {
+    text-decoration: underline;
+}
+
+.dt-page .dt-error-snippet:focus-visible {
+    outline: 2px solid #f87171;
+    outline-offset: 2px;
+    border-radius: 4px;
+}
+
+/* Hatalı kartı: hata varken seçili değilse de kırmızı çerçeve ve rakam */
+.dt-page .dt-stats .dt-stat-error.has-alert:not(.is-selected) {
+    border-color: #fca5a5;
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.08);
+}
+
+.dt-page .dt-stats .dt-stat-error.has-alert:not(.is-selected) .ad-stat-value {
+    color: #dc2626;
+}
+
+/* Pencere sekmeleri: Hata Detayı / Aktarım Detayı */
+.dt-modal-tabs {
+    display: flex;
+    gap: 4px;
+    padding: 8px 18px 0;
+    border-bottom: 1px solid #e2e8f0;
+    background: #fff;
+}
+
+.dt-modal-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: -1px;
+    padding: 8px 12px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: none;
+    color: #64748b;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.dt-modal-tab .material-symbols-outlined {
+    font-size: 18px;
+}
+
+.dt-modal-tab:hover {
+    color: #0f172a;
+}
+
+.dt-modal-tab.is-active {
+    border-bottom-color: #0284c7;
+    color: #0369a1;
+}
+
+[data-theme="dark"] .dt-page .dt-error-snippet {
+    color: #fca5a5;
+}
+
+[data-theme="dark"] .dt-page .dt-stats .dt-stat-error.has-alert:not(.is-selected) .ad-stat-value {
+    color: #f87171;
+}
+
+[data-theme="dark"] .dt-modal-tabs {
+    border-color: rgba(148, 163, 184, 0.2);
+    background: transparent;
+}
+
+[data-theme="dark"] .dt-modal-tab {
+    color: #94a3b8;
+}
+
+[data-theme="dark"] .dt-modal-tab:hover {
+    color: #e2e8f0;
+}
+
+[data-theme="dark"] .dt-modal-tab.is-active {
+    border-bottom-color: #38bdf8;
+    color: #7dd3fc;
+}
+
+/* ---------- Durum rozeti: sade, renksiz ----------
+   Zemin, çerçeve ve simge yok; yalnızca durum metni. Ton sınıflarının (process-status-*)
+   renklerini ezer. Ayırt edici renk yalnızca hata satırının kısa neden metninde kalır. */
+.dt-page .dt-table .process-status-badge.badge {
+    min-width: 0;
+    padding: 0;
+    border-color: transparent;
+    background: none;
+    box-shadow: none;
+    color: #334155;
+    font-weight: 600;
+}
+
+
+[data-theme="dark"] .dt-page .dt-table .process-status-badge.badge {
+    border-color: transparent;
+    background: none;
+    color: #e2e8f0;
+}
+
+
+/* ============================================================
+   Sade düzen: büyük şerit ve kartlar yerine liste kartının üst çubuğu.
+   Solda sayılı durum sekmeleri, sağda her zaman açık arama, Filtrele, Yenile.
+   ============================================================ */
+.dt-page .dt-card {
+    overflow: hidden;
+}
+
+.dt-page .dt-toolbar {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+    padding: 10px 16px 0;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+/* Sekmeler: alt çizgili, sayı yanında gri hap */
+.dt-page .dt-tabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    min-width: 0;
+}
+
+.dt-page .dt-tab {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    margin-bottom: -1px;
+    padding: 10px 12px;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: none;
+    color: #64748b;
+    font-size: 13.5px;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.dt-page .dt-tab:hover {
+    color: #0f172a;
+}
+
+.dt-page .dt-tab:focus-visible {
+    outline: 2px solid #0ea5e9;
+    outline-offset: -2px;
+    border-radius: 6px;
+}
+
+.dt-page .dt-tab.is-active {
+    border-bottom-color: #0f172a;
+    color: #0f172a;
+}
+
+.dt-page .dt-tab-count {
+    min-width: 22px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: #f1f5f9;
+    color: #475569;
+    font-size: 11.5px;
+    font-weight: 600;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+
+.dt-page .dt-tab.is-active .dt-tab-count {
+    background: #0f172a;
+    color: #fff;
+}
+
+/* Aktarılmayan varsa sayı kırmızı: sayfadaki tek dikkat rengi */
+.dt-page .dt-tab.has-alert .dt-tab-count {
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+.dt-page .dt-tab.has-alert.is-active .dt-tab-count {
+    background: #dc2626;
+    color: #fff;
+}
+
+/* Sağ araçlar */
+.dt-page .dt-tools {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-bottom: 8px;
+}
+
+.dt-page .dt-search {
+    position: relative;
+    display: flex;
+    align-items: center;
+    width: 280px;
+    max-width: 100%;
+}
+
+.dt-page .dt-search > .material-symbols-outlined {
+    position: absolute;
+    left: 10px;
+    font-size: 18px;
+    color: #94a3b8;
+    pointer-events: none;
+}
+
+.dt-page .dt-search input {
+    width: 100%;
+    height: 34px;
+    padding: 0 30px 0 34px;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    background: #fff;
+    color: #0f172a;
+    font-size: 13px;
+    outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.dt-page .dt-search input::-webkit-search-cancel-button {
+    display: none;
+}
+
+.dt-page .dt-search input:focus {
+    border-color: #7dd3fc;
+    box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.12);
+}
+
+.dt-page .dt-search-clear {
+    position: absolute;
+    right: 4px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border: 0;
+    border-radius: 6px;
+    background: none;
+    color: #94a3b8;
+}
+
+.dt-page .dt-search-clear:hover {
+    background: #f1f5f9;
+    color: #0f172a;
+}
+
+.dt-page .dt-search-clear .material-symbols-outlined {
+    font-size: 16px;
+}
+
+.dt-page .dt-tool-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 34px;
+    padding: 0 12px;
+    border: 1px solid #e2e8f0;
+    border-radius: 8px;
+    background: #fff;
+    color: #334155;
+    font-size: 13px;
+    font-weight: 600;
+    white-space: nowrap;
+    transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.dt-page .dt-tool-btn .material-symbols-outlined {
+    font-size: 18px;
+}
+
+.dt-page .dt-tool-btn.is-icon {
+    width: 34px;
+    padding: 0;
+    justify-content: center;
+}
+
+.dt-page .dt-tool-btn:hover:not(:disabled) {
+    background: #f8fafc;
+    border-color: #cbd5e1;
+}
+
+.dt-page .dt-tool-btn.is-open {
+    background: #f1f5f9;
+    border-color: #cbd5e1;
+}
+
+.dt-page .dt-tool-btn:disabled {
+    opacity: 0.6;
+}
+
+.dt-page .dt-tool-btn .dt-filter-count {
+    background: #0f172a;
+    color: #fff;
+}
+
+/* Filtre paneli: çubuğun altında tek satır */
+.dt-page .dt-filters {
+    display: flex;
+    align-items: flex-end;
+    flex-wrap: wrap;
+    gap: 12px 20px;
+    padding: 12px 16px;
+    border-bottom: 1px solid #e2e8f0;
+    background: #f8fafc;
+}
+
+.dt-page .dt-filter {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    margin: 0;
+}
+
+.dt-page .dt-filter-label {
+    color: #64748b;
+    font-size: 11.5px;
+    font-weight: 600;
+}
+
+.dt-page .dt-filter .form-select {
+    min-width: 140px;
+}
+
+.dt-page .dt-date-range {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: #94a3b8;
+}
+
+.dt-page .dt-date-range .form-control {
+    width: 150px;
+}
+
+.dt-page .dt-link-btn {
+    height: 31px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: #0369a1;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+.dt-page .dt-link-btn:hover:not(:disabled) {
+    text-decoration: underline;
+}
+
+.dt-page .dt-link-btn:disabled {
+    color: #94a3b8;
+}
+
+.dt-page .dt-filters .dt-range-error {
+    flex-basis: 100%;
+    margin: 0;
+}
+
+/* Tablo: kaydırınca sabit başlık, ince ayırıcı, eşit genişlikli evrak numaraları */
+.dt-page .dt-card .table-responsive {
+    max-height: calc(100vh - 260px);
+    overflow-y: auto;
+}
+
+.dt-page .dt-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+}
+
+.dt-page .dt-number,
+.dt-page .dt-number-link {
+    font-variant-numeric: tabular-nums;
+}
+
+.dt-page .dt-updated {
+    color: #94a3b8;
+}
+
+@media (max-width: 767.98px) {
+    .dt-page .dt-tools {
+        width: 100%;
+    }
+
+    .dt-page .dt-search {
+        flex: 1;
+        width: auto;
+    }
+}
+
+/* Koyu tema */
+[data-theme="dark"] .dt-page .dt-toolbar,
+[data-theme="dark"] .dt-page .dt-filters {
+    border-color: rgba(148, 163, 184, 0.2);
+}
+
+[data-theme="dark"] .dt-page .dt-filters {
+    background: rgba(148, 163, 184, 0.05);
+}
+
+[data-theme="dark"] .dt-page .dt-tab {
+    color: #94a3b8;
+}
+
+[data-theme="dark"] .dt-page .dt-tab:hover,
+[data-theme="dark"] .dt-page .dt-tab.is-active {
+    color: #f1f5f9;
+}
+
+[data-theme="dark"] .dt-page .dt-tab.is-active {
+    border-bottom-color: #f1f5f9;
+}
+
+[data-theme="dark"] .dt-page .dt-tab-count {
+    background: rgba(148, 163, 184, 0.15);
+    color: #cbd5e1;
+}
+
+[data-theme="dark"] .dt-page .dt-tab.is-active .dt-tab-count,
+[data-theme="dark"] .dt-page .dt-tool-btn .dt-filter-count {
+    background: #f1f5f9;
+    color: #0f172a;
+}
+
+[data-theme="dark"] .dt-page .dt-tab.has-alert .dt-tab-count {
+    background: rgba(220, 38, 38, 0.2);
+    color: #fca5a5;
+}
+
+[data-theme="dark"] .dt-page .dt-search input,
+[data-theme="dark"] .dt-page .dt-tool-btn {
+    border-color: rgba(148, 163, 184, 0.25);
+    background: transparent;
+    color: #e2e8f0;
+}
+
+[data-theme="dark"] .dt-page .dt-tool-btn:hover:not(:disabled),
+[data-theme="dark"] .dt-page .dt-tool-btn.is-open {
+    background: rgba(148, 163, 184, 0.1);
+}
+
+[data-theme="dark"] .dt-page .dt-link-btn {
+    color: #7dd3fc;
+}
+
+/* Belge adı tamamıyla: kırpılmaz, uzun ad satır kaydırır */
+.dt-page .dt-col-doc {
+    min-width: 200px;
+    max-width: 360px;
+}
+
+.dt-page .dt-doc-name {
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+/* ---------- Süreç bilgi kartı (simgenin üzerine gelince) ----------
+   Sabit konumlu; simgenin üstünde, sayfanın üstüne yakınsa altında açılır. Başlıkta aşamanın
+   simgesi durum renginde, altında tarih-saat ve önceki aşamadan geçen süre, varsa not. */
+.dt-step-card {
+    position: fixed;
+    z-index: 1080;
+    width: max-content;
+    min-width: 200px;
+    max-width: 300px;
+    padding: 10px 12px;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 12px 28px -8px rgba(15, 23, 42, 0.28), 0 2px 6px rgba(15, 23, 42, 0.06);
+    color: #334155;
+    font-size: 12.5px;
+    pointer-events: none;
+    transform: translate(-50%, -100%);
+    animation: dt-step-card-in 0.14s ease-out;
+}
+
+.dt-step-card.is-below {
+    transform: translate(-50%, 0);
+}
+
+/* Simgeyi gösteren küçük ok */
+.dt-step-card::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    bottom: -6px;
+    width: 10px;
+    height: 10px;
+    border-right: 1px solid #e2e8f0;
+    border-bottom: 1px solid #e2e8f0;
+    background: #fff;
+    transform: translateX(-50%) rotate(45deg);
+}
+
+.dt-step-card.is-below::after {
+    top: -6px;
+    bottom: auto;
+    transform: translateX(-50%) rotate(225deg);
+}
+
+@keyframes dt-step-card-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+.dt-step-card-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.dt-step-card-icon {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border-radius: 8px;
+    background: #f1f5f9;
+    color: #64748b;
+}
+
+.dt-step-card-icon .material-symbols-outlined {
+    font-size: 16px;
+}
+
+.dt-step-card.is-completed .dt-step-card-icon {
+    background: linear-gradient(135deg, #0369a1, #06b6d4);
+    color: #fff;
+}
+
+.dt-step-card.is-processing .dt-step-card-icon,
+.dt-step-card.is-warning .dt-step-card-icon {
+    background: #fef3c7;
+    color: #b45309;
+}
+
+.dt-step-card.is-error .dt-step-card-icon {
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+.dt-step-card-title {
+    color: #0f172a;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.dt-step-card-status {
+    margin-left: auto;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: #f1f5f9;
+    color: #475569;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.dt-step-card.is-error .dt-step-card-status {
+    background: #fee2e2;
+    color: #b91c1c;
+}
+
+.dt-step-card-row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 8px;
+    color: #475569;
+    font-variant-numeric: tabular-nums;
+}
+
+.dt-step-card-row .material-symbols-outlined {
+    font-size: 15px;
+    color: #94a3b8;
+}
+
+.dt-step-card-elapsed {
+    margin-left: auto;
+    color: #94a3b8;
+    font-size: 11.5px;
+}
+
+.dt-step-card-note {
+    display: -webkit-box;
+    -webkit-line-clamp: 4;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    margin-top: 8px;
+    padding-top: 8px;
+    border-top: 1px solid #f1f5f9;
+    color: #64748b;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+.dt-step-card.is-error .dt-step-card-note {
+    color: #b91c1c;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .dt-step-card {
+        animation: none;
+    }
+}
+
+/* Simge klavyeyle de odaklanır (bilgi kartı açılır) */
+.dt-page .dt-step:focus-visible {
+    outline: none;
+}
+
+.dt-page .dt-step:focus-visible .dt-step-dot {
+    box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.35);
+}
+
+[data-theme="dark"] .dt-step-card,
+[data-theme="dark"] .dt-step-card::after {
+    border-color: rgba(148, 163, 184, 0.25);
+    background: #1e293b;
+}
+
+[data-theme="dark"] .dt-step-card {
+    color: #cbd5e1;
+    box-shadow: 0 12px 28px -8px rgba(0, 0, 0, 0.6);
+}
+
+[data-theme="dark"] .dt-step-card-title {
+    color: #f1f5f9;
+}
+
+[data-theme="dark"] .dt-step-card-icon,
+[data-theme="dark"] .dt-step-card-status {
+    background: rgba(148, 163, 184, 0.15);
+    color: #cbd5e1;
+}
+
+[data-theme="dark"] .dt-step-card-row {
+    color: #cbd5e1;
+}
+
+[data-theme="dark"] .dt-step-card-note {
+    border-color: rgba(148, 163, 184, 0.15);
+    color: #94a3b8;
+}
+
+[data-theme="dark"] .dt-step-card.is-error .dt-step-card-note,
+[data-theme="dark"] .dt-step-card.is-error .dt-step-card-status {
+    color: #fca5a5;
 }

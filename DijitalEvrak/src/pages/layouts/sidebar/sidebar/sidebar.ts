@@ -172,14 +172,14 @@ export class Sidebar {
 
   /**
    * Akordeonda üstteki açık grup kapanınca tıklanan başlık yukarı kayıp imlecin altından çıkar.
-   * Aç/kapa animasyonu (0.25 sn) boyunca menü kaydırılarak başlık tıklandığı yerde tutulur;
+   * Aç/kapa animasyonu (açılış 0.42 sn, styles.css .sb-group-body) boyunca menü kaydırılarak başlık tıklandığı yerde tutulur;
    * kaydırma payı yetmezse (menü zaten en üstteyse) gidebildiği yere kadar gider.
    */
   private keepHeaderInPlace(header: HTMLElement): void {
     const nav = header.closest<HTMLElement>('.sb-nav');
     if (!nav) return;
     const startTop = header.getBoundingClientRect().top;
-    const until = performance.now() + 350;
+    const until = performance.now() + 500;
     const step = () => {
       nav.scrollTop += header.getBoundingClientRect().top - startTop;
       if (performance.now() < until) requestAnimationFrame(step);

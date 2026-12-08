@@ -17,6 +17,7 @@ import {
 } from '../../src/services/atlas-transfer';
 import { incomingErrorMessage } from '../../src/services/incomingdocument';
 import { Common } from '../../src/services/common';
+import { RoleService } from '../../src/services/role-service';
 import { formatFileSize } from '../../src/models/incoming-document-attachment.model';
 import { PublishStatusEnum, PublishStatusLabels } from '../../src/models/publishstatus.model';
 
@@ -41,8 +42,9 @@ const VALIDATION_VIEW: Record<AtlasEypValidation['result'], { tone: string; icon
 /**
  * Gelen evrakın Atlas aktarım detayı: yayın durumu, EYP paketleri (indirilebilir) ve gönderim
  * denemeleri; durum Aktarım Hatalı ise Yeniden Dene; paketi göndermeden Atlas'ta Doğrula. Atlas Aktarım sayfasındaki pencerede ve
- * Evrak Kayıt ekranının Aktarım sekmesinde kullanılır. Paket evrakın içeriğini taşıdığı için
- * bileşen yalnızca yönetici ekranlarında gösterilir. Stiller aa-* (atlas-transfer-detail.css).
+ * Evrak Kayıt ekranının Aktarım sekmesinde kullanılır. Yönetici ve evrak kayıt personeli (Gelen Evrak)
+ * görür; paket evrakın içeriğini taşıdığı için üretme / indirme yalnızca yönetici (canManagePackages).
+ * Stiller aa-* (atlas-transfer-detail.css).
  */
 @Component({
   selector: 'app-atlas-transfer-detail',
@@ -65,6 +67,8 @@ export class AtlasTransferDetail {
   readonly editLink = input(false);
   /** Yeniden Dene başarılı oldu; çağıran sayfa kendi listelerini yeniler. */
   readonly changed = output<void>();
+  // Paket evrakın içeriğini taşır: üretme / indirme yalnızca yönetici (backend de sınırlar)
+  readonly canManagePackages = input(inject(RoleService).hasAny(['Yönetici']));
   // Nedenler ayrı Hata Detayı sekmesinde gösteriliyorsa doğrulama kutusunda yalnızca sonuç ve bağlantı kalır
   readonly errorsInTab = input(false);
   /** Atlas'ta Doğrula sonuçlandı (Hata Detayı sekmesi nedenleri buradan alır). */

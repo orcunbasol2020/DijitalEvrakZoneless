@@ -313,11 +313,12 @@ export default class Evrakkayit implements OnInit {
   readonly uploadLoading = signal(false);
 
   // ---- Aktarım sekmesi ----
-  // Paketler evrakın içeriğini taşıdığı için yalnızca yönetici görür. Yayınlanmamış evrakta paket
-  // olmaz ama sekme açıktır: test paketi yayından önce içeriği incelemek için üretilir
+  // Yayından sorumlu evrak kayıt personeli (Gelen Evrak) ve yönetici görür: aktarım durumu, denemeler,
+  // Atlas'ta Doğrula, Yeniden Dene. Paket üretme / indirme yalnızca yönetici (AtlasTransferDetail).
+  // Yayınlanmamış evrakta paket olmaz ama sekme açıktır: yayından önce Atlas'ta doğrulanabilir.
   readonly loadedDocId = computed(() => this.loadedDoc()?.id ?? null);
   readonly canSeeTransfer = computed(() =>
-    !!this.loadedDocId() && this.roleService.hasAny(['Yönetici']));
+    !!this.loadedDocId() && this.roleService.hasAny(['Yönetici', 'Gelen Evrak']));
 
   // Aktarım sekmesinden Yeniden Dene: evrak güncel bilgileriyle yeniden sıraya girdi
   onTransferRetried(): void {
@@ -330,7 +331,7 @@ export default class Evrakkayit implements OnInit {
 
   // ---- Hata Detayı sekmesi ----
   // Atlas hatalarının tam metni (kopyalanabilir). Toast'lar kısa kalır; ayrıntı burada.
-  // Yalnızca yönetici görür (Aktarım sekmesiyle aynı); diğer kullanıcılara neden toast'ta söylenir.
+  // Aktarım sekmesini görenler görür (yönetici, Gelen Evrak); diğer kullanıcılara neden toast'ta söylenir.
   readonly lastValidation = signal<AtlasEypValidation | null>(null);
   // Yayınla sıraya alınmadan reddedildiyse (eksik bilgi vb.) backend'in nedeni
   readonly publishRejection = signal<string | null>(null);
