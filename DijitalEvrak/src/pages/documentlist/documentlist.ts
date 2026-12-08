@@ -64,10 +64,11 @@ const OCR_STATUS_LABELS: Record<number, string> = {
 const STATUS_DELIVERED = 3;
 const STATUS_PRE_RECORD = 1;
 
-// Yönetici listesi tüm gelen evrakları gösterir. Yayına gönderilmemiş evrak iki aşamada olabilir:
-// Ön Kayıt (status 1) ya da Evrak Kayıt (kaydı sürüyor / tamamlandı, henüz yayına gönderilmedi).
+// Yönetici listesi gelen evrakları gösterir; Ön Kayıt (status 1) evraklar Ön Kayıtlar sayfasında
+// listelendiği için burada gösterilmez. Yayına gönderilmemiş evrak Evrak Kayıt aşamasındadır
+// (kaydı sürüyor / tamamlandı, henüz yayına gönderilmedi).
 // Yayına gönderilmiş olanlar yayın durumuna göre ayrılır (Yayınlandı / Aktarımda / Aktarım Hatalı).
-type PublishView = 'all' | 'prerecord' | 'record' | 'done' | 'progress' | 'failed';
+type PublishView = 'all' | 'record' | 'done' | 'progress' | 'failed';
 
 function isPreRecord(d: IncomingDocumentModel): boolean {
   return !isSentToPublish(d) && d.status === STATUS_PRE_RECORD;
@@ -320,7 +321,6 @@ export default class Documentlist {
         if (from != null && t < from) return false;
         if (to != null && t > to) return false;
       }
-      if (publish === 'prerecord' && !isPreRecord(d)) return false;
       if (publish === 'record' && !isInRecord(d)) return false;
       if (publish === 'done' && !isPublished(d)) return false;
       if (publish === 'progress' && !isPublishing(d)) return false;
@@ -602,7 +602,7 @@ export default class Documentlist {
     this.loadFailed.set(false);
     this.incomingDocumentService.getAllIncomingDocuments().subscribe({
       next: (docs) => {
-        this.documents.set((docs ?? []).filter(d => !d.isDeleted));
+        this.documents.set((docs ?? []).filter(d => !d.isDeleted && !isPreRecord(d)));
         this.loading.set(false);
       },
       error: (err) => {

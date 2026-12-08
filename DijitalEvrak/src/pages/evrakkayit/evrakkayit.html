@@ -35,6 +35,14 @@
             <span class="material-symbols-outlined">cloud_sync</span>
             <span>Aktarım</span>
           </button>
+          <!-- Atlas hatalarının tam metni (kopyalanabilir); evrak sırada / hatalıyken ya da doğrulama, yayın reddedildiğinde -->
+          <button type="button" class="ek-tab" role="tab" title="Hata Detayı"
+            *ngIf="canSeeTransfer() && (canSeeErrors() || activeTab() === 'errors')"
+            [class.is-active]="activeTab() === 'errors'" (click)="setTab('errors')">
+            <span class="material-symbols-outlined">report</span>
+            <span>Hata Detayı</span>
+            <span class="ek-tab-dot" *ngIf="hasTransferError()" aria-label="Aktarım hatası var"></span>
+          </button>
         </div>
 
         <!-- Evrak numarası (salt okunur) + gizlilik derecesi -->
@@ -467,8 +475,14 @@
 
         <!-- ===== Atlas Aktarım ===== -->
         <div class="ek-pane" *ngIf="activeTab() === 'transfer' && canSeeTransfer()">
-          <app-atlas-transfer-detail [documentId]="loadedDocId()" [showHeader]="false"
-            (changed)="onTransferRetried()" />
+          <app-atlas-transfer-detail [documentId]="loadedDocId()" [showHeader]="false" [errorsInTab]="true"
+            (changed)="onTransferRetried()" (validated)="onValidated($event)" (showErrors)="setTab('errors')" />
+        </div>
+
+        <!-- ===== Hata Detayı ===== -->
+        <div class="ek-pane" *ngIf="activeTab() === 'errors' && canSeeTransfer()">
+          <app-atlas-error-detail [documentId]="loadedDocId()" [validation]="lastValidation()"
+            [publishRejection]="publishRejection()" [reloadKey]="errorsReloadKey()" />
         </div>
       </div>
 
@@ -557,7 +571,12 @@
       <!-- Aktarım Hatalı: servis yeniden denemez; neden GetFailed listesinden okunur -->
       <div class="ek-publish-error" *ngIf="publishError() as reason">
         <span class="material-symbols-outlined">cloud_off</span>
-        <span>{{ reason }}</span>
+        <!-- Yönetici: kısa durum + Hata Detayı; tam metin orada. Diğer kullanıcılar sekmeyi görmez, neden burada kalır. -->
+        <ng-container *ngIf="canSeeTransfer(); else fullReason">
+          <span><strong>Aktarılmadı.</strong></span>
+          <button type="button" class="ek-publish-error-link" (click)="setTab('errors')">Hata Detayı</button>
+        </ng-container>
+        <ng-template #fullReason><span>{{ reason }}</span></ng-template>
       </div>
 
       <!-- Ek önizlemesi (blob); ana belge alanının yerine geçer -->

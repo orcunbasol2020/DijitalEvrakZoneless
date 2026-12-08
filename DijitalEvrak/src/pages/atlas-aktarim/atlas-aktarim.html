@@ -236,7 +236,8 @@
                                                     </span>
                                                 }
                                                 @if (row.lastError) {
-                                                    <span class="aa-clamp aa-queue-error" [title]="row.lastError">{{ row.lastError }}</span>
+                                                    <button type="button" class="aa-error-link aa-clamp aa-queue-error"
+                                                        title="Hatanın tamamını göster" (click)="openErrors(row.documentId)">{{ row.lastError }}</button>
                                                 }
                                             </div>
                                         </td>
@@ -279,7 +280,8 @@
                                             </div>
                                         </td>
                                         <td class="aa-error-cell">
-                                            <span class="aa-error-text">{{ row.lastError || 'Neden bildirilmedi.' }}</span>
+                                            <button type="button" class="aa-error-link aa-clamp aa-error-text"
+                                                title="Hatanın tamamını göster" (click)="openErrors(row.documentId)">{{ row.lastError || 'Neden bildirilmedi.' }}</button>
                                             @if (isDuplicate(row.lastError)) {
                                                 <span class="aa-dup-hint">
                                                     <span class="material-symbols-outlined">warning</span>
@@ -349,7 +351,12 @@
                                             @if (row.isSuccess) {
                                                 <span class="aa-mono">{{ row.atlasReferenceId || '—' }}</span>
                                             } @else {
-                                                <span class="aa-clamp" [class.aa-error-text]="o.tone === 'error'" [title]="row.error || ''">{{ row.error || '—' }}</span>
+                                                @if (row.error) {
+                                                    <button type="button" class="aa-error-link aa-clamp" [class.aa-error-text]="o.tone === 'error'"
+                                                        title="Hatanın tamamını göster" (click)="openErrors(row.documentId)">{{ row.error }}</button>
+                                                } @else {
+                                                    <span>—</span>
+                                                }
                                             }
                                         </td>
                                     </tr>
@@ -384,19 +391,33 @@
         <div class="modal-box ship-modal aa-modal" role="dialog" aria-modal="true" aria-labelledby="aa-detail-title"
             (click)="$event.stopPropagation()">
             <div class="ship-head">
-                <span class="ship-head-icon"><span class="material-symbols-outlined">package_2</span></span>
+                <span class="ship-head-icon"><span class="material-symbols-outlined">{{ selectedView() === 'errors' ? 'report' : 'package_2' }}</span></span>
                 <div class="ship-head-text">
-                    <h5 id="aa-detail-title" class="ship-head-title">Evrak Aktarım Detayı</h5>
-                    <div class="ship-head-sub">EYP paketleri ve gönderim denemeleri</div>
+                    @if (selectedView() === 'errors') {
+                        <h5 id="aa-detail-title" class="ship-head-title">Hata Detayı</h5>
+                        <div class="ship-head-sub">Hata metinlerinin tamamı; kopyalayıp iletebilirsiniz</div>
+                    } @else {
+                        <h5 id="aa-detail-title" class="ship-head-title">Evrak Aktarım Detayı</h5>
+                        <div class="ship-head-sub">EYP paketleri ve gönderim denemeleri</div>
+                    }
                 </div>
                 <button type="button" class="ship-close" title="Kapat" (click)="closeDocument()">
                     <span class="material-symbols-outlined">close</span>
                 </button>
             </div>
             <div class="ship-body">
-                <app-atlas-transfer-detail [documentId]="docId" [editLink]="true" (changed)="afterDocumentChanged()" />
+                @if (selectedView() === 'errors') {
+                    <app-atlas-error-detail [documentId]="docId" />
+                } @else {
+                    <app-atlas-transfer-detail [documentId]="docId" [editLink]="true" (changed)="afterDocumentChanged()" />
+                }
             </div>
             <div class="ship-foot">
+                @if (selectedView() === 'errors') {
+                    <button type="button" class="btn btn-outline-secondary me-auto" (click)="selectedView.set('transfer')">Aktarım Detayı</button>
+                } @else {
+                    <button type="button" class="btn btn-outline-secondary me-auto" (click)="selectedView.set('errors')">Hata Detayı</button>
+                }
                 <button type="button" class="btn btn-secondary" (click)="closeDocument()">Kapat</button>
             </div>
         </div>
@@ -471,9 +492,10 @@
                                 gizlilik dereceli evraklar) yerine "Bu Belge Fiziki Olarak Gönderilecektir." yazan standart sayfa konur.</li>
                             <li><strong>Ekler:</strong> yüklenen elektronik ekler (PDF) dosyalarıyla; fiziki ek varsa açıklamasıyla.</li>
                             <li><strong>Evrak bilgileri:</strong> konu, evrak tarihi, gönderen kurumun evrak sayısı (girilmemişse
-                                Atlas evrak numarası), gizlilik derecesi, ivedilik. Atlas yalnızca birkaç değer kabul
-                                ettiği için gizlilik Tasnif Dışı değilse <strong>Hizmete Özel</strong>, ivedilik
-                                Normal/Günlüdür değilse <strong>Acele</strong> olarak aktarılır.</li>
+                                Atlas evrak numarası), gizlilik derecesi, ivedilik. Gizlilik derecesi EYP paketine
+                                yazılır; Atlas'a Tasnif Dışı <strong>Yok</strong>, Özel, Hizmete Özel, Kişiye Özel, Gizli ve
+                                Çok Gizli <strong>Hizmete Özel</strong> olarak bildirilir. Kripto dereceli evrak şu an aktarılamaz. Atlas yalnızca birkaç ivedilik
+                                değeri kabul ettiği için ivedilik Normal/Günlüdür değilse <strong>Acele</strong> olarak aktarılır.</li>
                             <li><strong>Gönderen:</strong> gönderen kurum, DETSİS kodu ve iletişim bilgileri. DETSİS kodu olmayan
                                 gönderenlere (yabancı misyonlar, dilekçeler) <code>99999999</code> yazılır; bilinmeyen iletişim
                                 bilgisi <code>-</code> olarak geçer.</li>

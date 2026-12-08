@@ -319,6 +319,16 @@
     overflow-wrap: anywhere;
 }
 
+/* Ham cevap gövdesi gibi uzun metinler satır sonlarıyla, kırpılmadan */
+.aa-validation-error {
+    white-space: pre-wrap;
+}
+
+.aa-validation-link {
+    align-self: flex-start;
+    margin-left: 0;
+}
+
 .aa-validation-note,
 .aa-validation-meta {
     font-size: 12px;

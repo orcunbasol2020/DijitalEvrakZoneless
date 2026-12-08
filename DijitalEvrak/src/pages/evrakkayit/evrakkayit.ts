@@ -1,5 +1,5 @@
 import { idKey } from '../../models/ids';
-import { ChangeDetectionStrategy, Component, DestroyRef, ViewEncapsulation, signal, computed, inject, OnInit } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, ViewEncapsulation, signal, computed, effect, inject, OnInit } from '@angular/core';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule, FormsModule, FormControl } from '@angular/forms';
 import { Router } from '@angular/router';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
@@ -20,8 +20,9 @@ import {
   attachmentFileError,
   formatFileSize
 } from '../../models/incoming-document-attachment.model';
-import { ATLAS_MAPPING_NOTE, ATLAS_TEST_MODE_NOTE, AtlasTransferService } from '../../services/atlas-transfer';
+import { ATLAS_MAPPING_NOTE, ATLAS_TEST_MODE_NOTE, AtlasEypValidation, AtlasTransferService } from '../../services/atlas-transfer';
 import { AtlasTransferDetail } from '../../../components/atlas-transfer-detail/atlas-transfer-detail';
+import { ATLAS_NOT_TRANSFERRED, AtlasErrorDetail } from '../../../components/atlas-error-detail/atlas-error-detail';
 import { SimpleAutocompleteComponent } from '../simpleautocomplete/simpleautocomplete';
 import {
   IncomingDocumentDistributionModel,
@@ -73,6 +74,8 @@ const RECIPIENT_ERRORS = {
 
 
 // Yükleme kuyruğundaki dosya: sırayla tek tek yüklenir; hata alan dosya listede kalır (tekrar dene / kaldır)
+type EvrakKayitTab = 'general' | 'detail' | 'attachments' | 'transaction' | 'transfer' | 'errors';
+
 interface AttachmentUpload {
   key: number;
   file: File;
@@ -90,7 +93,8 @@ interface AttachmentUpload {
     SimpleAutocompleteComponent,
     UploadDocumentModal,
     DragDropModule,
-    AtlasTransferDetail
+    AtlasTransferDetail,
+    AtlasErrorDetail
   ],
   templateUrl: './evrakkayit.html',
   // Görsel dil Ön Kayıt / Zimmet ekranlarıyla aynı; ortak zm-* sınıfları
@@ -107,9 +111,9 @@ export default class Evrakkayit implements OnInit {
   readonly documentNo = signal<string>('');
 
   // Sol karttaki sekmeler (Bootstrap tab JS yerine sinyal ile yönetilir)
-  readonly activeTab = signal<'general' | 'detail' | 'attachments' | 'transaction' | 'transfer'>('general');
+  readonly activeTab = signal<EvrakKayitTab>('general');
 
-  setTab(tab: 'general' | 'detail' | 'attachments' | 'transaction' | 'transfer') {
+  setTab(tab: EvrakKayitTab) {
     this.activeTab.set(tab);
     if (tab === 'transaction') this.loadTransactions();
   }
@@ -123,7 +127,7 @@ export default class Evrakkayit implements OnInit {
       case PublishStatusEnum.Yayinlandi: return { text: 'Yayınlandı', tone: 'success', icon: 'verified' };
       case PublishStatusEnum.AktarimSirasinda: return { text: 'Aktarım Sırasında', tone: 'warning', icon: 'hourglass_top' };
       case PublishStatusEnum.Aktariliyor: return { text: 'Aktarılıyor', tone: 'warning', icon: 'sync' };
-      case PublishStatusEnum.AktarimHatali: return { text: 'Aktarım Hatalı', tone: 'danger', icon: 'error' };
+      case PublishStatusEnum.AktarimHatali: return { text: ATLAS_NOT_TRANSFERRED, tone: 'danger', icon: 'error' };
       default: return { text: 'Kayıt', tone: 'info', icon: 'edit_document' };
     }
   });
@@ -137,6 +141,7 @@ export default class Evrakkayit implements OnInit {
   // Yayınla derse evrak güncel bilgilerle yeniden sıraya girer.
   private applyPublishState(doc: IncomingDocumentModel) {
     const state = publishStatusOf(doc);
+    if (state !== this.publishState()) this.errorsReloadKey.update(k => k + 1);
     this.publishState.set(state);
     this.loadPublishError(state === PublishStatusEnum.AktarimHatali ? doc.id : null);
     this.activeStatus.set(
@@ -318,8 +323,49 @@ export default class Evrakkayit implements OnInit {
   onTransferRetried(): void {
     this.publishState.set(PublishStatusEnum.AktarimSirasinda);
     this.publishError.set(null);
+    this.publishRejection.set(null);
+    this.errorsReloadKey.update(k => k + 1);
     this.activeStatus.set(true);
   }
+
+  // ---- Hata Detayı sekmesi ----
+  // Atlas hatalarının tam metni (kopyalanabilir). Toast'lar kısa kalır; ayrıntı burada.
+  // Yalnızca yönetici görür (Aktarım sekmesiyle aynı); diğer kullanıcılara neden toast'ta söylenir.
+  readonly lastValidation = signal<AtlasEypValidation | null>(null);
+  // Yayınla sıraya alınmadan reddedildiyse (eksik bilgi vb.) backend'in nedeni
+  readonly publishRejection = signal<string | null>(null);
+  // Yayın durumu değişince Hata Detayı verisi yeniden okunur
+  readonly errorsReloadKey = signal(0);
+  readonly hasTransferError = computed(() =>
+    this.publishState() === PublishStatusEnum.AktarimHatali
+    || !!this.publishRejection()
+    || (!!this.lastValidation() && !this.lastValidation()!.isValid));
+  readonly canSeeErrors = computed(() =>
+    this.canSeeTransfer() && (this.hasTransferError()
+      || this.publishState() === PublishStatusEnum.AktarimSirasinda
+      || this.publishState() === PublishStatusEnum.Aktariliyor));
+
+  onValidated(v: AtlasEypValidation): void {
+    this.lastValidation.set(v);
+  }
+
+  // Yayınla asenkron: sonuç kuyruktan gelir. Evrak sıradayken durum arada bir okunur;
+  // Aktarım Hatalı'ya dönünce rozet "Aktarılmadı" olur, Hata Detayı yeniden dolar.
+  private static readonly PUBLISH_POLL_MS = 15_000;
+
+  readonly #publishWatch = effect(onCleanup => {
+    const state = this.publishState();
+    const id = this.loadedDocId();
+    if (!id || (state !== PublishStatusEnum.AktarimSirasinda && state !== PublishStatusEnum.Aktariliyor)) return;
+    const timer = setInterval(() => {
+      this.incomingDocumentService.getIncomingDocumentByDocumentId(id)
+        .pipe(catchError(() => of(null)))
+        .subscribe(fresh => {
+          if (fresh && this.loadedDocId() === id) this.applyPublishState(fresh);
+        });
+    }, Evrakkayit.PUBLISH_POLL_MS);
+    onCleanup(() => clearInterval(timer));
+  });
 
   openUpload(): void {
     const doc = this.loadedDoc();
@@ -1119,6 +1165,8 @@ export default class Evrakkayit implements OnInit {
         if (publishing) {
           this.publishState.set(PublishStatusEnum.AktarimSirasinda);
           this.publishError.set(null);
+          this.publishRejection.set(null);
+          this.errorsReloadKey.update(k => k + 1);
         }
 
         // Aynı ekranda tekrar kaydedilirse devir yeniden tetiklenmez
@@ -1144,8 +1192,15 @@ export default class Evrakkayit implements OnInit {
           // Backend eksik bilgiyi açıklar (ör. "Evrak Atlas'a aktarılamaz: Konu girilmemiş.").
           // Yeni evrak bu durumda hiç kaydedilmez; form açık kalır, eksik doldurulup tekrar Yayınla denir.
           const reason = incomingErrorMessage(err, "Evrak Atlas'a aktarım sırasına alınamadı.");
-          this.toast.showToast(
-            registered ? "Kaydedildi, yayınlanamadı" : "Yayınlanamadı", reason, "error");
+          const title = registered ? "Kaydedildi, aktarılmadı" : ATLAS_NOT_TRANSFERRED;
+          // Yönetici nedenin tamamını Hata Detayı sekmesinde görür (kopyalanabilir); toast kısa kalır.
+          // Diğer kullanıcılar sekmeyi görmediği için neden toast'ta kalır.
+          if (this.canSeeTransfer()) {
+            this.publishRejection.set(reason);
+            this.toast.showToast(title, "Ayrıntılar Hata Detayı sekmesinde.", "error");
+          } else {
+            this.toast.showToast(title, reason, "error");
+          }
           return;
         }
         this.toast.showToast("Kayıt Başarısız",
@@ -1276,7 +1331,9 @@ export default class Evrakkayit implements OnInit {
 
   // YAYIN çipi: Atlas'a yayın durumu (submissionStatus etiketleri)
   getReleaseText(): string {
-    return PublishStatusLabels[this.publishState()];
+    return this.publishState() === PublishStatusEnum.AktarimHatali
+      ? ATLAS_NOT_TRANSFERRED
+      : PublishStatusLabels[this.publishState()];
   }
 
   // İşlem Takip sekmesi: durum özet çipleri için renk sınıfı (metne göre belirlenir).

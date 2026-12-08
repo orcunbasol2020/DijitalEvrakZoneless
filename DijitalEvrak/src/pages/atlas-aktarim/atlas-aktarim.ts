@@ -5,6 +5,7 @@ import { FlexiToastService } from 'flexi-toast';
 import { Observable, Subscription } from 'rxjs';
 import GenericModel from '../../../components/generic-model/generic-model';
 import { AtlasTransferDetail } from '../../../components/atlas-transfer-detail/atlas-transfer-detail';
+import { AtlasErrorDetail } from '../../../components/atlas-error-detail/atlas-error-detail';
 import {
   AtlasTransferAttempt,
   AtlasTransferCheck,
@@ -61,7 +62,7 @@ const emptyTab = <T>(): TabState<T> => ({ rows: [], loading: false, error: null,
  * numarasına tıklanınca aktarım detayı penceresi açılır.
  */
 @Component({
-  imports: [GenericModel, DatePipe, AtlasTransferDetail],
+  imports: [GenericModel, DatePipe, AtlasTransferDetail, AtlasErrorDetail],
   templateUrl: './atlas-aktarim.html',
   // Üst şerit (ad-*) Kontrol Paneli ile, rozet ve durumlar (aa-*) aktarım detayıyla ortak
   styleUrls: [
@@ -153,6 +154,8 @@ export default class AtlasAktarim implements OnInit {
 
   // Evrak aktarım detayı ve "Nasıl çalışır?" pencereleri
   readonly selectedDocumentId = signal<string | null>(null);
+  // Pencerede aktarım detayı mı, hata metinlerinin tamamı (Hata Detayı) mı gösterilir
+  readonly selectedView = signal<'transfer' | 'errors'>('transfer');
   readonly infoOpen = signal(false);
 
   #pollTimer?: ReturnType<typeof setTimeout>;
@@ -382,6 +385,13 @@ export default class AtlasAktarim implements OnInit {
   }
 
   openDocument(documentId: string): void {
+    this.selectedView.set('transfer');
+    this.selectedDocumentId.set(documentId);
+  }
+
+  // Hata sütunundaki kısa metne tıklanınca hatanın tamamı (kopyalanabilir)
+  openErrors(documentId: string): void {
+    this.selectedView.set('errors');
     this.selectedDocumentId.set(documentId);
   }
 

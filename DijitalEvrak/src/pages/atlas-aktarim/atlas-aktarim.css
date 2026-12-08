@@ -315,6 +315,19 @@
     font-size: 12px;
 }
 
+/* Hata sütunundaki kısa metin: tıklanınca Hata Detayı penceresi açılır */
+.aa-error-link {
+    padding: 0;
+    border: 0;
+    background: none;
+    text-align: left;
+    cursor: pointer;
+}
+
+.aa-error-link:hover {
+    text-decoration: underline;
+}
+
 .aa-queue-error {
     max-width: 480px;
     font-size: 12px;

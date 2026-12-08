@@ -392,6 +392,8 @@ a {
     min-height: 0;
     overflow-y: auto;
     overflow-x: hidden;
+    /* Başlık konumunu sidebar.ts (keepHeaderInPlace) korur; tarayıcının kendi kaydırma çapası karışmasın */
+    overflow-anchor: none;
     padding: 0.25rem 0.75rem 1rem;
     scrollbar-width: thin;
     scrollbar-color: rgba(255, 255, 255, 0.15) transparent;

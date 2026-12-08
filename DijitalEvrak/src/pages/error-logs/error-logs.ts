@@ -1,11 +1,14 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal, ViewEncapsulation } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DatePipe } from '@angular/common';
-import { httpResource, HttpErrorResponse } from '@angular/common/http';
+import { httpResource, HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Clipboard } from '@angular/cdk/clipboard';
 import { FlexiToastService } from 'flexi-toast';
+import { Observable } from 'rxjs';
 import GenericModel from '../../../components/generic-model/generic-model';
 import { PagedResultDto } from '../users/login-logs/login-logs';
+import { RoleService } from '../../services/role-service';
+import { incomingErrorMessage } from '../../services/incomingdocument';
 
 /**
  * GET api/ErrorLogs/GetAll satırı. Aynı hata tekrarladığında yeni satır açılmaz; sayaç artar,
@@ -32,6 +35,15 @@ export interface ErrorLogDetail extends ErrorLog {
   errorMessage: string | null;
   stackTrace: string | null;
 }
+
+/** POST api/ErrorLogs/Delete ve DeleteByFilter cevabı */
+interface ErrorLogDeleteResult {
+  deletedCount: number;
+  message?: string;
+}
+
+/** Tek istekte silinebilecek en fazla seçili kayıt (backend sınırı). */
+const DELETE_MAX_IDS = 500;
 
 type TypeFilter = 'all' | 'request' | 'background';
 
@@ -71,6 +83,9 @@ function localDayStartIso(iso: string, addDays = 0): string {
 export default class ErrorLogs {
   readonly #clipboard = inject(Clipboard);
   readonly #toast = inject(FlexiToastService);
+  readonly #http = inject(HttpClient);
+  // Sayfa yalnızca yöneticiye açık; silme de yönetici yetkisine bağlıdır (backend ayrıca denetler)
+  readonly canDelete = inject(RoleService).hasAny(['Yönetici']);
 
   readonly pageSizeOptions = PAGE_SIZE_OPTIONS;
   readonly backgroundSources = BACKGROUND_SOURCES;
@@ -268,6 +283,108 @@ export default class ErrorLogs {
     } else {
       this.#toast.showToast('Uyarı', 'Hata metni kopyalanamadı', 'warning');
     }
+  }
+
+  // ---- Silme ----
+  // Seçim sayfa değişse de tutulur; silinecekler yalnızca listede görünen seçili satırlardır
+  // (süzgeç / sayfa değişince ekrandan çıkan seçim istemeden silinmez).
+  readonly selectedIds = signal<ReadonlySet<string>>(new Set());
+  readonly deleting = signal(false);
+
+  readonly selectedRows = computed(() => {
+    const selected = this.selectedIds();
+    return this.rows().filter(r => selected.has(r.id));
+  });
+  readonly allOnPageSelected = computed(() =>
+    this.rows().length > 0 && this.selectedRows().length === this.rows().length);
+  readonly someOnPageSelected = computed(() =>
+    this.selectedRows().length > 0 && !this.allOnPageSelected());
+
+  isSelected(row: ErrorLog): boolean {
+    return this.selectedIds().has(row.id);
+  }
+
+  toggleRow(row: ErrorLog, event?: Event): void {
+    event?.stopPropagation();
+    this.selectedIds.update(current => {
+      const next = new Set(current);
+      next.has(row.id) ? next.delete(row.id) : next.add(row.id);
+      return next;
+    });
+  }
+
+  toggleAllOnPage(): void {
+    const all = this.allOnPageSelected();
+    this.selectedIds.update(current => {
+      const next = new Set(current);
+      for (const r of this.rows()) all ? next.delete(r.id) : next.add(r.id);
+      return next;
+    });
+  }
+
+  clearSelection(): void {
+    this.selectedIds.set(new Set());
+  }
+
+  deleteSelected(): void {
+    const ids = this.selectedRows().map(r => r.id);
+    if (!ids.length || this.deleting()) return;
+    if (ids.length > DELETE_MAX_IDS) {
+      this.#toast.showToast('Çok fazla kayıt', `Tek seferde en fazla ${DELETE_MAX_IDS} kayıt silinebilir.`, 'warning');
+      return;
+    }
+    this.#toast.showSwal('Hata Kayıtlarını Sil',
+      `Seçili ${ids.length} hata kaydı kalıcı olarak silinsin mi?`, 'Sil',
+      () => this.#runDelete(this.#http.post<ErrorLogDeleteResult>('api/ErrorLogs/Delete', { ids }), ids.length));
+  }
+
+  deleteOne(id: string): void {
+    if (this.deleting()) return;
+    this.#toast.showSwal('Hata Kaydını Sil', 'Bu hata kaydı kalıcı olarak silinsin mi?', 'Sil',
+      () => this.#runDelete(this.#http.post<ErrorLogDeleteResult>('api/ErrorLogs/Delete', { ids: [id] }), 1, true));
+  }
+
+  /** Süzgeçlere uyan tüm kayıtlar (yalnızca bu sayfadakiler değil). Süzgeç yoksa hepsi. */
+  deleteFiltered(): void {
+    const total = this.totalCount();
+    if (!total || this.deleting() || this.rangeError()) return;
+    const question = this.isFiltering()
+      ? `Süzgeçlere uyan ${total} hata kaydının tümü kalıcı olarak silinsin mi?`
+      : `Süzgeç seçilmedi: TÜM hata kayıtları (${total}) kalıcı olarak silinsin mi?`;
+    const type = this.typeFilter();
+    const body = {
+      source: this.source().trim() || null,
+      isBackground: type === 'all' ? null : type === 'background',
+      userId: this.userFilter()?.id ?? null,
+      search: this.search().trim() || null,
+      startDate: this.startDate() ? localDayStartIso(this.startDate()) : null,
+      endDate: this.endDate() ? localDayStartIso(this.endDate(), 1) : null,
+    };
+    this.#toast.showSwal('Hata Kayıtlarını Sil', question, 'Tümünü Sil',
+      () => this.#runDelete(this.#http.post<ErrorLogDeleteResult>('api/ErrorLogs/DeleteByFilter', body), total));
+  }
+
+  #runDelete(request: Observable<ErrorLogDeleteResult>, expected: number, closeDetail = false): void {
+    this.deleting.set(true);
+    request.subscribe({
+      next: res => {
+        const count = res?.deletedCount ?? expected;
+        this.deleting.set(false);
+        this.clearSelection();
+        if (closeDetail) this.closeDetail();
+        this.#toast.showToast('Silindi', `${count} hata kaydı silindi.`, 'success');
+        // Silinenlerle sayfa boşalabilir; ilk sayfaya dönülür
+        if (this.currentPage() !== 1) this.currentPage.set(1);
+        else this.result.reload();
+      },
+      error: (err: HttpErrorResponse) => {
+        this.deleting.set(false);
+        const fallback = err?.status === 404 || err?.status === 405
+          ? 'Sunucuda silme özelliği henüz yok.'
+          : 'Hata kayıtları silinemedi.';
+        this.#toast.showToast('Silinemedi', incomingErrorMessage(err, fallback), 'error');
+      }
+    });
   }
 
   // ---- Görüntüleme yardımcıları ----
