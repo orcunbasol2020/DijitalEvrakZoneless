@@ -32,6 +32,15 @@
           <span class="material-symbols-outlined">filter_list</span>
           {{ totalCount() }} kayıt
         </span>
+        @if (canDelete) {
+          <button type="button" class="zl-btn-ghost el-delete-btn"
+            [disabled]="deleting() || totalCount() === 0 || !!rangeError()"
+            [title]="isFiltering() ? 'Süzgeçlere uyan tüm kayıtları siler (yalnızca bu sayfadakileri değil)' : 'Tüm hata kayıtlarını siler'"
+            (click)="deleteFiltered()">
+            <span class="material-symbols-outlined">delete_sweep</span>
+            {{ isFiltering() ? 'Süzülenlerin Tümünü Sil' : 'Tümünü Sil' }}
+          </button>
+        }
         <button type="button" class="zl-icon-btn" title="Güncel Verileri Getir" (click)="refresh()">
           <span class="material-symbols-outlined">refresh</span>
         </button>
@@ -193,10 +202,33 @@
           </div>
         </div>
       } @else {
+        @if (canDelete && selectedRows().length) {
+          <div class="el-selection-bar" role="status">
+            <span class="material-symbols-outlined">check_box</span>
+            <span><b>{{ selectedRows().length }}</b> kayıt seçili</span>
+            <button type="button" class="el-link-btn" (click)="clearSelection()">Seçimi kaldır</button>
+            <button type="button" class="el-danger-btn" [disabled]="deleting()" (click)="deleteSelected()">
+              @if (deleting()) {
+                <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+              } @else {
+                <span class="material-symbols-outlined">delete</span>
+              }
+              Seçilenleri Sil
+            </button>
+          </div>
+        }
         <div class="zl-table-wrap ll-table-wrap" [class.is-refreshing]="loading()">
           <table class="zl-table ll-table el-table">
             <thead>
               <tr>
+                @if (canDelete) {
+                  <th class="el-check-cell">
+                    <input type="checkbox" class="form-check-input" title="Bu sayfadakilerin tümünü seç"
+                      aria-label="Bu sayfadakilerin tümünü seç"
+                      [checked]="allOnPageSelected()" [indeterminate]="someOnPageSelected()"
+                      (change)="toggleAllOnPage()" />
+                  </th>
+                }
                 <th>SON OLUŞMA</th>
                 <th class="zl-center">ADET</th>
                 <th>TÜR</th>
@@ -208,7 +240,16 @@
 
             <tbody>
               @for (row of rows(); track row.id) {
-                <tr class="el-row" tabindex="0" (click)="openDetail(row)" (keydown.enter)="openDetail(row)">
+                <tr class="el-row" tabindex="0" [class.is-selected]="isSelected(row)"
+                  (click)="openDetail(row)" (keydown.enter)="openDetail(row)">
+                  @if (canDelete) {
+                    <!-- Hücreye tıklamak satırı seçer; detay penceresi açılmaz -->
+                    <td class="el-check-cell" (click)="toggleRow(row, $event)">
+                      <input type="checkbox" class="form-check-input" [attr.aria-label]="'Seç: ' + (row.summary || row.id)"
+                        [checked]="isSelected(row)" (click)="$event.stopPropagation()" (change)="toggleRow(row)"
+                        (keydown.enter)="$event.stopPropagation()" />
+                    </td>
+                  }
                   <td class="ll-date-cell" [title]="'İlk: ' + (toLocalDate(row.timeStamp) | date:'dd.MM.yyyy HH:mm:ss')">
                     <span class="ll-date-main">{{ toLocalDate(row.lastOccurredAt) | date:'dd.MM.yyyy' }}</span>
                     <span class="ll-date-time">{{ toLocalDate(row.lastOccurredAt) | date:'HH:mm:ss' }}</span>
@@ -375,6 +416,12 @@
       </div>
 
       <div class="ship-foot">
+        @if (canDelete && detailValue(); as d) {
+          <button type="button" class="el-danger-btn me-auto" [disabled]="deleting()" (click)="deleteOne(d.id)">
+            <span class="material-symbols-outlined">delete</span>
+            Sil
+          </button>
+        }
         <button type="button" class="btn btn-secondary" (click)="closeDetail()">Kapat</button>
       </div>
     </div>
