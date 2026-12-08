@@ -266,7 +266,6 @@
           <span>Durum</span>
           <select [ngModel]="publishFilter()" (ngModelChange)="setFilter(publishFilter, $event)" aria-label="Evrak durumu">
             <option ngValue="all">Tümü</option>
-            <option ngValue="prerecord">Ön Kayıt</option>
             <option ngValue="record">Evrak Kayıt</option>
             <option ngValue="done">Yayınlandı</option>
             <option ngValue="progress">Aktarımda</option>
