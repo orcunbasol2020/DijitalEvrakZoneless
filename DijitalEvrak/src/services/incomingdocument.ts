@@ -21,14 +21,63 @@ export const INCOMING_STATUS_ON_KAYIT = 1;
 export const INCOMING_STATUS_KAYIT = 2;
 export const INCOMING_STATUS_PUBLISH_REQUEST = 6;
 
-/** Hata yanıtındaki backend mesajı ({ Message, StatusCode } ya da { Errors: [...] }); yoksa fallback. */
+// errors: ["..."] (ErrorMiddleware) ya da { alan: ["..."] } (ASP.NET ProblemDetails, model bağlama 400)
+function collectErrors(value: unknown, out: string[]): void {
+  if (typeof value === 'string') {
+    if (value.trim()) out.push(value.trim());
+  } else if (Array.isArray(value)) {
+    value.forEach(v => collectErrors(v, out));
+  } else if (value && typeof value === 'object') {
+    for (const [key, v] of Object.entries(value)) {
+      const before = out.length;
+      collectErrors(v, out);
+      // ProblemDetails alan adı ($.recipients[0] gibi) hangi alanın bağlanamadığını söyler
+      for (let i = before; i < out.length; i++) out[i] = `${key}: ${out[i]}`;
+    }
+  }
+}
+
+/**
+ * Hata yanıtındaki backend mesajı: ErrorMiddleware { Message } / { Errors: [...] } ya da
+ * ProblemDetails { title, detail, errors: { alan: [...] } }; hiçbiri yoksa fallback.
+ */
 export function incomingErrorMessage(err: unknown, fallback: string): string {
   const body = (err as HttpErrorResponse)?.error;
-  const errors: unknown = body?.Errors ?? body?.errors;
-  const listed = Array.isArray(errors)
-    ? errors.filter(e => typeof e === 'string' && e.trim()).join(' ')
-    : '';
-  return body?.Message || body?.message || listed || fallback;
+  if (!body || typeof body !== 'object') return fallback;
+  const errors: string[] = [];
+  collectErrors(body.Errors ?? body.errors, errors);
+  return body.Message || body.message || errors.join(' ') || body.detail || body.title || fallback;
+}
+
+/**
+ * Teşhis için hatanın tamamı: HTTP durumu, uç, okunan mesaj ve ham gövde (kırpılmadan).
+ * Hata Detayı gibi kopyalanıp iletilecek yerlerde kullanılır; toast'ta incomingErrorMessage kalır.
+ */
+export function httpErrorDetail(err: unknown, fallback: string): string {
+  if (!(err instanceof HttpErrorResponse)) {
+    return err instanceof Error ? err.message || fallback : fallback;
+  }
+  const lines: string[] = [];
+  const message = incomingErrorMessage(err, '');
+  lines.push(message || fallback);
+
+  const status = err.status === 0
+    ? 'HTTP 0: sunucudan cevap alınamadı (bağlantı kesildi, zaman aşımı ya da CORS)'
+    : `HTTP ${err.status}${err.statusText ? ' ' + err.statusText : ''}`;
+  lines.push('', status + (err.url ? ` · ${err.url}` : ''));
+
+  const body = err.error;
+  if (body != null && body !== '') {
+    let raw: string;
+    if (typeof body === 'string') raw = body.trim();
+    else {
+      try { raw = JSON.stringify(body, null, 2); } catch { raw = String(body); }
+    }
+    if (raw && raw !== message) lines.push('', 'Sunucu cevabı:', raw);
+  } else if (err.status !== 0) {
+    lines.push('', 'Sunucu cevabı boş.');
+  }
+  return lines.join('\n');
 }
 
 // Hata mesajını ekran kendisi gösterecekse genel "Sunucu Hatası" toast'ı atlanır

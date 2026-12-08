@@ -40,7 +40,7 @@ import { DocumentAllocation } from '../../services/documentallocation';
 import { RoleService } from '../../services/role-service';
 import { UPLOAD_DOCUMENT_ROLES, UploadDocumentModal } from '../../../components/upload-document-modal/upload-document-modal';
 import { DocumentUploadFlow } from '../../services/document-upload-flow';
-import { INCOMING_STATUS_KAYIT, INCOMING_STATUS_ON_KAYIT, incomingErrorMessage } from '../../services/incomingdocument';
+import { INCOMING_STATUS_KAYIT, INCOMING_STATUS_ON_KAYIT, incomingErrorMessage, httpErrorDetail } from '../../services/incomingdocument';
 import { PublishStatusEnum, PublishStatusLabels, publishStatusOf } from '../../models/publishstatus.model';
 
 // Varsayılanlar: Hizmete Özel, Normal ivedilik, yeni alıcı Gereği, elektronik kopya yok, Türkçe (1)
@@ -1149,6 +1149,8 @@ export default class Evrakkayit implements OnInit {
       ? (this.loadedStatus() ?? INCOMING_STATUS_KAYIT)
       : INCOMING_STATUS_KAYIT;
 
+    // Hata Detayı'nda isteğin süresi de yazılır: uzun bekleyip boş dönen istek ara katman zaman aşımıdır
+    const startedAt = performance.now();
     saveObs.subscribe({
       next: () => {
 
@@ -1196,7 +1198,12 @@ export default class Evrakkayit implements OnInit {
           // Yönetici nedenin tamamını Hata Detayı sekmesinde görür (kopyalanabilir); toast kısa kalır.
           // Diğer kullanıcılar sekmeyi görmediği için neden toast'ta kalır.
           if (this.canSeeTransfer()) {
-            this.publishRejection.set(reason);
+            // Hata Detayı'nda HTTP durumu ve ham cevap da görünür (yedek mesaj tek başına teşhis ettirmez)
+            const seconds = ((performance.now() - startedAt) / 1000).toFixed(1);
+            const call = formData.id ? 'PUT api/IncomingDocuments/Update' : 'POST api/IncomingDocuments/Create';
+            this.publishRejection.set(httpErrorDetail(err, "Evrak Atlas'a aktarım sırasına alınamadı.")
+              + `\n\nİstek: ${call}${registered ? ' (kayıt adımı başarılı, yayın adımı)' : ''} · ${seconds} sn sürdü`
+              + ` · ${new Date().toLocaleString('tr-TR')}`);
             this.toast.showToast(title, "Ayrıntılar Hata Detayı sekmesinde.", "error");
           } else {
             this.toast.showToast(title, reason, "error");
