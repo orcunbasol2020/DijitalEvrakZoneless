@@ -837,6 +837,21 @@
     box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.14);
 }
 
+.dl-delivery[data-tone="info"] .dl-delivery-mark {
+    background: #0284c7;
+    box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
+}
+
+.dl-delivery[data-tone="fail"] .dl-delivery-mark {
+    background: #dc2626;
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.14);
+}
+
+/* neutral: varsayılan gri nokta (ön kayıt, yayınlanmadı) */
+
+[data-theme="dark"] .dl-delivery[data-tone="info"] .dl-delivery-mark { background: #38bdf8; box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.16); }
+[data-theme="dark"] .dl-delivery[data-tone="fail"] .dl-delivery-mark { background: #f87171; box-shadow: 0 0 0 3px rgba(248, 113, 113, 0.16); }
+
 [data-theme="dark"] .dl-delivery {
     background: rgba(148, 163, 184, 0.08);
     color: #cbd5e1;
@@ -991,6 +1006,23 @@
 [data-theme="dark"] .dl-menu button { color: #cbd5e1; }
 [data-theme="dark"] .dl-menu button .material-symbols-outlined { color: #94a3b8; }
 [data-theme="dark"] .dl-menu button:hover { background: #2b3546; color: #f1f5f9; }
+
+/* Sil: ayırıcı çizginin altında, kırmızı */
+.dl-menu-sep {
+    height: 1px;
+    margin: 4px 6px;
+    background: #eef2f7;
+}
+
+.dl-menu button.is-danger,
+.dl-menu button.is-danger .material-symbols-outlined { color: #dc2626; }
+.dl-menu button.is-danger:hover { background: #fef2f2; color: #b91c1c; }
+.dl-menu button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+[data-theme="dark"] .dl-menu-sep { background: #364152; }
+[data-theme="dark"] .dl-menu button.is-danger,
+[data-theme="dark"] .dl-menu button.is-danger .material-symbols-outlined { color: #f87171; }
+[data-theme="dark"] .dl-menu button.is-danger:hover { background: rgba(220, 38, 38, 0.15); color: #fca5a5; }
 
 /* ---- Sayfalama ---- */
 .dl-pager {

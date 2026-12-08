@@ -416,6 +416,13 @@
         <button type="button" role="menuitem" (click)="runMenu('zimmet')">
           <span class="material-symbols-outlined">article_person</span>Zimmetleme
         </button>
+        <!-- Yalnızca yönetici, yayına gönderilmemiş evrakta; onay sorulur -->
+        @if (m.canDelete) {
+          <div class="dl-menu-sep" role="separator"></div>
+          <button type="button" role="menuitem" class="is-danger" [disabled]="deletingId() !== null" (click)="runMenu('delete')">
+            <span class="material-symbols-outlined">delete</span>Sil
+          </button>
+        }
       </div>
     }
 

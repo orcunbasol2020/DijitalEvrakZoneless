@@ -20,8 +20,9 @@ import GenericModel from '../../../components/generic-model/generic-model';
 import { CommonModule } from '@angular/common';
 import { FlexiToastService } from 'flexi-toast';
 import { FormsModule } from '@angular/forms';
-import { httpResource } from '@angular/common/http';
-import { IncomingDocumentService } from '../../services/incomingdocument';
+import { httpResource, HttpErrorResponse } from '@angular/common/http';
+import { IncomingDocumentService, incomingErrorMessage } from '../../services/incomingdocument';
+import { RoleService } from '../../services/role-service';
 import { IncomingDocumentModel, incomingRecipientNames, incomingRecipientsOf, summarizeRecipientNames } from '../../models/incoming-document/incoming-document.model';
 import { Common } from '../../services/common';
 import { SecurityDegreeLabels, SecurityDegreeIcons, SecurityDegreeBadgeClass, SecurityDegreeInitials } from '../../models/securitydegree.model';
@@ -356,7 +357,7 @@ export default class Documentlist {
   readonly deliveryOptions: readonly { value: DeliveryView; label: string; tone?: 'ok' | 'wait'; hint: string }[] = [
     { value: 'all', label: 'Tümü', hint: 'Tüm evrakları göster' },
     { value: 'delivered', label: 'Teslim edildi', tone: 'ok', hint: 'Birime teslim edilen evraklar' },
-    { value: 'undelivered', label: 'Aktarımda', tone: 'wait', hint: 'Aktarım kuyruğundaki evraklar' }
+    { value: 'undelivered', label: 'Teslim edilmedi', tone: 'wait', hint: 'Birime henüz teslim edilmemiş evraklar' }
   ];
 
   // ---- Hazır belge tarihi aralıkları ----
@@ -506,21 +507,31 @@ export default class Documentlist {
     return d.status === STATUS_DELIVERED;
   }
 
-  // Durum sütunu: evrak birime teslim edildi mi (akış durumu 3); edilmediyse "Aktarımda".
+  // Durum sütunu: evrakın gerçek aşaması. Önceden teslim edilmeyen her evrak "Aktarımda" görünüyordu;
+  // yayına hiç gönderilmemiş evrak da öyle yazıyordu. Sıra: teslim > yayın durumu > kayıt aşaması.
   // hint, etiketin üzerine gelince görünen açıklamadır.
-  deliveryView(d: IncomingDocumentModel): { label: string; tone: 'ok' | 'wait'; hint: string } {
-    return this.isDelivered(d)
-      ? { label: 'Teslim edildi', tone: 'ok', hint: 'Evrak birime teslim edildi' }
-      : { label: 'Aktarımda', tone: 'wait', hint: 'Evrak aktarım kuyruğunda' };
+  deliveryView(d: IncomingDocumentModel): { label: string; tone: 'ok' | 'info' | 'wait' | 'fail' | 'neutral'; hint: string } {
+    if (this.isDelivered(d)) return { label: 'Teslim edildi', tone: 'ok', hint: 'Evrak birime teslim edildi' };
+    if (isPublished(d)) return { label: 'Yayınlandı', tone: 'info', hint: "Atlas'a aktarıldı; birime teslim bekleniyor" };
+    if (isPublishFailed(d)) return { label: 'Aktarılmadı', tone: 'fail', hint: "Atlas aktarımı hata aldı; nedeni Evrak Kayıt > Hata Detayı'nda" };
+    if (isPublishing(d)) return { label: 'Aktarımda', tone: 'wait', hint: "Yayına gönderildi; Atlas'a aktarılmayı bekliyor" };
+    return d.status === STATUS_PRE_RECORD
+      ? { label: 'Ön Kayıt', tone: 'neutral', hint: 'Ön kaydı yapıldı, evrak kaydı bekliyor' }
+      : { label: 'Yayınlanmadı', tone: 'neutral', hint: 'Kaydı yapıldı, henüz yayına gönderilmedi' };
   }
 
-  // Durum sütununun sırası: teslim edildi, aktarımda
+  // Durum sütununun sırası: iş akışındaki yerine göre (ön kayıt → yayınlanmadı → aktarımda →
+  // aktarılmadı → yayınlandı → teslim edildi)
   private deliveryRank(d: IncomingDocumentModel): number {
-    return this.isDelivered(d) ? 0 : 1;
+    if (this.isDelivered(d)) return 5;
+    if (isPublished(d)) return 4;
+    if (isPublishFailed(d)) return 3;
+    if (isPublishing(d)) return 2;
+    return d.status === STATUS_PRE_RECORD ? 0 : 1;
   }
 
-  // ---- Satır menüsü (Süreç, Zimmet Geçmişi, Zimmetleme) ----
-  readonly menu = signal<{ id: string; item: DocumentRow; top: number; left: number } | null>(null);
+  // ---- Satır menüsü (Süreç, Zimmet Geçmişi, Zimmetleme; yöneticiye yayınlanmamış evrakta Sil) ----
+  readonly menu = signal<{ id: string; item: DocumentRow; top: number; left: number; canDelete: boolean } | null>(null);
 
   toggleMenu(item: DocumentRow, event: MouseEvent): void {
     event.stopPropagation();
@@ -528,14 +539,15 @@ export default class Documentlist {
       this.menu.set(null);
       return;
     }
+    const canDelete = this.canDelete(item);
     const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
     const width = 200;
-    const height = 176;
+    const height = canDelete ? 230 : 176;
     const top = rect.bottom + 4 + height > window.innerHeight ? rect.top - height - 4 : rect.bottom + 4;
-    this.menu.set({ id: item.id, item, top, left: Math.max(8, rect.right - width) });
+    this.menu.set({ id: item.id, item, top, left: Math.max(8, rect.right - width), canDelete });
   }
 
-  runMenu(action: 'process' | 'history' | 'zimmet'): void {
+  runMenu(action: 'process' | 'history' | 'zimmet' | 'delete'): void {
     const item = this.menu()?.item;
     this.menu.set(null);
     if (!item?.id) return;
@@ -543,7 +555,46 @@ export default class Documentlist {
       case 'process': this.openProcess(item); break;
       case 'history': this.openZimmetHistory(item); break;
       case 'zimmet': this.goToZimmet(item.id); break;
+      case 'delete': this.confirmDelete(item); break;
     }
+  }
+
+  // ---- Evrak silme (yalnızca yönetici, yayına gönderilmemiş evrak) ----
+  // Ön kayıt ya da kayıt aşamasındaki, Atlas'a gönderilmemiş evrak onaydan sonra silinir
+  // (POST DeleteUnpublished). Teslim edilmiş evrakı ve zimmet / numara gibi ayrıntıları backend
+  // denetler; reddederse nedeni Message ile gösterilir.
+  readonly #isAdmin = inject(RoleService).hasAny(['Yönetici']);
+  readonly deletingId = signal<string | null>(null);
+
+  canDelete(d: IncomingDocumentModel): boolean {
+    return this.#isAdmin && !!d.id && !isSentToPublish(d) && !this.isDelivered(d);
+  }
+
+  private confirmDelete(item: DocumentRow): void {
+    const id = item.id;
+    if (!id || !this.canDelete(item) || this.deletingId()) return;
+    const no = item.qrCode ? `"${item.qrCode}" numaralı evrak` : 'Bu evrak';
+    this.#toast.showSwal('Evrakı Sil', `${no} silinsin mi? Bu işlem geri alınamaz.`, 'Sil', () => {
+      this.deletingId.set(id);
+      this.incomingDocumentService.deleteUnpublished(id).subscribe({
+        next: res => {
+          this.deletingId.set(null);
+          // Liste yenilenene kadar satır hemen kalkar
+          this.documents.update(list => list.filter(d => d.id !== id));
+          this.#toast.showToast('Silindi', res?.message || 'Evrak silindi.', 'success');
+          this.loadDocuments();
+        },
+        error: (err: HttpErrorResponse) => {
+          this.deletingId.set(null);
+          const fallback = err?.status === 404 || err?.status === 405
+            ? 'Sunucuda evrak silme özelliği henüz yok.'
+            : err?.status === 401 || err?.status === 403
+              ? 'Evrak silme yetkiniz yok.'
+              : 'Evrak silinemedi.';
+          this.#toast.showToast('Silinemedi', incomingErrorMessage(err, fallback), 'error');
+        }
+      });
+    });
   }
 
   // Menü dışına tıklanınca, kaydırınca ya da Esc ile kapanır
