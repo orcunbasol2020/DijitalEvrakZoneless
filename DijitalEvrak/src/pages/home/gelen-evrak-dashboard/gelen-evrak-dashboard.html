@@ -102,6 +102,19 @@
     </a>
 </div>
 
+<!-- Atlas'a aktarılamayan evrak varsa uyarı: yayından sorumlu personel hatalıları buradan bulur -->
+@if (showTransferAlert && transferFailedCount() > 0) {
+    <a class="ad-transfer-alert" routerLink="/scanlist" [queryParams]="{ filtre: 'aktarilmadi' }"
+        title="Aktarımı hatalı evrakları listeler; nedeni Evrak Kayıt > Hata Detayı'nda">
+        <span class="material-symbols-outlined">cloud_off</span>
+        <span><b>{{ transferFailedCount() }}</b> evrak Atlas'a aktarılmadı. Düzeltilip yeniden yayınlanmalı.</span>
+        <span class="ad-transfer-alert-link">
+            Listele
+            <span class="material-symbols-outlined">arrow_forward</span>
+        </span>
+    </a>
+}
+
 <!-- ===================== Son gelen evraklar / Anlık durum ===================== -->
 <div class="row g-3 mb-4">
     <div class="col-lg-9">

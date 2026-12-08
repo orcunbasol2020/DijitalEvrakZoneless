@@ -137,16 +137,19 @@
         <span class="material-symbols-outlined">inventory_2</span>
         Paketler
         @if (d.packages.length) { <span class="aa-count">{{ d.packages.length }}</span> }
-        <button type="button" class="aa-download ms-auto" [disabled]="downloading() !== null"
-          title="Evrakın şimdiki bilgileriyle paket üretip indirir; kaydedilmez, aktarımı etkilemez"
-          (click)="generate()">
-          @if (downloading() === testPackage) {
-            <span class="spinner-border aa-spinner" aria-hidden="true"></span>
-          } @else {
-            <span class="material-symbols-outlined">science</span>
-          }
-          Test EYP Paketi İndir
-        </button>
+        <!-- Paket evrakın içeriğini taşır: üretme / indirme yalnızca yönetici -->
+        @if (canManagePackages()) {
+          <button type="button" class="aa-download ms-auto" [disabled]="downloading() !== null"
+            title="Evrakın şimdiki bilgileriyle paket üretip indirir; kaydedilmez, aktarımı etkilemez"
+            (click)="generate()">
+            @if (downloading() === testPackage) {
+              <span class="spinner-border aa-spinner" aria-hidden="true"></span>
+            } @else {
+              <span class="material-symbols-outlined">science</span>
+            }
+            Test EYP Paketi İndir
+          </button>
+        }
       </h6>
       @if (!d.packages.length) {
         <div class="aa-state">
@@ -166,16 +169,18 @@
                     @if (p.fileSize) { · {{ size(p.fileSize) }} }
                   </span>
                 </div>
-                <button type="button" class="aa-download" [disabled]="!p.fileExists || downloading() !== null"
-                  [title]="p.fileExists ? 'Paketi (.eyp) indir' : 'Paket dosyası yok: hazırlanamadı ya da silindi'"
-                  (click)="download(p)">
-                  @if (downloading() === p.id) {
-                    <span class="spinner-border aa-spinner" aria-hidden="true"></span>
-                  } @else {
-                    <span class="material-symbols-outlined">download</span>
-                  }
-                  İndir
-                </button>
+                @if (canManagePackages()) {
+                  <button type="button" class="aa-download" [disabled]="!p.fileExists || downloading() !== null"
+                    [title]="p.fileExists ? 'Paketi (.eyp) indir' : 'Paket dosyası yok: hazırlanamadı ya da silindi'"
+                    (click)="download(p)">
+                    @if (downloading() === p.id) {
+                      <span class="spinner-border aa-spinner" aria-hidden="true"></span>
+                    } @else {
+                      <span class="material-symbols-outlined">download</span>
+                    }
+                    İndir
+                  </button>
+                }
               </div>
 
               @if (!p.isActive) {

@@ -8,6 +8,8 @@ import { IncomingDocumentPendingScanStats } from '../../../models/dashboard/Inco
 import { IncomingDocumentOcrQueueStats } from '../../../models/dashboard/IncomingDocumentOcrQueueStats.model';
 import { RouterLink } from '@angular/router';
 import { RoleService } from '../../../services/role-service';
+import { AtlasTransferService } from '../../../services/atlas-transfer';
+import { catchError, of } from 'rxjs';
 import { StatusOverview } from '../status-overview/status-overview';
 import { DailySummary } from '../daily-summary/daily-summary';
 import { AdminDashboardData } from '../admin-dashboard/admin-dashboard-data';
@@ -56,12 +58,14 @@ export default class GelenEvrakDashboard {
     this.loadLast30DaysStats();
     this.loadPendingScanStats();
     this.loadOcrQueueStats();
+    this.loadTransferFailedCount();
 
     this.refreshInterval = setInterval(() => {
       this.loadTodayStats();
       this.loadLast30DaysStats();
       this.loadPendingScanStats();
       this.loadOcrQueueStats();
+      this.loadTransferFailedCount();
     }, 30000);
   }
 
@@ -101,6 +105,19 @@ export default class GelenEvrakDashboard {
     if (stats) this.pendingScanStatsSignal.set(stats);
   }
 
+  // Atlas'a aktarılamayan (Aktarım Hatalı) evrak sayısı: yayından sorumlu Gelen Evrak personeli için
+  // uyarı şeridi. Ön Kayıt rolü aynı paneli görür ama yayından sorumlu değil; ona gösterilmez.
+  readonly showTransferAlert = inject(RoleService).hasAny(['Gelen Evrak', 'Yönetici']);
+  readonly transferFailedCount = signal(0);
+  readonly #atlasTransfer = inject(AtlasTransferService);
+
+  loadTransferFailedCount() {
+    if (!this.showTransferAlert) return;
+    // Sayı okunamazsa (yetki, bağlantı) şerit gizli kalır; panelin geri kalanı etkilenmez
+    this.#atlasTransfer.getStats().pipe(catchError(() => of(null)))
+      .subscribe(s => this.transferFailedCount.set(s?.failed ?? 0));
+  }
+
   ocrQueueStatsSignal = signal<IncomingDocumentOcrQueueStats>({ ocrQueueCount: 0, changePercent: 0 });
 
   async loadOcrQueueStats() {
@@ -115,6 +132,7 @@ export default class GelenEvrakDashboard {
     this.loadLast30DaysStats();
     this.loadPendingScanStats();
     this.loadOcrQueueStats();
+    this.loadTransferFailedCount();
     this.deliveryCard()?.reload();
     this.statusCard()?.reload();
   }
