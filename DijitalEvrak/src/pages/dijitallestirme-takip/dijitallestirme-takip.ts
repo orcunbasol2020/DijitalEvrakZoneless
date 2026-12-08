@@ -8,7 +8,8 @@ import GenericModel from '../../../components/generic-model/generic-model';
 import { AtlasTransferDetail } from '../../../components/atlas-transfer-detail/atlas-transfer-detail';
 import { AtlasErrorDetail } from '../../../components/atlas-error-detail/atlas-error-detail';
 import { PagedResultDto } from '../users/login-logs/login-logs';
-import { AtlasTransferService } from '../../services/atlas-transfer';
+import { AtlasTransferQueueItem, AtlasTransferService, utc } from '../../services/atlas-transfer';
+import { catchError, of } from 'rxjs';
 import { IncomingDocumentService, incomingErrorMessage } from '../../services/incomingdocument';
 import { Common } from '../../services/common';
 import { RoleService } from '../../services/role-service';
@@ -197,6 +198,8 @@ export default class DijitallestirmeTakip {
   constructor() {
     this.#restoreFromUrl(this.#route.snapshot.queryParamMap);
     this.#startAutoRefresh();
+    this.#loadQueue();
+    this.#loadMaxTryCount();
 
     effect(() => {
       const queryParams = this.#urlState();
@@ -399,6 +402,38 @@ export default class DijitallestirmeTakip {
   refresh(): void {
     this.result.reload();
     this.statsResource.reload();
+    this.#loadQueue();
+  }
+
+  // ---- Tekrar denenen aktarımlar ----
+  // Geçici hata alan evrak "Aktarımda" grubunda kalır ve arka planda yeniden denenir. Kaç kez
+  // denendiği, sonraki deneme ve son hata kuyruk ucundan (GetQueue) okunup satırla eşlenir.
+  // Okunamazsa (yetki, bağlantı) satırda yalnızca durum kalır.
+  readonly #queue = signal<ReadonlyMap<string, AtlasTransferQueueItem>>(new Map());
+  readonly #maxTryCount = signal<number | null>(null);
+
+  #loadQueue(): void {
+    this.#atlasService.getQueue().pipe(catchError(() => of(null))).subscribe(list => {
+      if (!list) return;
+      this.#queue.set(new Map(list.map(q => [q.documentId.toLowerCase(), q])));
+    });
+  }
+
+  #loadMaxTryCount(): void {
+    this.#atlasService.getStatus().pipe(catchError(() => of(null)))
+      .subscribe(s => this.#maxTryCount.set(s?.maxTryCount ?? null));
+  }
+
+  /** Aktarımda olup en az bir kez başarısız olmuş evrak: "2/5 deneme başarısız · sonraki 14:30" ve son hata. */
+  retryInfo(row: DigitizationTrackingItem): { text: string; error: string | null } | null {
+    if (this.groupOf(row) !== 'publishing' || !row.incomingDocumentId) return null;
+    const q = this.#queue().get(row.incomingDocumentId.toLowerCase());
+    if (!q || !q.tryCount || (!q.lastError && !q.nextAttemptAt)) return null;
+    const max = this.#maxTryCount();
+    const parts = [`${q.tryCount}${max ? '/' + max : ''} deneme başarısız`];
+    const next = utc(q.nextAttemptAt);
+    if (next) parts.push(`sonraki ${formatDate(next, 'HH:mm', this.#locale)}`);
+    return { text: parts.join(' · '), error: q.lastError?.trim() || null };
   }
 
   // ---- Otomatik yenileme ve son güncelleme ----
