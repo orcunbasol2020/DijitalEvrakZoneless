@@ -194,6 +194,21 @@
                             </li>
                         }
 
+                        <!-- Atlas'a aktarılamayan evraklar (Gelen Evrak, yönetici): düzeltilip yeniden yayınlanmalı -->
+                        @if (transferFailedCount() > 0) {
+                            <li>
+                                <a class="dropdown-item nt-task is-atlas-failed" routerLink="/scanlist" [queryParams]="{ filtre: 'aktarilmadi' }">
+                                    <span class="nt-task-icon"><span class="material-symbols-outlined">cloud_off</span></span>
+                                    <span class="nt-task-body">
+                                        <span class="nt-task-title">Atlas'a Aktarılmayanlar</span>
+                                        <span class="nt-task-text">Aktarımı hata alan evraklar; nedeni Evrak Kayıt › Hata Detayı'nda</span>
+                                    </span>
+                                    <span class="nt-task-count">{{ transferFailedCount() }}</span>
+                                    <span class="material-symbols-outlined nt-task-arrow">chevron_right</span>
+                                </a>
+                            </li>
+                        }
+
                         @if (transferCount() > 0) {
                             <li>
                                 <a class="dropdown-item nt-task is-transfer" routerLink="/zimmetlerim">

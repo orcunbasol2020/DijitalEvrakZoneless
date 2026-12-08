@@ -20,6 +20,8 @@ import { SessionTimeout } from './session-timeout/session-timeout';
 import { NotificationService } from '../../services/notification';
 import { NotificationModel, NotificationTypeEnum, NotificationTypeIcons, NotificationTypeTones } from '../../models/notification.model';
 import { isSentToPublish } from '../../models/publishstatus.model';
+import { AtlasTransferService } from '../../services/atlas-transfer';
+import { catchError, of } from 'rxjs';
 
 import { DocumentSearchResult, DocumentSearchService } from '../../services/document-search';
 
@@ -284,12 +286,25 @@ export default class Layouts {
     if (userId) this.#notificationService.markAllAsRead(userId).subscribe();
   }
 
+  // Atlas'a aktarılamayan (Aktarım Hatalı) evrak sayısı: yayından sorumlu Gelen Evrak ve yönetici için
+  // yapılacak iş. Okunamazsa (yetki, bağlantı) 0 kalır; dakikada bir yenilenir.
+  readonly canSeeTransferFailures = this.roleService.hasAny(['Gelen Evrak', 'Yönetici']);
+  readonly transferFailedCount = signal<number>(0);
+  readonly #atlasTransfer = inject(AtlasTransferService);
+  private static readonly TRANSFER_FAILED_POLL_MS = 60_000;
+
+  #loadTransferFailedCount(): void {
+    this.#atlasTransfer.getStats().pipe(catchError(() => of(null)))
+      .subscribe(s => this.transferFailedCount.set(s?.failed ?? 0));
+  }
+
   // Zil menüsünde "Bekleyen İşler" bölümü; Birim Evrak Sorumlusu teslim satırını sıfırken de görür
   readonly hasPendingTasks = computed(() =>
     this.approvals().length > 0 ||
     this.isDepartmentOfficer() ||
     this.pendingCount() > 0 ||
-    this.transferCount() > 0
+    this.transferCount() > 0 ||
+    this.transferFailedCount() > 0
   );
 
   // Zil rozeti yalnız yapılacak işleri ve okunmamış bildirimleri sayar. Devrettiğiniz zimmetler
@@ -299,6 +314,7 @@ export default class Layouts {
     this.pendingCount() +
     this.departmentPendingCount() +
     this.approvals().length +
+    this.transferFailedCount() +
     this.notificationCount()
   );
 
@@ -354,6 +370,12 @@ export default class Layouts {
       this.#allocationService
         .getTransferCountByUserId(userId)
         .subscribe(c => this.transferCount.set(c));
+
+      if (this.canSeeTransferFailures) {
+        this.#loadTransferFailedCount();
+        const timer = setInterval(() => this.#loadTransferFailedCount(), Layouts.TRANSFER_FAILED_POLL_MS);
+        destroyRef.onDestroy(() => clearInterval(timer));
+      }
     }
   }
 

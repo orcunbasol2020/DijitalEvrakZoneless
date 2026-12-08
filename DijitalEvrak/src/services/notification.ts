@@ -2,6 +2,7 @@ import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core'
 import { Router } from '@angular/router';
 import { Observable, catchError, forkJoin, map, of, tap } from 'rxjs';
 import { HttpService } from './http';
+import { IncomingDocumentService } from './incomingdocument';
 import { MessageResponse } from '../models/allocationrequest.model';
 import {
   NotificationModel,
@@ -17,6 +18,7 @@ import {
 export class NotificationService {
   private readonly http = inject(HttpService);
   private readonly router = inject(Router);
+  private readonly incomingDocuments = inject(IncomingDocumentService);
   private readonly baseUrl = 'api/Notifications';
 
   private static readonly POLL_INTERVAL_MS = 60_000;
@@ -121,6 +123,16 @@ export class NotificationService {
       case NotificationTypeEnum.ZimmetReddedildi:
       case NotificationTypeEnum.YerindeTeslimAlindi:
         this.router.navigate(['/zimmetlerim']);
+        break;
+      case NotificationTypeEnum.AtlasAktarimHatasi:
+        // Evrak Evrak Kayıt'ta açılır; nedeni Hata Detayı sekmesinde. Evrak bilinmiyorsa hatalı listesi.
+        if (notification.incomingDocumentId) {
+          this.incomingDocuments.setSelectedIncomingDocument(notification.incomingDocumentId);
+          this.incomingDocuments.setIncomingDocumentUpdateType('1');
+          this.router.navigate(['/evrakkayit']);
+        } else {
+          this.router.navigate(['/scanlist'], { queryParams: { filtre: 'aktarilmadi' } });
+        }
         break;
       default:
         this.router.navigate(['/zimmet-onaylari'], { queryParams: { sekme: 'bildirimler' } });
