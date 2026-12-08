@@ -293,6 +293,14 @@ export class IncomingDocumentService {
     return this.httpService.post<{ message?: string }>(`${this.baseUrl}DeletePreRegistration`, { id }, skipErrorToast());
   }
 
+  /**
+   * Yayına gönderilmemiş evrakı siler (yalnızca yönetici; ön kayıt ya da kayıt aşaması). Yayına
+   * gönderilmiş ya da teslim edilmiş evrakı backend reddeder; neden Message alanından okunur.
+   */
+  deleteUnpublished(id: string) {
+    return this.httpService.post<{ message?: string }>(`${this.baseUrl}DeleteUnpublished`, { id }, skipErrorToast());
+  }
+
   // PDF URL ÜRETİCİ
   getPdfUrl(fileName: string): string {
     if (!fileName) return '';
