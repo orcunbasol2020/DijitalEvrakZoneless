@@ -1081,17 +1081,4 @@ export default class Scanlist {
   toggleZimmetHistoryExpanded(): void {
     this.zimmetHistoryExpanded.update(v => !v);
   }
-
-  delete(id: string) {
-    this.#toast.showSwal(
-      'Taranmış Evrakı Sil?',
-      'Taranmış evrakı silmek istiyor musunuz?',
-      'Sil',
-      () => {
-        this.incomingDocumentService.deleteIncomingDocument(id).subscribe(() => {
-          this.loadDocuments();
-        });
-      }
-    );
-  }
 }

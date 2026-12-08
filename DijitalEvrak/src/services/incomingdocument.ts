@@ -293,12 +293,6 @@ export class IncomingDocumentService {
     return this.httpService.post<{ message?: string }>(`${this.baseUrl}DeletePreRegistration`, { id }, skipErrorToast());
   }
 
-  deleteIncomingDocument(id: string) {
-    return this.httpService.delete(
-      `${this.baseUrl}${encodeURIComponent(id)}`
-    );
-  }
-
   // PDF URL ÜRETİCİ
   getPdfUrl(fileName: string): string {
     if (!fileName) return '';
