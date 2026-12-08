@@ -1152,6 +1152,16 @@ h6 {
     /* Smaller padding for inputs */
 }
 
+/* Yukarıdaki padding kısaltması Bootstrap'in ok işareti için bıraktığı sağ boşluğu siliyordu;
+   ok metnin üstüne biniyordu ("10 / sayfa"). Açılır kutularda sağda oka yer bırakılır. */
+.form-select {
+    padding-right: 2.25rem;
+}
+
+.form-select.form-select-sm {
+    padding-right: 2rem;
+}
+
 .form-control:focus,
 .form-select:focus {
     background-color: var(--bg-color);
@@ -5100,6 +5110,11 @@ body.login-page::before {
     padding: 0.5rem 0.75rem;
 }
 
+/* Açılır kutuda sağda oka yer (bkz. .form-select genel kuralı) */
+.outgoing-doc-form .form-select {
+    padding-right: 2.25rem;
+}
+
 .outgoing-doc-form .row {
     row-gap: 1.1rem;
 }
@@ -5669,6 +5684,11 @@ body.login-page::before {
     border-radius: 8px;
     padding: 0.4rem 0.7rem;
     font-size: 0.9rem;
+}
+
+/* Açılır kutuda sağda oka yer (bkz. .form-select genel kuralı) */
+.quick-add-form .form-select {
+    padding-right: 2.25rem;
 }
 
 .quick-add-form .row {
