@@ -495,7 +495,7 @@ a {
 .sb-category-chevron {
     font-size: 16px;
     opacity: 0.55;
-    transition: opacity 0.15s;
+    transition: opacity 0.15s, color 0.3s ease;
 }
 
 .sb-category:hover .sb-category-chevron {
@@ -578,15 +578,40 @@ a {
     }
 }
 
-/* Kategori aç/kapa animasyonu: grid satır yüksekliği 1fr ↔ 0fr */
+/* Kategori aç/kapa animasyonu: grid satır yüksekliği 1fr ↔ 0fr.
+   Açılış uzun ve yavaşlayarak oturur (ease-out), kapanış daha kısa ve yumuşak; maddeler
+   yükseklikle birlikte hafifçe aşağı süzülüp belirir. Süreler sidebar.ts'teki
+   keepHeaderInPlace süresiyle uyumlu olmalı (açılış 0.42 sn < 0.5 sn). */
 .sb-group-body {
     display: grid;
     grid-template-rows: 1fr;
-    transition: grid-template-rows 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    transition: grid-template-rows 0.42s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .sb-group.is-collapsed .sb-group-body {
     grid-template-rows: 0fr;
+    transition: grid-template-rows 0.32s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.sb-group-body > .sb-menu {
+    opacity: 1;
+    transform: translateY(0);
+    transition: opacity 0.32s ease-out 0.06s, transform 0.42s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sb-group.is-collapsed .sb-group-body > .sb-menu {
+    opacity: 0;
+    transform: translateY(-6px);
+    transition: opacity 0.18s ease-in, transform 0.32s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sb-group-body,
+    .sb-group.is-collapsed .sb-group-body,
+    .sb-group-body > .sb-menu,
+    .sb-group.is-collapsed .sb-group-body > .sb-menu {
+        transition: none;
+    }
 }
 
 .sb-menu {
@@ -814,6 +839,11 @@ a {
     /* Mini modda kapalı kategoriler de görünür; aksi halde öğelere ulaşılamaz */
     body.sb-mini .sb-group.is-collapsed .sb-group-body {
         grid-template-rows: 1fr;
+    }
+
+    body.sb-mini .sb-group.is-collapsed .sb-group-body > .sb-menu {
+        opacity: 1;
+        transform: none;
     }
 
     body.sb-mini .sb-link {
