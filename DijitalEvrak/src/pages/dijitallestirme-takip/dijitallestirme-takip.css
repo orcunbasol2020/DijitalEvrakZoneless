@@ -2224,3 +2224,24 @@
 [data-theme="dark"] .dt-step-card.is-error .dt-step-card-status {
     color: #fca5a5;
 }
+
+/* Tekrar denenen aktarım: deneme sayısı ve sonraki deneme sade gri, son hata kehribar (geçici, kalıcı değil) */
+.dt-page .dt-retry-info {
+    margin-top: 4px;
+    color: #64748b;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.dt-page .dt-error-snippet.is-transient {
+    margin-top: 2px;
+    color: #b45309;
+}
+
+[data-theme="dark"] .dt-page .dt-retry-info {
+    color: #94a3b8;
+}
+
+[data-theme="dark"] .dt-page .dt-error-snippet.is-transient {
+    color: #fcd34d;
+}

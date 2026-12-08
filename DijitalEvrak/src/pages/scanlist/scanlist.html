@@ -229,7 +229,6 @@
   @let act = primaryAction(item);
   @let mine = isMine(item);
   @let from = institutionName(item);
-  @let published = queueOf(item) === 'published';
   <article class="sq-row" [class.is-attention]="isAttention(item)" [class.is-mine]="mine"
     [attr.data-tier]="urgencyDegreeBadgeClassMap[item.urgencyDegree] || 'degree-tier-1'">
     <!-- Sol: üstte evrak no + tür, altta tek satır künye (kurum · belge tarihi) -->
@@ -289,12 +288,6 @@
         </button>
         <button type="button" title="Zimmet Geçmişi" (click)="openZimmetHistory(item)">
           <span class="material-symbols-outlined">history</span>
-        </button>
-        <!-- Yayına gönderilmiş evrak silinemez; düğme yine de yerinde (pasif) durur ki ikon çubuğu
-             her satırda aynı genişlikte kalsın ve birincil düğmeler (İşleme Al, Detay...) aynı hizada olsun -->
-        <button type="button" class="is-danger" [disabled]="published"
-          [title]="published ? 'Yayına gönderilmiş evrak silinemez' : 'Taranmış Evrakı Sil'" (click)="delete(item.id)">
-          <span class="material-symbols-outlined">delete</span>
         </button>
       </div>
       <!-- Birincil düğme (İşleme Al, Detay...) en sağda; Evrak Bilgileri yazılı düğme olarak çıkmaz, ikon çubuğundaki "i" ile açılır -->

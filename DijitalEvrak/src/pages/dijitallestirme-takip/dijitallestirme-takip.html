@@ -222,6 +222,13 @@
                                     @if (errorText(row); as err) {
                                         <button type="button" class="dt-error-snippet" [title]="'Hatanın tamamını göster: ' + err"
                                             (click)="openErrorDetail(row, $event)">{{ err }}</button>
+                                    } @else if (retryInfo(row); as ri) {
+                                        <!-- Aktarımda ama daha önce hata almış: kaç kez denendi, sonraki deneme, son hata -->
+                                        <div class="dt-retry-info">{{ ri.text }}</div>
+                                        @if (ri.error) {
+                                            <button type="button" class="dt-error-snippet is-transient" [title]="'Son hatanın tamamını göster: ' + ri.error"
+                                                (click)="openErrorDetail(row, $event)">{{ ri.error }}</button>
+                                        }
                                     } @else if (badge.sub) {
                                         <div class="dt-stage-now">{{ badge.sub }}</div>
                                     }

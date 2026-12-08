@@ -1,4 +1,4 @@
-// Uygulama içi bildirim (api/Notifications). Şimdilik tümü gelen evrak zimmet onayıyla ilgili.
+// Uygulama içi bildirim (api/Notifications): gelen evrak zimmet onayı ve Atlas aktarım hatası.
 export interface NotificationModel {
   id: string;
   type: NotificationTypeEnum;
@@ -32,7 +32,9 @@ export enum NotificationTypeEnum {
   ZimmetTalebiGecersiz = 7,
   ZimmetSerhliKabul = 8,
   // Alıcı evrakı evrak biriminde, memurun ekranında teslim PIN'iyle teslim aldı (alıcıya bilgi)
-  YerindeTeslimAlindi = 9
+  YerindeTeslimAlindi = 9,
+  // Yayınlanan evrak Atlas aktarımında kalıcı hata aldı (evrakı yayına gönderene)
+  AtlasAktarimHatasi = 10
 }
 
 // Tür 1 ve 2 "onayınızı bekleyen evraklar"ı haber verir. Bu evraklar zil menüsünde ve
@@ -57,7 +59,8 @@ export const NotificationTypeIcons: Record<NotificationTypeEnum, string> = {
   [NotificationTypeEnum.ZimmetOnayGecikme]: 'schedule',
   [NotificationTypeEnum.ZimmetTalebiGecersiz]: 'link_off',
   [NotificationTypeEnum.ZimmetSerhliKabul]: 'rule',
-  [NotificationTypeEnum.YerindeTeslimAlindi]: 'how_to_reg'
+  [NotificationTypeEnum.YerindeTeslimAlindi]: 'how_to_reg',
+  [NotificationTypeEnum.AtlasAktarimHatasi]: 'cloud_off'
 };
 
 // Renk tonu (is-*): onay yeşil, red kırmızı, gecikme ve şerhli kabul kehribar, diğerleri mavi / gri
@@ -71,5 +74,6 @@ export const NotificationTypeTones: Record<NotificationTypeEnum, string> = {
   [NotificationTypeEnum.ZimmetTalebiGecersiz]: 'is-muted',
   // Kabul edildi ama şerh var: devredenin dikkatine
   [NotificationTypeEnum.ZimmetSerhliKabul]: 'is-warn',
-  [NotificationTypeEnum.YerindeTeslimAlindi]: 'is-ok'
+  [NotificationTypeEnum.YerindeTeslimAlindi]: 'is-ok',
+  [NotificationTypeEnum.AtlasAktarimHatasi]: 'is-fail'
 };

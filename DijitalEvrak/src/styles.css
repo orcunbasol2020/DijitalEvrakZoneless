@@ -8594,6 +8594,7 @@ button:disabled {
 .nt-task.is-delivery { --tone: #b45309; }
 .nt-task.is-record   { --tone: #0f766e; }
 .nt-task.is-transfer { --tone: #475569; }
+.nt-task.is-atlas-failed { --tone: #b91c1c; }
 .nt-task.is-clear    { --tone: #94a3b8; }
 
 .nt-task-icon {
@@ -8743,6 +8744,7 @@ button:disabled {
 [data-theme="dark"] .nt-task.is-delivery { --tone: #fbbf24; }
 [data-theme="dark"] .nt-task.is-record   { --tone: #5eead4; }
 [data-theme="dark"] .nt-task.is-transfer { --tone: #cbd5e1; }
+[data-theme="dark"] .nt-task.is-atlas-failed { --tone: #fca5a5; }
 [data-theme="dark"] .nt-task.is-clear    { --tone: #64748b; }
 [data-theme="dark"] .nt-read-all,
 [data-theme="dark"] .nt-foot-link        { color: #67e8f9; }

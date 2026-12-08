@@ -416,16 +416,21 @@ export default class Onkayitlar {
     });
   }
 
-  // ---- Ön kaydı silme ----
+  // ---- Ön kaydı silme (POST DeletePreRegistration) ----
   // Hatalı girilen ön kayıt, onaydan sonra silinir. Yönetici her kaydı, diğerleri yalnızca
-  // kendi kaydını siler; başkasının işleme aldığı ya da yayına gönderilmiş evrak silinmez.
-  // Kurallar backend'de de denetlenir; buton yalnızca uygun satırlarda görünür.
+  // kendi kaydını siler. Taranmış belgesi / dosyası olan, kaydedenden başkasının işleme aldığı
+  // ya da yayına gönderilmiş evrak silinmez. Zimmet talebi gibi listede görünmeyen kuralları
+  // backend denetler ve nedenini Message ile döner. Silinince Atlas numarası serbest kalır;
+  // aynı kağıt aynı etiketle yeniden ön kayda alınabilir.
   readonly deletingId = signal<string | null>(null);
   // Silme modu kapalıyken sil düğmeleri ve sütunu hiç görünmez (yanlışlıkla silmeye karşı)
   readonly deleteMode = signal(false);
 
   canDelete(row: OnKayitRow): boolean {
-    if (!row.id || this.isAssignedToOther(row) || isSentToPublish(row)) return false;
+    if (!row.id || row.isScanned || isSentToPublish(row)) return false;
+    // İşleme alınmışsa yalnızca kaydedenin üzerinde olabilir (backend kuralıyla aynı)
+    const assignee = row.currentAssignmentUserId;
+    if (assignee && assignee.toLowerCase() !== (row.createdById ?? '').toLowerCase()) return false;
     return this.isManager() || this.isMe(row.createdById);
   }
 
@@ -452,7 +457,9 @@ export default class Onkayitlar {
           this.deletingId.set(null);
           const fallback = err?.status === 404 || err?.status === 405
             ? 'Sunucuda ön kayıt silme özelliği henüz yok.'
-            : 'Ön kayıt silinemedi.';
+            : err?.status === 401 || err?.status === 403
+              ? 'Bu ön kaydı silme yetkiniz yok.'
+              : 'Ön kayıt silinemedi.';
           this.toast.showToast('Silinemedi', incomingErrorMessage(err, fallback), 'error');
         }
       });
