@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, LOCALE_ID, ViewEncapsulation, computed, effect, inject, signal, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, DestroyRef, LOCALE_ID, ViewEncapsulation, computed, effect, inject, signal, untracked } from '@angular/core';
 import { DatePipe, formatDate } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { httpResource } from '@angular/common/http';
@@ -6,6 +6,7 @@ import { ActivatedRoute, ParamMap, Router } from '@angular/router';
 import { FlexiToastService } from 'flexi-toast';
 import GenericModel from '../../../components/generic-model/generic-model';
 import { AtlasTransferDetail } from '../../../components/atlas-transfer-detail/atlas-transfer-detail';
+import { AtlasErrorDetail } from '../../../components/atlas-error-detail/atlas-error-detail';
 import { PagedResultDto } from '../users/login-logs/login-logs';
 import { AtlasTransferService } from '../../services/atlas-transfer';
 import { IncomingDocumentService, incomingErrorMessage } from '../../services/incomingdocument';
@@ -32,16 +33,26 @@ interface GroupDef {
 }
 
 /** Özet kartları, Durum filtresi ve rozetler aynı gruplarla çalışır; her tarama tam bir gruba düşer. */
+// Metinler kısa ve tek anlamlı: kart (çoğul), rozet (tekil) ve aşama adları aynı kelimeleri kullanır.
 const GROUPS: readonly GroupDef[] = [
   { key: 'pending', label: 'Bekleyenler', badge: 'Bekliyor', icon: 'hourglass_empty' },
   { key: 'saved', label: 'Kaydedilenler', badge: 'Kaydedildi', icon: 'save' },
-  { key: 'publishing', label: 'Yayın sırasında', badge: 'Yayın sırasında', icon: 'schedule_send' },
+  { key: 'publishing', label: 'Aktarımda', badge: 'Aktarımda', icon: 'schedule_send' },
   { key: 'published', label: 'Yayınlananlar', badge: 'Yayınlandı', icon: 'cloud_done' },
-  { key: 'error', label: 'Hatalı', badge: 'Hatalı', icon: 'error' },
+  { key: 'error', label: 'Aktarılmayanlar', badge: 'Aktarılmadı', icon: 'error' },
 ];
 
 /** Ekran açılışında seçili grup: iş bekleyen taramalar */
 const DEFAULT_GROUP: DigitizationGroup = 'pending';
+
+/**
+ * İş bekleyen gruplar: tarama tarihine göre en eski üstte gelir (takılanlar önce görülsün).
+ * Diğer gruplarda en yeni üstte.
+ */
+const OLDEST_FIRST_GROUPS: ReadonlySet<DigitizationGroup | ''> = new Set(['pending', 'saved', 'publishing']);
+
+/** Liste ve kartlar bu aralıkla sessizce yenilenir (sekme görünürken). */
+const AUTO_REFRESH_MS = 30_000;
 
 interface StageDef {
   key: DigitizationStageKey;
@@ -50,11 +61,12 @@ interface StageDef {
 }
 
 const STAGES: readonly StageDef[] = [
-  { key: 'scanned', label: 'Belge tarandı', icon: 'scanner' },
-  { key: 'qrRead', label: 'QR kod okundu', icon: 'qr_code_scanner' },
-  { key: 'transferred', label: 'Evrak takibe aktarıldı', icon: 'move_to_inbox' },
+  { key: 'scanned', label: 'Tarandı', icon: 'scanner' },
+  { key: 'qrRead', label: 'QR okundu', icon: 'qr_code_scanner' },
+  { key: 'transferred', label: 'Takibe alındı', icon: 'move_to_inbox' },
   { key: 'saved', label: 'Kaydedildi', icon: 'save' },
-  { key: 'publishing', label: 'Yayınlandı – aktarımda', icon: 'publish' },
+  // "Yayınlandı" Atlas'a ulaşmış evrak içindir (rozet); bu aşama yalnızca Yayınla'ya basıldığını söyler
+  { key: 'publishing', label: 'Yayına gönderildi', icon: 'publish' },
   { key: 'atlasDone', label: "Atlas'a aktarıldı", icon: 'cloud_done' },
 ];
 
@@ -73,7 +85,7 @@ function localDayStartIso(iso: string, addDays = 0): string {
 }
 
 @Component({
-  imports: [GenericModel, FormsModule, DatePipe, AtlasTransferDetail],
+  imports: [GenericModel, FormsModule, DatePipe, AtlasTransferDetail, AtlasErrorDetail],
   templateUrl: './dijitallestirme-takip.html',
   styleUrls: [
     '../home/dashboard.css',
@@ -82,7 +94,10 @@ function localDayStartIso(iso: string, addDays = 0): string {
   ],
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  host: { '(document:keydown.escape)': 'closeAtlasDetail()' }
+  host: {
+    '(document:keydown.escape)': 'closeAtlasDetail(); hideStepTip()',
+    '(window:scroll)': 'hideStepTip()'
+  }
 })
 export default class DijitallestirmeTakip {
   readonly #atlasService = inject(AtlasTransferService);
@@ -135,7 +150,12 @@ export default class DijitallestirmeTakip {
   readonly endDate = signal('');
 
   readonly sortBy = signal<DigitizationSortField>('scannedAt');
-  readonly sortDir = signal<'asc' | 'desc'>('desc');
+  readonly sortDir = signal<'asc' | 'desc'>(this.#defaultDir(DEFAULT_GROUP));
+
+  /** Tarama tarihinde varsayılan yön: iş bekleyen gruplarda en eski, diğerlerinde en yeni üstte. */
+  #defaultDir(group: DigitizationGroup | ''): 'asc' | 'desc' {
+    return OLDEST_FIRST_GROUPS.has(group) ? 'asc' : 'desc';
+  }
 
   readonly pageSize = signal<number>(10);
   readonly currentPage = signal(1);
@@ -145,11 +165,12 @@ export default class DijitallestirmeTakip {
   readonly isFiltering = computed(() =>
     !!this.search().trim() || this.groupFilter() !== DEFAULT_GROUP || !!this.sourceFilter() || !!this.startDate() || !!this.endDate());
 
-  // ---- Filtre paneli: kapalı açılır; durum grubu kartlarla seçildiği için sayılmaz ----
+  // ---- Filtre paneli: kapalı açılır. Durum sekmelerle, arama her zaman açık kutuyla seçildiği için
+  // rozette yalnızca paneldeki süzgeçler (kaynak, tarih) sayılır ----
   readonly filtersOpen = signal(false);
 
   readonly activeFilterCount = computed(() =>
-    (this.search().trim() ? 1 : 0) + (this.sourceFilter() ? 1 : 0) + (this.startDate() || this.endDate() ? 1 : 0));
+    (this.sourceFilter() ? 1 : 0) + (this.startDate() || this.endDate() ? 1 : 0));
 
   toggleFilters(): void {
     this.filtersOpen.update(open => !open);
@@ -166,7 +187,8 @@ export default class DijitallestirmeTakip {
       from: this.startDate() || null,
       to: this.endDate() || null,
       sort: this.sortBy() === 'scannedAt' ? null : this.sortBy(),
-      dir: this.sortDir() === 'desc' ? null : this.sortDir(),
+      // Yön, seçili grubun varsayılanından farklıysa yazılır
+      dir: this.sortBy() === 'scannedAt' && this.sortDir() === this.#defaultDir(group) ? null : this.sortDir(),
       page: this.currentPage() > 1 ? String(this.currentPage()) : null,
       size: this.pageSize() === 10 ? null : String(this.pageSize())
     };
@@ -174,6 +196,7 @@ export default class DijitallestirmeTakip {
 
   constructor() {
     this.#restoreFromUrl(this.#route.snapshot.queryParamMap);
+    this.#startAutoRefresh();
 
     effect(() => {
       const queryParams = this.#urlState();
@@ -212,7 +235,9 @@ export default class DijitallestirmeTakip {
 
     const sort = params.get('sort');
     if (sort === 'documentNumber' || sort === 'documentName' || sort === 'source' || sort === 'status') this.sortBy.set(sort);
-    if (params.get('dir') === 'asc') this.sortDir.set('asc');
+    const dir = params.get('dir');
+    if (dir === 'asc' || dir === 'desc') this.sortDir.set(dir);
+    else this.sortDir.set(this.sortBy() === 'scannedAt' ? this.#defaultDir(this.groupFilter()) : 'asc');
 
     const size = Number(params.get('size'));
     if ((PAGE_SIZE_OPTIONS as readonly number[]).includes(size)) this.pageSize.set(size);
@@ -317,6 +342,8 @@ export default class DijitallestirmeTakip {
 
   setGroup(value: DigitizationGroup | ''): void {
     this.groupFilter.set(value);
+    // Tarihe göre sıralıyken yön grubun varsayılanına döner (bekleyenlerde en eski üstte)
+    if (this.sortBy() === 'scannedAt') this.sortDir.set(this.#defaultDir(value));
     this.#resetPage();
   }
 
@@ -343,6 +370,8 @@ export default class DijitallestirmeTakip {
     this.sourceFilter.set('');
     this.startDate.set('');
     this.endDate.set('');
+    this.sortBy.set('scannedAt');
+    this.sortDir.set(this.#defaultDir(DEFAULT_GROUP));
     this.#resetPage();
   }
 
@@ -351,8 +380,8 @@ export default class DijitallestirmeTakip {
       this.sortDir.set(this.sortDir() === 'asc' ? 'desc' : 'asc');
     } else {
       this.sortBy.set(field);
-      // Tarih ilk tıklamada en yeniden, metin alanları A'dan Z'ye
-      this.sortDir.set(field === 'scannedAt' ? 'desc' : 'asc');
+      // Tarih ilk tıklamada grubun varsayılanında (bekleyenlerde en eski), metin alanları A'dan Z'ye
+      this.sortDir.set(field === 'scannedAt' ? this.#defaultDir(this.groupFilter()) : 'asc');
     }
     this.#resetPage();
   }
@@ -372,6 +401,26 @@ export default class DijitallestirmeTakip {
     this.statsResource.reload();
   }
 
+  // ---- Otomatik yenileme ve son güncelleme ----
+  // Takip ekranı açık dururken aşamalar ilerler; liste ve kartlar 30 sn'de bir sessizce okunur.
+  // Sekme arka plandayken ya da bir istek sürerken atlanır. Açık satır ve sayfa korunur.
+  readonly lastUpdated = signal<Date | null>(null);
+
+  #startAutoRefresh(): void {
+    const timer = setInterval(() => {
+      if (document.hidden || this.result.isLoading() || this.statsResource.isLoading()) return;
+      this.refresh();
+    }, AUTO_REFRESH_MS);
+    inject(DestroyRef).onDestroy(() => clearInterval(timer));
+
+    effect(() => {
+      if (this.result.hasValue() && !this.result.isLoading()) {
+        this.result.value();
+        untracked(() => this.lastUpdated.set(new Date()));
+      }
+    });
+  }
+
   #resetPage(): void {
     this.currentPage.set(1);
     this.expandedId.set(null);
@@ -380,20 +429,71 @@ export default class DijitallestirmeTakip {
   // ---- Detay satırı ----
   readonly expandedId = signal<string | null>(null);
 
+  // ---- Süreç bilgi kartı ----
+  // Tablo kaydırılabilir kutuda; kartın kesilmemesi için position:fixed tek kart, simgenin üstünde
+  // (sayfanın üstüne yakınsa altında) açılır. Kaydırmada kapanır.
+  readonly stepTip = signal<{
+    x: number; y: number; below: boolean;
+    status: DigitizationStepStatus; icon: string; title: string;
+    statusText: string | null; date: string | null; elapsed: string | null; note: string | null;
+  } | null>(null);
+
+  showStepTip(event: Event, row: DigitizationTrackingItem, index: number): void {
+    const stage = STAGES[index];
+    const step = row.steps[stage.key];
+    const rect = (event.currentTarget as HTMLElement).querySelector('.dt-step-dot')?.getBoundingClientRect()
+      ?? (event.currentTarget as HTMLElement).getBoundingClientRect();
+    const below = rect.top < 150;
+    this.stepTip.set({
+      x: rect.left + rect.width / 2,
+      y: below ? rect.bottom + 10 : rect.top - 10,
+      below,
+      status: step.status,
+      icon: step.status === 'error' ? 'priority_high' : stage.icon,
+      title: this.stageLabel(row, stage),
+      // Tamamlanan aşamada durum yazılmaz; ad ve tarih yeter
+      statusText: step.status === 'completed' ? null : (this.stepStatusText(row, stage.key) || null),
+      date: step.date ? formatDate(step.date, 'dd.MM.yyyy HH:mm', this.#locale) : null,
+      elapsed: this.elapsedText(row, index),
+      note: this.stepNote(row, stage.key)
+    });
+  }
+
+  hideStepTip(): void {
+    if (this.stepTip()) this.stepTip.set(null);
+  }
+
   toggleDetail(id: string): void {
     this.expandedId.set(this.expandedId() === id ? null : id);
   }
 
-  // ---- Atlas aktarım detayı (mevcut bileşen) ----
-  readonly atlasDetailId = signal<string | null>(null);
+  // ---- Atlas penceresi: Hata Detayı (hatanın tam metni) ya da Aktarım detayı (paketler, denemeler) ----
+  // Hatalı satırda önce neden gösterilir; Yeniden Dene pencerenin altındadır, neden görülmeden denenmesin.
+  readonly atlasModal = signal<{ row: DigitizationTrackingItem; view: 'errors' | 'transfer' } | null>(null);
 
   openAtlasDetail(row: DigitizationTrackingItem, event?: Event): void {
     event?.stopPropagation();
-    if (row.incomingDocumentId) this.atlasDetailId.set(row.incomingDocumentId);
+    if (row.incomingDocumentId) this.atlasModal.set({ row, view: 'transfer' });
+  }
+
+  openErrorDetail(row: DigitizationTrackingItem, event?: Event): void {
+    event?.stopPropagation();
+    if (row.incomingDocumentId) this.atlasModal.set({ row, view: 'errors' });
+  }
+
+  setAtlasView(view: 'errors' | 'transfer'): void {
+    this.atlasModal.update(m => m ? { ...m, view } : m);
   }
 
   closeAtlasDetail(): void {
-    this.atlasDetailId.set(null);
+    this.atlasModal.set(null);
+  }
+
+  /** Pencereden Yeniden Dene: başarılıysa pencere kapanır, liste yenilenir. */
+  retryFromModal(): void {
+    const m = this.atlasModal();
+    if (!m) return;
+    this.retry(m.row, undefined, () => this.closeAtlasDetail());
   }
 
   /** Detay penceresinden Yeniden Dene yapıldı. */
@@ -408,7 +508,7 @@ export default class DijitallestirmeTakip {
     return this.retrying().has(row.scannedDocumentId);
   }
 
-  retry(row: DigitizationTrackingItem, event?: Event): void {
+  retry(row: DigitizationTrackingItem, event?: Event, onSuccess?: () => void): void {
     event?.stopPropagation();
     const userId = this.#common.user()?.id;
     if (!row.canRetryAtlasTransfer || !row.incomingDocumentId || !userId || this.isRetrying(row)) return;
@@ -418,6 +518,7 @@ export default class DijitallestirmeTakip {
       next: res => {
         this.#setRetrying(row.scannedDocumentId, false);
         this.#toast.showToast('Yeniden sıraya alındı', res?.message || 'Evrak yeniden Atlas aktarım sırasına alındı.', 'success');
+        onSuccess?.();
         this.refresh();
       },
       error: err => {
@@ -448,8 +549,8 @@ export default class DijitallestirmeTakip {
 
   /** Barkod okunamadıysa (uyarı, hata değil) QR aşamasının başlığı buna göre değişir. */
   stageLabel(row: DigitizationTrackingItem, stage: StageDef): string {
-    if (stage.key === 'qrRead' && row.steps.qrRead.status === 'warning') return 'QR kod okunamadı';
-    if (stage.key === 'atlasDone' && row.steps.atlasDone.status === 'error') return 'Atlas aktarımı hatalı';
+    if (stage.key === 'qrRead' && row.steps.qrRead.status === 'warning') return 'QR okunamadı';
+    if (stage.key === 'atlasDone' && row.steps.atlasDone.status === 'error') return 'Aktarılmadı';
     return stage.label;
   }
 
@@ -464,35 +565,61 @@ export default class DijitallestirmeTakip {
   }
 
   /**
-   * Durum sütunu: satırın grubu. Bekleyende QR bilgisi ("QR kod okundu / okunamadı"; okunamadıysa uyarı, hata
-   * değil), Kaydedilende evrak takibe aktarıldı mı kaydedildi mi yazar.
+   * Durum sütunu: tek, kısa ve tek anlamlı metin. Ayrıntı (QR okunamadı, bekleme süresi, hata nedeni)
+   * rozette değil; ipucunda, Manuel eşleştir düğmesinde ya da hata satırında.
+   * Bekliyor · Kayıt bekliyor / Kaydedildi · Sırada / Aktarılıyor · Yayınlandı · Aktarılmadı
    */
   statusBadge(row: DigitizationTrackingItem): { label: string; icon: string; tone: string; spin: boolean; sub: string | null } {
     const group = this.groupOf(row);
     const def = GROUPS.find(g => g.key === group)!;
-    const qr = STAGES[1];
 
     switch (group) {
-      case 'pending': {
-        const qrStatus = row.steps.qrRead.status;
-        if (qrStatus === 'warning') return { label: this.stageLabel(row, qr), icon: 'warning', tone: 'warning', spin: false, sub: null };
-        if (qrStatus === 'completed') return { label: qr.label, icon: qr.icon, tone: 'pending', spin: false, sub: null };
+      case 'pending':
         return { label: def.badge, icon: def.icon, tone: 'pending', spin: false, sub: null };
-      }
-      case 'saved': {
-        const stage = row.steps.saved.status === 'completed' ? STAGES[3] : STAGES[2];
-        return { label: stage.label, icon: stage.icon, tone: 'saved', spin: false, sub: null };
-      }
+      case 'saved':
+        // Takibe alınmış ama kaydı tamamlanmamış evrak kayıt bekler
+        return row.steps.saved.status === 'completed'
+          ? { label: 'Kaydedildi', icon: 'save', tone: 'saved', spin: false, sub: null }
+          : { label: 'Kayıt bekliyor', icon: 'edit_document', tone: 'saved', spin: false, sub: null };
       case 'publishing': {
+        // Aktarım sürüyorsa simge döner
         const transferring = row.steps.publishing.note === 'Aktarılıyor';
-        // Alt satır yok; aktarım sürüyorsa simge döner
-        return { label: def.badge, icon: transferring ? 'sync' : def.icon, tone: 'publishing', spin: transferring, sub: null };
+        return transferring
+          ? { label: 'Aktarılıyor', icon: 'sync', tone: 'publishing', spin: true, sub: null }
+          : { label: 'Sırada', icon: def.icon, tone: 'publishing', spin: false, sub: null };
       }
       case 'published':
         return { label: def.badge, icon: def.icon, tone: 'completed', spin: false, sub: null };
       case 'error':
-        return { label: def.badge, icon: def.icon, tone: 'error', spin: false, sub: 'Atlas aktarımı hatalı' };
+        // Neden rozetin altında kısa metin olarak (errorText) gösterilir
+        return { label: def.badge, icon: def.icon, tone: 'error', spin: false, sub: null };
     }
+  }
+
+  /** Hatalı satırda gösterilen kısa neden (Atlas aşamasının notu); tamamı Hata Detayı'nda. */
+  errorText(row: DigitizationTrackingItem): string | null {
+    return this.groupOf(row) === 'error' ? (row.steps.atlasDone.note?.trim() || null) : null;
+  }
+
+  /**
+   * Durum rozetinin ipucu: satır bu aşamada ne kadar süredir bekliyor. Havuzdaki tarama tarandığından,
+   * kaydedilen evrak kaydından (ya da takibe aktarılmasından), yayındaki evrak yayınlandığından beri.
+   * Tamamlanan ve hatalı satırda ipucu yok.
+   */
+  waitingTooltip(row: DigitizationTrackingItem): string | null {
+    const group = this.groupOf(row);
+    const since =
+      group === 'pending' ? row.steps.scanned.date
+      : group === 'saved' ? (row.steps.saved.date ?? row.steps.transferred.date)
+      : group === 'publishing' ? (row.steps.publishing.date ?? row.steps.saved.date)
+      : null;
+    if (!since) return null;
+
+    const hours = Math.max(0, (Date.now() - new Date(since).getTime()) / 3_600_000);
+    const duration = hours >= 24 ? `${Math.floor(hours / 24)} gündür`
+      : hours >= 1 ? `${Math.floor(hours)} saattir`
+      : '1 saatten kısa süredir';
+    return `${duration} bekliyor (${formatDate(since, 'dd.MM.yyyy HH:mm', this.#locale)} tarihinden beri)`;
   }
 
   statCount(group: DigitizationGroup | ''): number {
@@ -501,7 +628,7 @@ export default class DijitallestirmeTakip {
   }
 
   /**
-   * Aşama durum metni. Barkodu okunamayan taramada başlık ("QR kod okunamadı") yeterli; yalnızca sonradan
+   * Aşama durum metni. Barkodu okunamayan taramada başlık ("QR okunamadı") yeterli; yalnızca sonradan
    * elle eşleştirildiyse bu yazılır, aksi halde boş döner.
    */
   stepStatusText(row: DigitizationTrackingItem, key: DigitizationStageKey): string {
@@ -538,14 +665,22 @@ export default class DijitallestirmeTakip {
     return this.stepNote(row, key);
   }
 
+  /**
+   * Süreç ipucu: "Tarandı: 08.12.2026 14:53". Tamamlanan aşamada durum yazılmaz (ad ve tarih yeter);
+   * diğerlerinde durum da eklenir ("Atlas'a aktarıldı: Bekliyor").
+   */
   stepTooltip(row: DigitizationTrackingItem, stage: StageDef): string {
     const step = row.steps[stage.key];
-    const statusText = this.stepStatusText(row, stage.key);
-    const parts = [statusText ? `${this.stageLabel(row, stage)}: ${statusText}` : this.stageLabel(row, stage)];
-    if (step.date) parts.push(formatDate(step.date, 'dd.MM.yyyy HH:mm', this.#locale));
+    const details: string[] = [];
+    if (step.status !== 'completed') {
+      const statusText = this.stepStatusText(row, stage.key);
+      if (statusText) details.push(statusText);
+    }
+    if (step.date) details.push(formatDate(step.date, 'dd.MM.yyyy HH:mm', this.#locale));
     const note = this.stepNote(row, stage.key);
-    if (note) parts.push(note);
-    return parts.join(' · ');
+    if (note) details.push(note);
+    const label = this.stageLabel(row, stage);
+    return details.length ? `${label}: ${details.join(' · ')}` : label;
   }
 
   /** Ayrıntıdaki ilerleme: tamamlanan aşama sayısı (barkod uyarısı ve uygulanmayan aşama da geçilmiş sayılır). */
@@ -571,12 +706,11 @@ export default class DijitallestirmeTakip {
     return hours % 24 ? `+${days} gün ${hours % 24} sa` : `+${days} gün`;
   }
 
-  /** Belge sütunundaki ad: uzantısız, en fazla 20 karakter ("…" ile); tam ad ipucunda kalır. */
+  /** Belge sütunundaki ad: tamamı, uzantısız; uzun ad alt satıra kayar (kırpılmaz). */
   displayName(row: DigitizationTrackingItem): string {
     const name = row.documentName?.trim();
     if (!name) return '—';
-    const base = name.replace(/\.[a-z0-9]{1,5}$/i, '') || name;
-    return base.length > 20 ? `${base.slice(0, 20)}…` : base;
+    return name.replace(/\.[a-z0-9]{1,5}$/i, '') || name;
   }
 
   /**

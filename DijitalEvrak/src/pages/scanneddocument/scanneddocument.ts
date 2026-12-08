@@ -46,7 +46,7 @@ export default class Scanneddocument implements OnInit, OnDestroy {
   private route = inject(ActivatedRoute);
   private incomingDocumentService = inject(IncomingDocumentService);
 
-  // Aktarım Takip'ten gelindiyse (?source=&fileName=&qrCode=) ilk yüklemede o tarama açılır
+  // Dijitalleştirme Takip'ten gelindiyse (?source=&fileName=&qrCode=) ilk yüklemede o tarama açılır
   private requestedScan: { source: string; fileName: string; qrCode: string } | null = null;
 
   readonly user = computed(() => this.#common.user());
