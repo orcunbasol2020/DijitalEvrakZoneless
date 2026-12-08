@@ -108,9 +108,15 @@
             @if (v.isSimulated) { <span class="aa-validation-sim">(simülasyon)</span> }
           </div>
           @if (v.errors.length) {
-            <ul class="aa-validation-errors">
-              @for (e of v.errors; track $index) { <li>{{ e }}</li> }
-            </ul>
+            @if (errorsInTab()) {
+              <button type="button" class="aa-inline-link aa-validation-link" (click)="showErrors.emit()">
+                {{ v.errors.length }} neden · Hata Detayı'nda gör
+              </button>
+            } @else {
+              <ul class="aa-validation-errors">
+                @for (e of v.errors; track $index) { <li class="aa-validation-error">{{ e }}</li> }
+              </ul>
+            }
           }
           @if (v.usedPlaceholderContent) {
             <div class="aa-validation-note">Evrakın dosyası olmadığı için üst yazı olarak fiziki gönderim sayfası kullanıldı.</div>

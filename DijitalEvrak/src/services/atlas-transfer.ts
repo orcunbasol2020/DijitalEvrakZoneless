@@ -172,7 +172,7 @@ export const ATLAS_TEST_MODE_NOTE = 'Test modu: paket yalnızca kontrol edilir.'
 
 /** Atlas'a giden gizlilik / ivedilik karşılıkları; Atlas yalnızca birkaç değer kabul eder. */
 export const ATLAS_MAPPING_NOTE =
-  'Atlas\'a gizlilik Tasnif Dışı değilse Hizmete Özel, ivedilik Normal/Günlüdür değilse Acele olarak aktarılır.';
+  'Atlas\'a gizlilik Tasnif Dışı ise Yok, değilse Hizmete Özel; ivedilik Normal/Günlüdür değilse Acele olarak bildirilir. Kripto dereceli evrak şu an aktarılamaz.';
 
 /**
  * Atlas evrak numarasını zaten kullanıyor (409): evrak daha önce aktarılmış olabilir,

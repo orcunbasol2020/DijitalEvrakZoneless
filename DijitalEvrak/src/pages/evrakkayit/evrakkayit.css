@@ -62,6 +62,15 @@
     flex: 0 0 auto;
 }
 
+.ek-publish-error-link {
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font-weight: 600;
+    text-decoration: underline;
+}
+
 [data-theme="dark"] .ek-publish-error {
     color: #fca5a5;
     background: rgba(239, 68, 68, 0.1);
@@ -1091,6 +1100,15 @@ textarea.ok-input {
     font-size: 10.5px;
     line-height: 18px;
     text-align: center;
+}
+
+/* Hata Detayı sekmesinde aktarım hatası işareti */
+.ek-tab-dot {
+    flex-shrink: 0;
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: #dc2626;
 }
 
 .ek-att-saving {

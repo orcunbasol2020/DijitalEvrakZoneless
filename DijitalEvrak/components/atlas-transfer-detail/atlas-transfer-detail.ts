@@ -65,6 +65,12 @@ export class AtlasTransferDetail {
   readonly editLink = input(false);
   /** Yeniden Dene başarılı oldu; çağıran sayfa kendi listelerini yeniler. */
   readonly changed = output<void>();
+  // Nedenler ayrı Hata Detayı sekmesinde gösteriliyorsa doğrulama kutusunda yalnızca sonuç ve bağlantı kalır
+  readonly errorsInTab = input(false);
+  /** Atlas'ta Doğrula sonuçlandı (Hata Detayı sekmesi nedenleri buradan alır). */
+  readonly validated = output<AtlasEypValidation>();
+  /** Doğrulama kutusundaki "Hata Detayı" bağlantısı. */
+  readonly showErrors = output<void>();
 
   readonly detail = signal<AtlasTransferDocument | null>(null);
   readonly loading = signal(false);
@@ -194,6 +200,13 @@ export class AtlasTransferDetail {
       next: v => {
         this.validation.set(v);
         this.validating.set(false);
+        this.validated.emit(v);
+        // Nedenler uzun olabilir; toast kısa kalır, tamamı doğrulama kutusunda / Hata Detayı'nda
+        if (!v.isValid) {
+          this.#toast.showToast(v.result === 'ServiceError' ? 'Doğrulanmadı' : 'Aktarılmadı',
+            this.errorsInTab() ? 'Ayrıntılar Hata Detayı sekmesinde.' : 'Ayrıntılar doğrulama sonucunda.',
+            v.result === 'ServiceError' ? 'warning' : 'error');
+        }
       },
       error: (err: HttpErrorResponse) => {
         // 504 / bağlantı kopması: istek ara katmandaki (route / proxy) zaman aşımına takıldı

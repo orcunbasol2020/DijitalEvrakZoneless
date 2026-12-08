@@ -1,0 +1,149 @@
+<div class="ae-detail">
+  <div class="ae-head">
+    @if (detail(); as d) {
+      <span class="ae-badge" [class]="'ae-badge ae-tone-' + statusTone()">{{ statusLabel() }}</span>
+      @if (d.statusUpdatedAt) {
+        <span class="ae-muted">{{ utc(d.statusUpdatedAt) | date:'dd.MM.yyyy HH:mm' }}</span>
+      }
+    }
+    <div class="ae-head-actions">
+      <button type="button" class="ae-btn" [disabled]="!hasAnything()" (click)="copyAll()"
+        title="Bu sayfadaki tüm hata bilgisini tek metin olarak kopyalar">
+        <span class="material-symbols-outlined">content_copy</span>
+        Tümünü Kopyala
+      </button>
+      <button type="button" class="ae-icon-btn" title="Güncel Verileri Getir" [disabled]="loading()" (click)="load()">
+        <span class="material-symbols-outlined" [class.ae-spin]="loading()">refresh</span>
+      </button>
+    </div>
+  </div>
+
+  @if (loadError(); as err) {
+    <div class="ae-state is-error">
+      <span class="material-symbols-outlined">error</span>
+      <span>{{ err }}</span>
+    </div>
+  }
+
+  <!-- Yayınla sıraya alınmadan reddedildi (eksik bilgi vb.) -->
+  @if (publishRejection(); as reason) {
+    <section class="ae-section">
+      <h6 class="ae-title">
+        <span class="material-symbols-outlined">block</span>
+        Yayınla reddedildi
+      </h6>
+      <div class="ae-error">
+        <pre class="ae-text">{{ reason }}</pre>
+        <button type="button" class="ae-copy" title="Kopyala" (click)="copy(reason)">
+          <span class="material-symbols-outlined">content_copy</span>
+        </button>
+      </div>
+    </section>
+  }
+
+  <!-- Atlas'ta Doğrula: Invalid / ServiceError nedenleri madde madde -->
+  @if (validationFailed()) {
+    @let v = validation()!;
+    <section class="ae-section">
+      <h6 class="ae-title">
+        <span class="material-symbols-outlined">fact_check</span>
+        Atlas'ta Doğrula: {{ v.result === 'ServiceError' ? 'doğrulanamadı' : 'uygun değil' }}
+        <span class="ae-muted ae-title-meta">{{ utc(v.checkedAt) | date:'dd.MM.yyyy HH:mm:ss' }}</span>
+      </h6>
+      @for (e of validationErrors(); track $index) {
+        <div class="ae-error">
+          <pre class="ae-text">{{ e }}</pre>
+          <button type="button" class="ae-copy" title="Kopyala" (click)="copy(e)">
+            <span class="material-symbols-outlined">content_copy</span>
+          </button>
+        </div>
+      } @empty {
+        <div class="ae-muted">Neden bildirilmedi.</div>
+      }
+    </section>
+  }
+
+  <!-- Etkin paketin son hatası -->
+  @if (lastError(); as err) {
+    <section class="ae-section">
+      <h6 class="ae-title">
+        <span class="material-symbols-outlined">error</span>
+        Son hata
+        @if (activePackage()?.lastAttemptAt; as at) {
+          <span class="ae-muted ae-title-meta">{{ utc(at) | date:'dd.MM.yyyy HH:mm:ss' }}</span>
+        }
+      </h6>
+      <div class="ae-error">
+        <pre class="ae-text">{{ err }}</pre>
+        <button type="button" class="ae-copy" title="Kopyala" (click)="copy(err)">
+          <span class="material-symbols-outlined">content_copy</span>
+        </button>
+      </div>
+      @if (activePackage()?.nextAttemptAt; as next) {
+        <div class="ae-muted">Sonraki deneme: {{ utc(next) | date:'dd.MM.yyyy HH:mm' }}</div>
+      }
+    </section>
+  }
+
+  <!-- Deneme geçmişi -->
+  @if (failedAttempts().length) {
+    <section class="ae-section">
+      <h6 class="ae-title">
+        <span class="material-symbols-outlined">history</span>
+        Deneme geçmişi
+        <span class="ae-count">{{ failedAttempts().length }}</span>
+      </h6>
+      <div class="ae-table-wrap">
+        <table class="ae-table">
+          <thead>
+            <tr>
+              <th>Tarih</th>
+              <th>Ortam</th>
+              <th>Sonuç</th>
+              <th>Hata</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (a of failedAttempts(); track trackAttempt(a)) {
+              @let k = kind(a);
+              <tr>
+                <td class="ae-nowrap">
+                  {{ utc(a.attemptedAt) | date:'dd.MM.yyyy HH:mm:ss' }}
+                  <div class="ae-muted">{{ a.attemptNo }}. deneme</div>
+                </td>
+                <td><span class="ae-badge" [class.ae-tone-warn]="a.isTest" [class.ae-tone-info]="!a.isTest">{{ k.env }}</span></td>
+                <td><span class="ae-badge" [class]="'ae-badge ae-tone-' + k.tone">{{ k.result }}</span></td>
+                <td class="ae-error-cell">
+                  @if (a.error) {
+                    <div class="ae-error">
+                      <pre class="ae-text">{{ a.error }}</pre>
+                      <button type="button" class="ae-copy" title="Kopyala" (click)="copy(a.error)">
+                        <span class="material-symbols-outlined">content_copy</span>
+                      </button>
+                    </div>
+                  } @else if (a.atlasReferenceId) {
+                    <span class="ae-muted">Atlas belge no: {{ a.atlasReferenceId }}</span>
+                  } @else {
+                    <span class="ae-muted">—</span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      </div>
+    </section>
+  }
+
+  @if (!hasAnything() && !loading() && !loadError()) {
+    <div class="ae-state">
+      <span class="material-symbols-outlined">task_alt</span>
+      <span>Gösterilecek aktarım hatası yok.</span>
+    </div>
+  } @else if (loading() && !detail()) {
+    <div class="ae-state">
+      <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+      <span>Hata bilgisi getiriliyor…</span>
+    </div>
+  }
+</div>
