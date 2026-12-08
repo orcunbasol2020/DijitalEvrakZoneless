@@ -145,8 +145,9 @@ export class Sidebar {
     return !!group.category && !this.isSearching() && this.isCategoryCollapsed(group.category);
   }
 
-  toggleCategory(category: string): void {
+  toggleCategory(category: string, header: HTMLElement): void {
     if (this.isSearching()) return;
+    this.keepHeaderInPlace(header);
 
     if (this.expandAllByDefault) {
       this.collapsedCategories.update(current => {
@@ -167,6 +168,23 @@ export class Sidebar {
         ? new Set(allCategories.filter(c => c !== category))
         : new Set(allCategories);
     });
+  }
+
+  /**
+   * Akordeonda üstteki açık grup kapanınca tıklanan başlık yukarı kayıp imlecin altından çıkar.
+   * Aç/kapa animasyonu (0.25 sn) boyunca menü kaydırılarak başlık tıklandığı yerde tutulur;
+   * kaydırma payı yetmezse (menü zaten en üstteyse) gidebildiği yere kadar gider.
+   */
+  private keepHeaderInPlace(header: HTMLElement): void {
+    const nav = header.closest<HTMLElement>('.sb-nav');
+    if (!nav) return;
+    const startTop = header.getBoundingClientRect().top;
+    const until = performance.now() + 350;
+    const step = () => {
+      nav.scrollTop += header.getBoundingClientRect().top - startTop;
+      if (performance.now() < until) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
   }
 
   badgeFor(item: NavigationModel): number {
