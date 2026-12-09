@@ -1,16 +1,17 @@
 /* ============================================================
    Tarama Klasörleri → "Nasıl çalışır?" sekmesi.
    Giriş + etiket çizimi, altı aşamalı akış şeması, durum etiketleri
-   ve özel durumlar. Kendiliğinden olan adımlar lacivert, kullanıcının
-   adımları turkuaz. Durum renkleri ekrandaki etiketlerle aynı:
+   ve özel durumlar. Sayfanın mavi-turkuaz paletinde: kullanıcının
+   adımları dolu turkuaz (öne çıkar), otomatik adımlar açık gri-mavi
+   halka (geri planda). Durum renkleri ekrandaki etiketlerle aynı:
    amber uyarı (hata değil), yeşil tamam, mavi aktarımda, kırmızı hata.
    ============================================================ */
 
 .sfg {
-    --sfg-auto: #3b5bdb;
-    --sfg-auto-soft: #eef2ff;
-    --sfg-user: #0f766e;
-    --sfg-user-soft: #ccfbf1;
+    --sfg-auto: #64748b;
+    --sfg-auto-soft: #f1f5f9;
+    --sfg-user: #0891b2;
+    --sfg-user-soft: #cffafe;
     --sfg-line: #cbd5e1;
     --sfg-card-bg: #fff;
     --sfg-card-border: #e7eaf0;
@@ -55,10 +56,10 @@
 /* ---------- Giriş ---------- */
 .sfg-intro {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 240px;
+    grid-template-columns: minmax(0, 1fr) 170px;
     align-items: center;
-    gap: 24px;
-    padding: 24px 28px;
+    gap: 28px;
+    padding: 22px 28px;
     border-radius: 16px;
     border: 1px solid #dbeafe;
     background:
@@ -67,7 +68,7 @@
 }
 
 .sfg-h {
-    margin: 0 0 6px;
+    margin: 0 0 16px;
     font-size: 19px;
     font-weight: 700;
     color: var(--sfg-strong);
@@ -81,9 +82,11 @@
     color: #475569;
 }
 
+/* Üç kural yan yana küçük kartlar: geniş ekranda boşluk kalmasın */
 .sfg-keys {
     display: grid;
-    gap: 10px;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
     margin: 0;
     padding: 0;
     list-style: none;
@@ -91,12 +94,18 @@
 
 .sfg-keys li {
     display: flex;
-    align-items: flex-start;
-    gap: 10px;
-    line-height: 1.5;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    line-height: 1.45;
+    border: 1px solid rgba(8, 145, 178, 0.14);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.75);
 }
 
+/* Kalın başlık kendi satırında, açıklama altında */
 .sfg-keys strong {
+    display: block;
     color: var(--sfg-strong);
 }
 
@@ -104,15 +113,15 @@
     flex: 0 0 auto;
     display: grid;
     place-items: center;
-    width: 30px;
-    height: 30px;
-    border-radius: 9px;
-    color: #0369a1;
-    background: #e0f2fe;
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    color: var(--sfg-user);
+    background: var(--sfg-user-soft);
 }
 
 .sfg-key-icon .material-symbols-outlined {
-    font-size: 18px;
+    font-size: 21px;
 }
 
 /* Etiket çizimi */
@@ -124,7 +133,7 @@
 .sfg-figure svg {
     display: block;
     width: 100%;
-    max-width: 220px;
+    max-width: 150px;
     margin: 0 auto;
 }
 
@@ -154,10 +163,34 @@
     font-size: 15px;
 }
 
-/* ---------- Kim yapar etiketi ---------- */
+/* ---------- Kim yapar: lejant, adım dairesiyle aynı biçim ---------- */
 .sfg-legend {
     display: flex;
+    gap: 14px;
+}
+
+.sfg-legend-item {
+    display: inline-flex;
+    align-items: center;
     gap: 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--sfg-muted);
+}
+
+.sfg-legend-dot {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+}
+
+.sfg-legend-item.is-auto .sfg-legend-dot {
+    background: var(--sfg-card-bg);
+    border: 2px solid var(--sfg-line);
+}
+
+.sfg-legend-item.is-user .sfg-legend-dot {
+    background: var(--sfg-user);
 }
 
 .sfg-actor {
@@ -217,15 +250,25 @@
     z-index: 1;
 }
 
+/* Otomatik adım: açık zemin, gri halka */
 .sfg-node-icon {
     display: grid;
     place-items: center;
     width: 56px;
     height: 56px;
     border-radius: 50%;
-    color: var(--sfg-c);
-    background: var(--sfg-c-soft);
-    box-shadow: 0 0 0 5px var(--sfg-card-bg), 0 0 0 6px var(--sfg-c-soft);
+    color: var(--sfg-auto);
+    background: var(--sfg-card-bg);
+    border: 2px solid var(--sfg-line);
+    box-shadow: 0 0 0 5px var(--sfg-card-bg);
+}
+
+/* Sizin adımınız: dolu turkuaz, beyaz ikon, hafif gölge */
+.sfg-step.is-user .sfg-node-icon {
+    color: #fff;
+    background: var(--sfg-user);
+    border-color: var(--sfg-user);
+    box-shadow: 0 0 0 5px var(--sfg-card-bg), 0 6px 14px rgba(8, 145, 178, 0.3);
 }
 
 .sfg-node-icon .material-symbols-outlined {
@@ -344,6 +387,100 @@
     gap: 16px;
 }
 
+/* Akordeon (details/summary): kapalıyken yalnızca başlık satırı */
+.sfg-acc {
+    padding: 0;
+}
+
+.sfg-acc-head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 16px 20px;
+    list-style: none;
+    cursor: pointer;
+    user-select: none;
+    border-radius: 16px;
+}
+
+.sfg-acc-head::-webkit-details-marker {
+    display: none;
+}
+
+.sfg-acc-head:hover {
+    background: #f8fafc;
+}
+
+.sfg-acc-head:focus-visible {
+    outline: 2px solid var(--sfg-user);
+    outline-offset: -2px;
+}
+
+.sfg-acc[open] > .sfg-acc-head {
+    border-bottom: 1px solid #f1f5f9;
+    border-radius: 16px 16px 0 0;
+}
+
+.sfg-acc-icon {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 9px;
+    color: var(--sfg-user);
+    background: var(--sfg-user-soft);
+}
+
+.sfg-acc-icon .material-symbols-outlined {
+    font-size: 18px;
+}
+
+.sfg-acc-count {
+    min-width: 22px;
+    padding: 0 7px;
+    border-radius: 11px;
+    font-size: 11.5px;
+    font-weight: 700;
+    line-height: 22px;
+    text-align: center;
+    color: var(--sfg-muted);
+    background: #f1f5f9;
+}
+
+.sfg-acc-chevron {
+    margin-left: auto;
+    font-size: 22px;
+    color: var(--sfg-muted);
+    transition: transform .2s ease;
+}
+
+.sfg-acc[open] .sfg-acc-chevron {
+    transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sfg-acc-chevron {
+        transition: none;
+    }
+}
+
+.sfg-acc > .sfg-statuses,
+.sfg-acc > .sfg-cases {
+    padding: 14px 20px 18px;
+}
+
+[data-theme="dark"] .sfg-acc-head:hover {
+    background: rgba(255, 255, 255, 0.04);
+}
+
+[data-theme="dark"] .sfg-acc[open] > .sfg-acc-head {
+    border-bottom-color: var(--border-color);
+}
+
+[data-theme="dark"] .sfg-acc-count {
+    background: rgba(255, 255, 255, 0.08);
+}
+
 .sfg-statuses,
 .sfg-cases {
     display: grid;
@@ -384,7 +521,7 @@
     font-size: 16px;
 }
 
-.sfg-badge.is-info { color: #0f766e; background: #ccfbf1; }
+.sfg-badge.is-info { color: #0e7490; background: #cffafe; }
 .sfg-badge.is-warn { color: #b45309; background: #fef3c7; }
 .sfg-badge.is-ok { color: #15803d; background: #dcfce7; }
 .sfg-badge.is-progress { color: #1d4ed8; background: #dbeafe; }
@@ -447,7 +584,8 @@
 
 /* ---------- Dar ekran: akış dikey ---------- */
 @media (max-width: 1100px) {
-    .sfg-grid {
+    .sfg-grid,
+    .sfg-keys {
         grid-template-columns: minmax(0, 1fr);
     }
 }
@@ -876,10 +1014,10 @@
 
 /* ---------- Koyu tema ---------- */
 [data-theme="dark"] .sfg {
-    --sfg-auto: #a5b4fc;
-    --sfg-auto-soft: rgba(99, 102, 241, 0.16);
-    --sfg-user: #5eead4;
-    --sfg-user-soft: rgba(20, 184, 166, 0.16);
+    --sfg-auto: #a0aec0;
+    --sfg-auto-soft: rgba(148, 163, 184, 0.14);
+    --sfg-user: #06b6d4;
+    --sfg-user-soft: rgba(8, 145, 178, 0.2);
     --sfg-line: #4a5568;
     --sfg-card-bg: var(--card-bg);
     --sfg-card-border: var(--border-color);
@@ -903,10 +1041,23 @@
     color: #a0aec0;
 }
 
-[data-theme="dark"] .sfg-key-icon,
+[data-theme="dark"] .sfg-keys li {
+    border-color: var(--border-color);
+    background: rgba(255, 255, 255, 0.03);
+}
+
+[data-theme="dark"] .sfg-key-icon {
+    color: #67e8f9;
+    background: var(--sfg-user-soft);
+}
+
 [data-theme="dark"] .sfg-figure figcaption {
     color: #7dd3fc;
     background: rgba(14, 165, 233, 0.16);
+}
+
+[data-theme="dark"] .sfg-step.is-user .sfg-node-icon {
+    box-shadow: 0 0 0 5px var(--sfg-card-bg);
 }
 
 [data-theme="dark"] .sfg-svg-shadow { fill: rgba(0, 0, 0, 0.25); }
@@ -918,6 +1069,12 @@
 
 [data-theme="dark"] .sfg-node-no {
     color: #1a202c;
+}
+
+/* Otomatik adımın numarası koyu zeminde okunur kalsın */
+[data-theme="dark"] .sfg-step:not(.is-user) .sfg-node-no {
+    color: #1a202c;
+    background: #a0aec0;
 }
 
 [data-theme="dark"] .sfg-where {

@@ -78,8 +78,8 @@
         <header class="sis-head">
             <span class="sis-avatar"><span class="material-symbols-outlined">folder_open</span></span>
             <div class="sis-head-text">
-                <h3 class="sis-title" id="tk-folder-title">Tarama klasörleri</h3>
-                <p class="sis-sub">Tarama paylaşımındaki klasörler {{ refreshMinutes }} dakikada bir okunur</p>
+                <h3 class="sis-title" id="tk-folder-title"
+                    [title]="'Tarama paylaşımındaki klasörler ' + refreshMinutes + ' dakikada bir okunur'">Tarama klasörleri</h3>
             </div>
             <div class="sis-head-side">
                 <span class="sis-pill" role="status">
@@ -90,27 +90,22 @@
         </header>
 
         <div class="sis-metrics tk-folder-metrics">
-            <div class="sis-metric" [class.is-warn]="counts.staleInbox > 0">
+            <!-- Yalnızca sayılar; ne anlama geldikleri üzerine gelince -->
+            <div class="sis-metric" [class.is-warn]="counts.staleInbox > 0" title="Tarayıcıdan gelen, henüz okunmamış dosyalar">
                 <div class="sis-metric-label">Gelen kutusu</div>
                 <div class="sis-metric-value">{{ foldersError() ? '—' : counts.Inbox }}</div>
-                <div class="sis-metric-sub">
-                    @if (counts.staleInbox) { {{ counts.staleInbox }} dosya {{ staleMinutes }} dk+ bekliyor } @else { Okunmayı bekleyen }
-                </div>
             </div>
-            <div class="sis-metric">
+            <div class="sis-metric" title="Barkodu okunmuş, backend'e çekilmeyi bekleyen dosyalar">
                 <div class="sis-metric-label">Havuz</div>
                 <div class="sis-metric-value">{{ foldersError() ? '—' : counts.Okunan }}</div>
-                <div class="sis-metric-sub">Çekilmeyi bekleyen</div>
             </div>
-            <div class="sis-metric" [class.is-warn]="counts.Failed > 0">
+            <div class="sis-metric" [class.is-warn]="counts.Failed > 0" title="Okunamayan, elle incelenmesi gereken dosyalar">
                 <div class="sis-metric-label">Hatalı</div>
                 <div class="sis-metric-value">{{ foldersError() ? '—' : counts.Failed }}</div>
-                <div class="sis-metric-sub">Okunamayan dosya</div>
             </div>
-            <div class="sis-metric">
+            <div class="sis-metric" title="Çekilmiş, henüz evraka bağlanmamış belgeler">
                 <div class="sis-metric-label">Kaydı bekleyen</div>
                 <div class="sis-metric-value">{{ pulled().length }}</div>
-                <div class="sis-metric-sub">Çekilmiş, evraka bağlanmamış</div>
             </div>
         </div>
 
@@ -120,27 +115,20 @@
                 <span class="material-symbols-outlined">error</span>
                 <div>
                     <strong>{{ message }}</strong>
-                    @if (lastUpdated()) { Göstergeler ve Tarama Klasörleri sekmesi son başarılı okumaya aittir. }
+                    @if (lastUpdated()) { Gösterilenler son başarılı okumaya ait. }
                 </div>
             </div>
         } @else if (foldersError(); as message) {
             <div class="sis-note is-danger" role="alert">
                 <span class="material-symbols-outlined">cloud_off</span>
-                <div><strong>Tarama klasörleri alınamadı</strong>{{ message }} Kaydı bekleyen belgeler günceldir.</div>
+                <div><strong>Klasörler okunamadı</strong>{{ message }}</div>
             </div>
         } @else if (counts.staleInbox) {
             <div class="sis-note is-warn">
                 <span class="material-symbols-outlined">hourglass_bottom</span>
-                <div><strong>Gelen kutusunda bekleyen dosya var</strong>{{ counts.staleInbox }} dosya {{ staleMinutes }} dakikadan uzun süredir bekliyor. Tarama servisi dosyaları okumuyor olabilir.</div>
+                <div><strong>Gelen kutusunda takılı dosya</strong>{{ counts.staleInbox }} dosya {{ staleMinutes }} dakikadan uzun süredir bekliyor.</div>
             </div>
         }
-
-        <footer class="sis-foot">
-            <span class="sis-foot-text">
-                <span class="material-symbols-outlined">schedule</span>
-                @if (lastUpdated(); as at) { Son okuma {{ at | date: 'HH:mm:ss' }} } @else { Henüz okunmadı }
-            </span>
-        </footer>
     </section>
 </section>
 

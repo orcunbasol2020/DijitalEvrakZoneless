@@ -25,7 +25,7 @@ export interface PulledFile {
   pulledAtUtc: string;
 }
 
-/** Inbox = gelen kutusu, Okunan = havuz, Processed = üstlenilen, Failed = hatalı */
+/** Inbox = gelen kutusu, Okunan = havuz, Processed = aktarımda (ekranda "Aktarımda"), Failed = hatalı */
 export type ScanFolderState = 'Inbox' | 'Okunan' | 'Processed' | 'Failed';
 
 export interface ScanFolder {

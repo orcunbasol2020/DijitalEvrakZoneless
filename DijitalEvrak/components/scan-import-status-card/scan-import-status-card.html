@@ -1,27 +1,20 @@
 @if (visible()) {
 <section class="sis-panel" [class]="'sis-' + (overall() ?? 'unknown')" aria-labelledby="sis-title">
 
-    <!-- Başlık: servis adı, ne yaptığı ve genel durum -->
+    <!-- Başlık: servis adı ve genel durum; ne yaptığı başlığın ipucunda -->
     <header class="sis-head">
         <span class="sis-avatar"><span class="material-symbols-outlined">cloud_download</span></span>
         <div class="sis-head-text">
-            <h3 class="sis-title" id="sis-title">Önceden çekme servisi</h3>
-            <p class="sis-sub">
-                Tarama sistemindeki yeni belgeleri arka planda alır
-                @if (status(); as s) { · {{ s.intervalSeconds }} sn'de bir tur }
-            </p>
+            <h3 class="sis-title" id="sis-title"
+                [title]="'Tarama sistemindeki yeni belgeleri arka planda alır' + (status() ? ' · ' + status()!.intervalSeconds + ' sn\'de bir tur' : '')">
+                Önceden çekme servisi
+            </h3>
         </div>
         <div class="sis-head-side">
             @if (overallInfo(); as info) {
                 <span class="sis-pill" role="status">
                     <span class="sis-dot"></span>
                     {{ info.label }}
-                </span>
-            }
-            @if (isRunning() && overall() !== 'off') {
-                <span class="sis-chip sis-chip-run">
-                    <span class="material-symbols-outlined sis-spin">sync</span>
-                    Tur sürüyor
                 </span>
             }
             @if (erroredLiveCount(); as count) {
@@ -34,59 +27,39 @@
     </header>
 
     @if (status(); as s) {
-        <!-- Göstergeler -->
-        <div class="sis-metrics">
+        <!-- Göstergeler: zaman tek satırda; tam saat üzerine gelince -->
+        <div class="sis-metrics is-three">
             <div class="sis-metric">
                 <div class="sis-metric-label">Son tur</div>
                 @if (lastRun(); as run) {
-                    <div class="sis-metric-value">{{ run.lastRunFinishedAtUtc | date: 'HH:mm:ss' }}</div>
-                    <div class="sis-metric-sub">{{ ago(run.lastRunFinishedAtUtc) }}</div>
+                    <div class="sis-metric-value" [title]="run.lastRunFinishedAtUtc | date: 'dd.MM.yyyy HH:mm:ss'">{{ ago(run.lastRunFinishedAtUtc) }}</div>
                 } @else {
                     <div class="sis-metric-value is-empty">—</div>
-                    <div class="sis-metric-sub">Henüz tamamlanan tur yok</div>
                 }
             </div>
 
             <div class="sis-metric">
                 <div class="sis-metric-label">Sonraki tur</div>
                 @if (nextRunAt(); as next) {
-                    @if (isDue(next)) {
-                        <div class="sis-metric-value">Birazdan</div>
-                        <div class="sis-metric-sub">Tur başlamak üzere</div>
-                    } @else {
-                        <div class="sis-metric-value">{{ next | date: 'HH:mm:ss' }}</div>
-                        <div class="sis-metric-sub">{{ until(next) }}</div>
-                    }
+                    <div class="sis-metric-value" [title]="next | date: 'dd.MM.yyyy HH:mm:ss'">{{ isDue(next) ? 'Birazdan' : until(next) }}</div>
                 } @else if (isRunning()) {
                     <div class="sis-metric-value">Sürüyor</div>
-                    <div class="sis-metric-sub">Tur bitince planlanır</div>
                 } @else {
                     <div class="sis-metric-value is-empty">—</div>
-                    <div class="sis-metric-sub">Çalışan pod yok</div>
                 }
             </div>
 
             <div class="sis-metric" [class.is-warn]="failing()">
                 <div class="sis-metric-label">Son başarılı tur</div>
                 @if (lastSuccessAt(); as success) {
-                    <div class="sis-metric-value">{{ success | date: 'HH:mm:ss' }}</div>
-                    <div class="sis-metric-sub">{{ ago(success) }}</div>
+                    <div class="sis-metric-value" [title]="success | date: 'dd.MM.yyyy HH:mm:ss'">{{ ago(success) }}</div>
                 } @else {
                     <div class="sis-metric-value is-empty">Yok</div>
-                    <div class="sis-metric-sub">Son bir günde başarılı tur yok</div>
                 }
-            </div>
-
-            <div class="sis-metric">
-                <div class="sis-metric-label">Canlı pod</div>
-                <div class="sis-metric-value">{{ live().length }}<span class="sis-metric-of"> / {{ activePods().length }}</span></div>
-                <div class="sis-metric-sub">
-                    @if (stoppedPods().length) { {{ stoppedPods().length }} kapanmış pod } @else { Kapanmış pod yok }
-                </div>
             </div>
         </div>
 
-        <!-- Durumu açıklayan tek not: hata, kapalı, çalışmıyor ya da son tur sonucu -->
+        <!-- Yalnızca bir sorun varsa tek not; her şey yolundayken not yok -->
         @if (errorText(); as error) {
             <div class="sis-note is-warn">
                 <span class="material-symbols-outlined">report</span>
@@ -95,17 +68,12 @@
         } @else if (overall() === 'off') {
             <div class="sis-note">
                 <span class="material-symbols-outlined">toggle_off</span>
-                <div><strong>Önceden çekme kapalı</strong>Uygulama Ayarları'ndan kapatılmış; arka plan turları belge almıyor.</div>
+                <div><strong>Kapalı</strong>Uygulama Ayarları'ndan açılabilir.</div>
             </div>
         } @else if (overall() === 'down') {
             <div class="sis-note is-danger">
                 <span class="material-symbols-outlined">error</span>
-                <div><strong>Servisten haber alınamıyor</strong>Çalışan pod yok: servis durmuş ya da pod'lar yeniden başlatılıyor olabilir.</div>
-            </div>
-        } @else if (lastRun()?.lastRunMessage; as message) {
-            <div class="sis-note is-info">
-                <span class="material-symbols-outlined">info</span>
-                <div><strong>Son tur sonucu</strong>{{ message }}</div>
+                <div><strong>Çalışan pod yok</strong>Servis durmuş ya da yeniden başlatılıyor olabilir.</div>
             </div>
         }
     }
@@ -115,13 +83,19 @@
             <span class="material-symbols-outlined">cloud_off</span>
             <div>
                 <strong>{{ message }}</strong>
-                @if (lastCheckedAt(); as at) { Gösterilen bilgi {{ at | date: 'HH:mm:ss' }} itibarıyladır. }
+                @if (lastCheckedAt(); as at) { Bilgi {{ at | date: 'HH:mm:ss' }} itibarıyla. }
             </div>
         </div>
     }
 
-    <!-- Pod tablosu: kapanmış pod'lar istenirse gösterilir -->
+    <!-- Pod ayrıntıları teknik bilgi: varsayılan kapalı, istenince açılır -->
     @if (instances().length) {
+        <button type="button" class="sis-link" [attr.aria-expanded]="showPods()" (click)="showPods.set(!showPods())">
+            <span class="material-symbols-outlined">{{ showPods() ? 'expand_less' : 'expand_more' }}</span>
+            Pod ayrıntıları ({{ live().length }} / {{ activePods().length }} canlı)
+        </button>
+    }
+    @if (instances().length && showPods()) {
         <div class="sis-table" role="table" aria-label="Pod'lar">
             <div class="sis-row sis-row-head" role="row">
                 <span role="columnheader">Pod</span>
@@ -149,21 +123,18 @@
         }
     }
 
-    <footer class="sis-foot">
-        <span class="sis-foot-text">
-            <span class="material-symbols-outlined">schedule</span>
-            {{ pollSeconds }} sn'de bir güncellenir
-            @if (lastCheckedAt(); as at) { · son kontrol {{ ago(at) }} }
-        </span>
-        @if (canRunNow && status()?.enabled) {
+    <!-- Yalnızca yöneticide ve servis açıkken: elle tur -->
+    @if (canRunNow && status()?.enabled) {
+        <footer class="sis-foot">
+            <span></span>
             <button type="button" class="btn btn-sm sis-btn"
-                title="Arka plan turunu beklemeden tarama sistemini şimdi kontrol eder. Bu tur yukarıdaki göstergelere yansımaz."
+                title="Arka plan turunu beklemeden tarama sistemini şimdi kontrol eder"
                 [disabled]="runningNow()" (click)="runNow()">
                 <span class="material-symbols-outlined" [class.sis-spin]="runningNow()">{{ runningNow() ? 'sync' : 'play_arrow' }}</span>
                 Şimdi çalıştır
             </button>
-        }
-    </footer>
+        </footer>
+    }
 </section>
 }
 

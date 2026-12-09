@@ -27,12 +27,12 @@ interface NodeDef {
   hint: string;
 }
 
-/** İş bekleyen Kayıt Bekleyenler en üstte; klasörler backend'in döndüğü sırayla (gelen kutusu → havuz → üstlenilen) */
+/** İş bekleyen Kayıt Bekleyenler en üstte; klasörler backend'in döndüğü sırayla (gelen kutusu → havuz → aktarımda) */
 const NODES: readonly NodeDef[] = [
   { key: 'Pulled', label: 'Kayıt Bekleyenler', icon: 'pending_actions', hint: 'Backend\'e çekilmiş, henüz evraka bağlanmamış belgeler' },
   { key: 'Inbox', label: 'Gelen Kutusu', icon: 'move_to_inbox', hint: 'Tarayıcıdan yeni gelen dosyalar; birkaç saniye içinde havuza geçer' },
   { key: 'Okunan', label: 'Havuz', icon: 'inventory_2', hint: 'Barkodu okunmuş, backend\'e çekilmeyi bekleyen dosyalar' },
-  { key: 'Processed', label: 'Üstlenilen', icon: 'task_alt', hint: 'Backend\'e çekilerek havuzdan alınmış dosyalar' },
+  { key: 'Processed', label: 'Aktarımda', icon: 'task_alt', hint: 'Evrak takibe aktarılmakta olan dosyalar; aktarım bitince klasörden silinir' },
   { key: 'Failed', label: 'Hatalı', icon: 'report', hint: 'Okunamayan (bozuk) dosyalar; elle incelenir' }
 ];
 
@@ -342,7 +342,7 @@ export default class TaramaKlasorleri {
     this.search.set('');
     this.extFilter.set(DEFAULT_EXT);
     this.currentPage.set(1);
-    // Çekilenler en son taranan üstte; üstlenilen klasörü büyür ve en son alınanlar ilgi çeker: yeniden eskiye.
+    // Çekilenler en son taranan üstte; aktarımda klasörü büyür ve en son alınanlar ilgi çeker: yeniden eskiye.
     // Diğer klasörlerde en uzun bekleyen dosya üstte olsun diye eskiden yeniye.
     this.sortBy.set(sel.node === 'Pulled' ? 'scannedAtUtc' : 'modifiedAtUtc');
     this.sortDir.set(sel.node === 'Processed' || sel.node === 'Pulled' ? 'desc' : 'asc');
