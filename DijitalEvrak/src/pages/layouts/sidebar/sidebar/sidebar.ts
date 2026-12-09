@@ -1,6 +1,6 @@
 import { Component, inject, signal, computed, ChangeDetectionStrategy, ViewEncapsulation, input } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
+import { IsActiveMatchOptions, NavigationEnd, Router, RouterLink, RouterLinkActive } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { filter } from 'rxjs';
 import { RoleService } from '../../../../services/role-service';
@@ -46,6 +46,10 @@ export class Sidebar {
 
   readonly searchVisible = false;
 
+  /** Madde yalnızca yola göre aktif sayılır; sayfanın kendi sorgu parametreleri (ör. Taranan Evraklar'da
+   *  ?klasor=Pulled) maddeyi ve bölüm başlığını seçimsiz bırakmasın */
+  readonly activeOptions: IsActiveMatchOptions = { paths: 'exact', queryParams: 'ignored', matrixParams: 'ignored', fragment: 'ignored' };
+
   search = signal<string>("");
   readonly isSearching = computed(() => this.search().trim().length > 0);
 
@@ -74,6 +78,12 @@ export class Sidebar {
     return groups;
   });
 
+  /** Açık sayfanın adresi; seçili sayfanın kategorisi (bölüm başlığı) buna göre vurgulanır */
+  private readonly currentUrl = signal(this.router.url);
+
+  /** Açık sayfa (ya da alt sayfası) hangi kategorideyse o; başlık kapalıyken de seçili görünür */
+  readonly activeCategory = computed(() => this.categoryOfUrl(this.currentUrl()));
+
   private static readonly DEFAULT_OPEN_CATEGORY = 'Gelen Evrak';
 
   // Birim Evrak Sorumlusu'nun menüsü kısa olduğundan tüm kategoriler açık başlar
@@ -97,7 +107,10 @@ export class Sidebar {
     this.expandCategoryOf(this.router.url);
     this.router.events
       .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd), takeUntilDestroyed())
-      .subscribe(e => this.expandCategoryOf(e.urlAfterRedirects));
+      .subscribe(e => {
+        this.currentUrl.set(e.urlAfterRedirects);
+        this.expandCategoryOf(e.urlAfterRedirects);
+      });
   }
 
   /** Adresle en uzun eşleşen menü öğesinin kategorisi (alt sayfalar da üst menünün kategorisine düşer). */

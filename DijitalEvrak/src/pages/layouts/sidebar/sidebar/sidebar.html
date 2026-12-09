@@ -39,7 +39,8 @@
   <nav class="sb-nav" aria-label="Ana menü">
 
     @for (group of groups(); track group.category ?? '__root') {
-      <div class="sb-group" [class.is-collapsed]="isGroupCollapsed(group)" [class.is-root]="!group.category">
+      <div class="sb-group" [class.is-collapsed]="isGroupCollapsed(group)" [class.is-root]="!group.category"
+           [class.is-active]="!!group.category && group.category === activeCategory()">
 
         @if (group.category) {
           <button #categoryButton
@@ -59,7 +60,7 @@
               <li>
                 <a [routerLink]="item.url"
                    routerLinkActive="active"
-                   [routerLinkActiveOptions]="{ exact: true }"
+                   [routerLinkActiveOptions]="activeOptions"
                    class="sb-link"
                    (mouseenter)="showMiniTooltip($event, item.title)"
                    (mouseleave)="hideMiniTooltip()">
