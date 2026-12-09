@@ -97,6 +97,11 @@
       <ng-template flexiGridCellTemplate let-item>
         @if (item.departmentName) {
           <span class="us-dept">{{ item.departmentName }}</span>
+          <!-- Birim bu uygulamada düzeltilmiş: kaynak sistemdeki birim ipucunda -->
+          @if (item.departmentAssignmentSource) {
+            <span class="material-symbols-outlined us-dept-fixed"
+              [title]="'Birim düzeltildi (' + (item.departmentAssignmentSource === 'Elle' ? 'elle' : item.departmentAssignmentSource) + ')' + (item.sourceDepartmentName ? ' · kaynak sistemde: ' + item.sourceDepartmentName : '')">edit_location_alt</span>
+          }
         } @else {
           <span class="text-muted small">Birimi tanımsız</span>
         }

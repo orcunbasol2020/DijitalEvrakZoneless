@@ -9,6 +9,7 @@ import { BreadcrumbModel } from '../../layouts/breadcrumb/breadcrumb';
 import { UserService } from '../../../services/user';
 import { UserRoleService } from '../../../services/user-role';
 import { incomingErrorMessage } from '../../../services/incomingdocument';
+import { DepartmentAssignmentDialog } from '../../../components/department-assignment-dialog/department-assignment-dialog';
 import { isRoleVisible, normalizeRoleName, roleDescription, roleIcon, RoleService } from '../../../services/role-service';
 
 function setsEqual(a: Set<string>, b: Set<string>): boolean {
@@ -22,7 +23,7 @@ function setsEqual(a: Set<string>, b: Set<string>): boolean {
  * aktiflik burada yalnızca gösterilir. Bu sistemde yönetilen tek şey rol atamasıdır.
  */
 @Component({
-  imports: [GenericModel],
+  imports: [GenericModel, DepartmentAssignmentDialog],
   templateUrl: './create.html',
   styleUrl: './create.css',
   encapsulation: ViewEncapsulation.None,
@@ -74,6 +75,14 @@ export default class Create {
   readonly savingRoles = signal(false);
   readonly isDirty = computed(() => !setsEqual(this.selectedRoleIds(), this.initialSelectedRoleIds()));
   readonly selectedCount = computed(() => this.selectedRoleIds().size);
+
+  /** Birim düzeltme penceresi; birim değişince kullanıcı bilgisi yeniden okunur */
+  readonly deptDialogOpen = signal(false);
+
+  onDeptDialogClosed(changed: boolean): void {
+    this.deptDialogOpen.set(false);
+    if (changed) this.result.reload();
+  }
 
   readonly breadcrumbs = signal<BreadcrumbModel[]>([
     { title: 'Kullanıcılar', url: '/users', icon: 'group' },

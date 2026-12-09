@@ -5,6 +5,7 @@ import { FlexiToastService } from 'flexi-toast';
 import { Observable } from 'rxjs';
 import GenericModel from '../../../../components/generic-model/generic-model';
 import { UserPhoto } from '../../../components/user-photo/user-photo';
+import { DepartmentAssignmentDialog } from '../../../components/department-assignment-dialog/department-assignment-dialog';
 import { compareDepartments, DepartmentModel } from '../../../services/department';
 import { UserService } from '../../../services/user';
 import { UserRoleService } from '../../../services/user-role';
@@ -53,7 +54,7 @@ interface UnitGroup {
  * (degisiklik_notlari/birim_sorumlusu_genel_mudurluk_kapsami.md).
  */
 @Component({
-  imports: [GenericModel, RouterLink, UserPhoto],
+  imports: [GenericModel, RouterLink, UserPhoto, DepartmentAssignmentDialog],
   templateUrl: './birim-sorumlulari.html',
   styleUrls: ['../../settings/settings.css', './birim-sorumlulari.css'],
   encapsulation: ViewEncapsulation.None,
@@ -267,6 +268,14 @@ export default class BirimSorumlulari {
     this.peopleResult.reload();
     this.besHolders.reload();
     this.byHolders.reload();
+  }
+
+  /** Birim düzeltme penceresi açık olan kişi; birim değişince liste ve sayılar yenilenir */
+  readonly deptUser = signal<UserModel | null>(null);
+
+  onDeptDialogClosed(changed: boolean): void {
+    this.deptUser.set(null);
+    if (changed) this.#reload();
   }
 
   initials(user: UserModel): string {

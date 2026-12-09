@@ -1,0 +1,100 @@
+<dialog #dialog class="da-dialog" aria-labelledby="da-title" (cancel)="onCancel($event)">
+  <div class="da">
+    <div class="da-head">
+      <span class="da-icon"><span class="material-symbols-outlined">apartment</span></span>
+      <div class="da-head-text">
+        <h3 id="da-title" class="da-title">Birimi düzelt</h3>
+        <div class="da-sub">{{ user().name }} {{ user().surname }}</div>
+      </div>
+      <button type="button" class="da-close" aria-label="Kapat" [disabled]="saving()" (click)="close()">
+        <span class="material-symbols-outlined">close</span>
+      </button>
+    </div>
+
+    @if (loading()) {
+      <div class="da-state"><span class="spinner-border spinner-border-sm"></span> Yükleniyor…</div>
+    } @else if (loadError(); as msg) {
+      <div class="da-state is-error"><span class="material-symbols-outlined">error</span>{{ msg }}</div>
+    } @else {
+      <!-- Şu anki durum: kaynak sistem ve varsa düzeltme -->
+      @let a = assignment();
+      <dl class="da-now">
+        <div>
+          <dt>Kaynak sistemde</dt>
+          <dd>{{ a?.sourceDepartmentName || 'Tanımsız' }}</dd>
+        </div>
+        @if (a?.assignedDepartmentId) {
+          <div class="is-override">
+            <dt>Düzeltilmiş birim</dt>
+            <dd>
+              {{ a?.assignedDepartmentName }}
+              <span class="da-meta">
+                {{ a?.source === 'Elle' ? (a?.assignedByName || 'Elle') : a?.source }}
+                @if (a?.assignedAt) { · {{ a?.assignedAt | date:'dd.MM.yyyy' }} }
+                @if (a?.note) { · "{{ a?.note }}" }
+              </span>
+            </dd>
+          </div>
+        }
+      </dl>
+
+      <!-- Yeni birim -->
+      <div class="da-field">
+        <label class="da-label" for="da-search">Yeni birim</label>
+        <div class="da-search">
+          <span class="material-symbols-outlined" aria-hidden="true">search</span>
+          <input id="da-search" type="search" class="form-control" placeholder="Birim adı ya da kısa adı (en az 2 harf)"
+            autocomplete="off" [value]="search()" (input)="search.set($any($event.target).value)" [disabled]="saving()">
+        </div>
+        @if (selected(); as s) {
+          <div class="da-picked">
+            <span class="material-symbols-outlined" aria-hidden="true">check_circle</span>
+            <span>{{ s.name }}</span>
+            <button type="button" class="da-link" (click)="selectedId.set(null)">Değiştir</button>
+          </div>
+        } @else if (search().trim().length >= 2) {
+          <div class="da-results" role="listbox" aria-label="Birimler">
+            @for (d of results(); track d.id) {
+              <button type="button" class="da-result" role="option" [attr.aria-selected]="false"
+                [class.is-current]="d.id === currentId()" [disabled]="d.id === currentId()" (click)="pick(d)">
+                <span class="da-result-name">{{ d.name }}</span>
+                <span class="da-result-sub">
+                  @if (d.shortName) { {{ d.shortName }} }
+                  @if (parentName(d)) { · {{ parentName(d) }} }
+                  @if (d.id === currentId()) { · şu anki birim }
+                </span>
+              </button>
+            } @empty {
+              <div class="da-empty">Eşleşen birim yok.</div>
+            }
+          </div>
+        }
+      </div>
+
+      <div class="da-field">
+        <label class="da-label" for="da-note">Gerekçe <span class="da-opt">(isteğe bağlı)</span></label>
+        <textarea id="da-note" class="form-control" rows="2" [attr.maxlength]="noteMax" [disabled]="saving()"
+          placeholder="Ör. Kadrosu BDHD'de" [value]="note()" (input)="note.set($any($event.target).value)"></textarea>
+      </div>
+
+      <div class="da-warn">
+        <span class="material-symbols-outlined" aria-hidden="true">info</span>
+        <span>Düzeltme yalnızca bu uygulamayı etkiler. Birim sorumlusuysa göreceği evraklar hemen yeni birimin genel
+          müdürlüğüne göre değişir; kendi ekranındaki birim adı bir sonraki girişte güncellenir.</span>
+      </div>
+    }
+
+    <div class="da-actions">
+      @if (assignment()?.assignedDepartmentId && !loadError()) {
+        <button type="button" class="btn btn-sm btn-outline-secondary me-auto" [disabled]="saving()" (click)="resetToSource()">
+          Kaynak sistemdeki birime dön
+        </button>
+      }
+      <button type="button" class="btn btn-sm btn-light" [disabled]="saving()" (click)="close()">Vazgeç</button>
+      <button type="button" class="btn btn-sm btn-primary" [disabled]="!canSave()" (click)="save()">
+        @if (saving()) { <span class="spinner-border spinner-border-sm me-1"></span> }
+        Kaydet
+      </button>
+    </div>
+  </div>
+</dialog>

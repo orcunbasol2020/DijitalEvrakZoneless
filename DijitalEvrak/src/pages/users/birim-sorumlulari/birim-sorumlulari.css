@@ -597,6 +597,62 @@ button.bs-stat:disabled {
     color: var(--bs-muted);
 }
 
+.bs-dept-fixed {
+    flex-shrink: 0;
+    font-size: 16px;
+    color: #0891b2;
+    cursor: help;
+}
+
+/* Birimini düzelt: satırın üzerine gelince (ya da klavyeyle odaklanınca) görünür */
+.bs-dept-btn {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    margin-left: auto;
+    padding: 0;
+    color: #94a3b8;
+    background: transparent;
+    border: 0;
+    border-radius: 8px;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.bs-row:hover .bs-dept-btn,
+.bs-dept-btn:focus-visible {
+    opacity: 1;
+}
+
+.bs-dept-btn:hover {
+    color: #0369a1;
+    background: #e0f2fe;
+}
+
+.bs-dept-btn:focus-visible {
+    outline: 2px solid #0ea5e9;
+    outline-offset: 1px;
+}
+
+.bs-dept-btn .material-symbols-outlined {
+    font-size: 18px;
+}
+
+@media (hover: none) {
+    .bs-dept-btn { opacity: 1; }
+}
+
+[data-theme="dark"] .bs-dept-fixed {
+    color: #22d3ee;
+}
+
+[data-theme="dark"] .bs-dept-btn:hover {
+    color: #7dd3fc;
+    background: rgba(14, 165, 233, 0.16);
+}
+
 .bs-pasif {
     margin-left: 4px;
     padding: 0 6px;

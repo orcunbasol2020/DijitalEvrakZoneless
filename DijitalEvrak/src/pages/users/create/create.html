@@ -28,11 +28,25 @@
 
                         <dt class="col-sm-4 text-muted fw-normal">Birim</dt>
                         <dd class="col-sm-8">
-                            @if (u.departmentName) {
-                                {{ u.departmentName }}
-                            } @else {
-                                <span class="text-muted">Birimi tanımsız</span>
-                            }
+                            <div class="ra-dept">
+                                <span>
+                                    @if (u.departmentName) {
+                                        {{ u.departmentName }}
+                                    } @else {
+                                        <span class="text-muted">Birimi tanımsız</span>
+                                    }
+                                    <!-- Birim bu sistemde düzeltilmişse kaynaktaki de görünsün -->
+                                    @if (u.departmentAssignmentSource) {
+                                        <span class="ra-dept-note">
+                                            Düzeltildi ({{ u.departmentAssignmentSource === 'Elle' ? 'elle' : u.departmentAssignmentSource }})
+                                            @if (u.sourceDepartmentName) { · kaynak sistemde: {{ u.sourceDepartmentName }} }
+                                        </span>
+                                    }
+                                </span>
+                                <button type="button" class="btn btn-sm btn-outline-secondary ra-dept-btn" (click)="deptDialogOpen.set(true)">
+                                    <span class="material-symbols-outlined" aria-hidden="true">edit</span>Düzelt
+                                </button>
+                            </div>
                         </dd>
 
                         <dt class="col-sm-4 text-muted fw-normal">Durum</dt>
@@ -47,7 +61,8 @@
                     </dl>
                     <div class="alert alert-light border d-flex align-items-start gap-2 small mt-4 mb-0">
                         <span class="material-symbols-outlined text-secondary">info</span>
-                        <span>Ad, e-posta, birim ve aktiflik bilgisi kurumun kaynak sisteminden gelir; bu ekrandan değiştirilemez.</span>
+                        <span>Ad, e-posta, birim ve aktiflik bilgisi kurumun kaynak sisteminden gelir. Birim yanlışsa "Düzelt" ile
+                            bu uygulama için düzeltilebilir; kaynak sistemdeki kayıt değişmez.</span>
                     </div>
                 } @else {
                     <span class="text-muted">Kullanıcı bulunamadı.</span>
@@ -117,3 +132,7 @@
         </div>
     </div>
 </div>
+
+@if (deptDialogOpen() && user(); as u) {
+    <app-department-assignment-dialog [user]="u" (closed)="onDeptDialogClosed($event)" />
+}
