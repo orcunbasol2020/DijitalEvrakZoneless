@@ -51,7 +51,7 @@
         <button type="button" class="tk-refresh-btn" title="Klasörleri yeniden tara"
             [class.is-spinning]="loading()" [disabled]="loading()" (click)="refresh()">
             <span class="material-symbols-outlined tk-refresh-icon">refresh</span>
-            @if (requestError() || foldersError()) { Yeniden dene } @else { Yenile }
+            Yenile
         </button>
     </div>
 </div>
@@ -339,7 +339,7 @@
                                     @let age = pulledAgeLevel(p);
                                     <!-- Satıra tıklamak (klavyede odaklanıp Enter) önizlemeyi açar -->
                                     <tr class="is-clickable" [class.is-untagged]="!p.qrCodes.length" tabindex="0"
-                                        title="Önizlemek için tıklayın"
+                                        title="Taranmış Evrakı Göster"
                                         (click)="openPreview(p)" (keydown.enter)="$event.target === $event.currentTarget && openPreview(p)">
                                         <td class="tk-col-qr">
                                             @if (p.qrCodes.length) {
@@ -380,7 +380,7 @@
                                                     <!-- Evraka bağlanmayacak belge (yanlış / mükerrer / boş): nedeniyle arşive kaldırılır -->
                                                     <button type="button" class="tk-act-btn is-quiet" title="Arşive kaldır"
                                                         aria-label="Arşive kaldır" (click)="openArchive(p); $event.stopPropagation()">
-                                                        <span class="material-symbols-outlined">archive</span>
+                                                        <span class="material-symbols-outlined">delete</span>
                                                     </button>
                                                 }
                                                 @if (canRegister) {

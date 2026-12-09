@@ -89,7 +89,7 @@ export class ScannedDocumentService {
     );
   }
 
-  // Yönetici: yanlış taranan, evraka bağlanmayacak belgeyi nedeniyle arşive kaldırır (silinmez, arşive taşınır).
+  // Yönetici ve Gelen Evrak: yanlış taranan, evraka bağlanmayacak belgeyi nedeniyle arşive kaldırır (silinmez, arşive taşınır).
   // Hata mesajı ekranda backend metniyle gösterildiği için genel hata toast'ı atlanır.
   // Bkz. backend degisiklik_notlari/kayit_bekleyen_arsive_kaldirma.md
   archiveScanPoolFile(body: { source: string; fileName: string; reason: ScanArchiveReason; note: string | null }) {

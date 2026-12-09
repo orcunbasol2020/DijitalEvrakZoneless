@@ -125,8 +125,11 @@ export default class TaramaKlasorleri {
   readonly #roles = inject(RoleService);
   /** Kayıt Taranmış Evraklar ekranında yapılır; o ekranın rotası yalnızca bu role açık */
   readonly canRegister = this.#roles.has('Gelen Evrak');
-  /** Yanlış taranan belgeyi arşive kaldırma yalnızca yöneticide (backend'de Administrator policy) */
-  readonly canArchive = this.#roles.hasAny(['Yönetici']);
+  /**
+   * Yanlış taranan belgeyi arşive kaldırma: Yönetici ve evrak kaydı yapan Gelen Evrak rolü
+   * (backend'de IncomingDocumentOfficers policy)
+   */
+  readonly canArchive = this.#roles.hasAny(['Yönetici', 'Gelen Evrak']);
 
   // Hata mesajı ekranda backend'in metniyle gösterildiği için genel hata toast'ı atlanır
   readonly foldersResource = httpResource<ScanFoldersResponse>(() => ({
