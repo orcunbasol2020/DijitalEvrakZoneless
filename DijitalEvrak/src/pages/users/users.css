@@ -131,11 +131,15 @@
 }
 
 .us-dept-fixed {
+    display: inline-block;
     margin-left: 4px;
-    font-size: 15px;
-    vertical-align: -2px;
+    vertical-align: -3px;
     color: #0891b2;
     cursor: help;
+}
+
+.us-dept-fixed .material-symbols-outlined {
+    font-size: 15px;
 }
 
 [data-theme="dark"] .us-dept-fixed {

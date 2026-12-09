@@ -193,9 +193,12 @@
                         </span>
                         @if (p.user.titleName) { <span class="bs-person-title">{{ p.user.titleName }}</span> }
                       </span>
-                      @if (p.user.departmentAssignmentSource) {
-                        <span class="material-symbols-outlined bs-dept-fixed" aria-hidden="true"
-                          [title]="'Birim düzeltildi' + (p.user.sourceDepartmentName ? ' · kaynak sistemde: ' + p.user.sourceDepartmentName : '')">edit_location_alt</span>
+                      <!-- Yalnızca elle düzeltilen birimde; ipucu kapsayıcıda (ikon fontuna girmesin) -->
+                      @if (p.user.departmentAssignmentSource === 'Elle') {
+                        <span class="bs-dept-fixed" flexiTooltip="top"
+                          [title]="'Birim elle düzeltildi' + (p.user.sourceDepartmentName ? ' · Kaynak sistemde: ' + p.user.sourceDepartmentName : '')">
+                          <span class="material-symbols-outlined" aria-hidden="true">edit_location_alt</span>
+                        </span>
                       }
                       <!-- Yanlış birimde görünen kişiyi buradan düzelt -->
                       <button type="button" class="bs-dept-btn" title="Birimini düzelt"

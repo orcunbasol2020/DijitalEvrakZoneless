@@ -35,10 +35,10 @@
                                     } @else {
                                         <span class="text-muted">Birimi tanımsız</span>
                                     }
-                                    <!-- Birim bu sistemde düzeltilmişse kaynaktaki de görünsün -->
-                                    @if (u.departmentAssignmentSource) {
+                                    <!-- Birim elle düzeltilmişse kaynaktaki de görünsün (DISNET toplu atamaları işaretsiz) -->
+                                    @if (u.departmentAssignmentSource === 'Elle') {
                                         <span class="ra-dept-note">
-                                            Düzeltildi ({{ u.departmentAssignmentSource === 'Elle' ? 'elle' : u.departmentAssignmentSource }})
+                                            Elle düzeltildi
                                             @if (u.sourceDepartmentName) { · kaynak sistemde: {{ u.sourceDepartmentName }} }
                                         </span>
                                     }

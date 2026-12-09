@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal, ViewEncap
 import { httpResource, HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FlexiToastService } from 'flexi-toast';
+import { FlexiTooltipDirective } from 'flexi-tooltip';
 import { Observable } from 'rxjs';
 import GenericModel from '../../../../components/generic-model/generic-model';
 import { UserPhoto } from '../../../components/user-photo/user-photo';
@@ -54,7 +55,7 @@ interface UnitGroup {
  * (degisiklik_notlari/birim_sorumlusu_genel_mudurluk_kapsami.md).
  */
 @Component({
-  imports: [GenericModel, RouterLink, UserPhoto, DepartmentAssignmentDialog],
+  imports: [GenericModel, RouterLink, UserPhoto, DepartmentAssignmentDialog, FlexiTooltipDirective],
   templateUrl: './birim-sorumlulari.html',
   styleUrls: ['../../settings/settings.css', './birim-sorumlulari.css'],
   encapsulation: ViewEncapsulation.None,
