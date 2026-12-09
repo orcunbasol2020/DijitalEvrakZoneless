@@ -25,13 +25,13 @@ interface NodeDef {
   hint: string;
 }
 
-/** Klasörler backend'in döndüğü sırayla (akış gelen kutusundan havuza, oradan üstlenilene); çekilenler en sonda */
+/** İş bekleyen Kayıt Bekleyenler en üstte; klasörler backend'in döndüğü sırayla (gelen kutusu → havuz → üstlenilen) */
 const NODES: readonly NodeDef[] = [
+  { key: 'Pulled', label: 'Kayıt Bekleyenler', icon: 'pending_actions', hint: 'Backend\'e çekilmiş, henüz evraka bağlanmamış belgeler' },
   { key: 'Inbox', label: 'Gelen Kutusu', icon: 'move_to_inbox', hint: 'Tarayıcıdan yeni gelen dosyalar; birkaç saniye içinde havuza geçer' },
   { key: 'Okunan', label: 'Havuz', icon: 'inventory_2', hint: 'Barkodu okunmuş, backend\'e çekilmeyi bekleyen dosyalar' },
   { key: 'Processed', label: 'Üstlenilen', icon: 'task_alt', hint: 'Backend\'e çekilerek havuzdan alınmış dosyalar' },
-  { key: 'Failed', label: 'Hatalı', icon: 'report', hint: 'Okunamayan (bozuk) dosyalar; elle incelenir' },
-  { key: 'Pulled', label: 'Çekilenler', sub: 'kaydı bekleyen', icon: 'pending_actions', hint: 'Backend\'e çekilmiş, henüz evraka bağlanmamış belgeler' }
+  { key: 'Failed', label: 'Hatalı', icon: 'report', hint: 'Okunamayan (bozuk) dosyalar; elle incelenir' }
 ];
 
 const FOLDER_KEYS = new Set<NodeKey>(['Inbox', 'Okunan', 'Processed', 'Failed']);

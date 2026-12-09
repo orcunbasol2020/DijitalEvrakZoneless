@@ -87,6 +87,45 @@
     font-size: 17px;
 }
 
+/* ---------- İç menülerde (sekmeler, klasör ağacı) üzerine gelince soldan sağa parlama ----------
+   Parlama her zeminde beyaz */
+.tk-page .tk-tab,
+.tk-page .tk-row {
+    position: relative;
+    overflow: hidden;
+}
+
+.tk-page .tk-tab::after,
+.tk-page .tk-row::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -60%;
+    width: 50%;
+    background: linear-gradient(100deg, transparent 0%, rgba(255, 255, 255, 0.85) 50%, transparent 100%);
+    transform: skewX(-20deg);
+    pointer-events: none;
+    opacity: 0;
+}
+
+.tk-page .tk-tab:hover::after,
+.tk-page .tk-row:hover::after {
+    animation: tk-sheen 0.75s ease-out;
+}
+
+@keyframes tk-sheen {
+    0% { left: -60%; opacity: 1; }
+    100% { left: 120%; opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tk-page .tk-tab:hover::after,
+    .tk-page .tk-row:hover::after {
+        animation: none;
+    }
+}
+
 /* Sekmedeki işaret: hata simgesi ya da servisin açık / kapalı noktası */
 .tk-page .tk-tab-flag.is-error .material-symbols-outlined {
     display: block;
@@ -205,8 +244,8 @@
     align-items: center;
     width: 100%;
     min-height: 36px;
-    border-radius: 9px;
-    color: #334155;
+    border-radius: 4px;
+    color: #4b4f56;
     transition: background-color 0.12s ease;
 }
 
@@ -218,6 +257,20 @@
     color: #0c4a6e;
     background: #e0f2fe;
     box-shadow: inset 3px 0 0 #0284c7;
+}
+
+/* Kaynak başlığı (Evrak / Nota) kendisi ya da alt klasörü seçiliyken: seçili Kayıt Bekleyenler ile aynı zemin */
+.tk-page .tk-row-root:is(.is-selected, .has-selected-child),
+[data-theme="dark"] .tk-page .tk-row-root:is(.is-selected, .has-selected-child),
+[data-theme="dark"] .tk-page .tk-row-root:is(.is-selected, .has-selected-child):hover {
+    color: #fff;
+    background: linear-gradient(110deg, #0369a1 0%, #0891b2 60%, #06b6d4 100%);
+    box-shadow: 0 4px 12px rgba(8, 145, 178, 0.35);
+}
+
+.tk-page .tk-row-root:is(.is-selected, .has-selected-child) .tk-folder-icon,
+.tk-page .tk-row-root:is(.is-selected, .has-selected-child) .tk-caret {
+    color: #fff !important;
 }
 
 .tk-page .tk-row button,
@@ -288,11 +341,6 @@
     padding: 0 8px;
     text-align: left;
     font-size: 13px;
-}
-
-.tk-page .tk-row-child.is-missing .tk-row-label {
-    color: #94a3b8;
-    font-style: italic;
 }
 
 .tk-page .tk-state-icon {
@@ -806,26 +854,31 @@
     font-size: 12px;
 }
 
-/* Klasörlerden ayrı bir küme olduğu belli olsun diye üstünde ince bir ayraç */
-/* Klasörlerden ayrı bir küme (backend'e çekilenler): turkuaz zeminle ayrışır */
+/* Kayıt Bekleyenler klasörlerden ayrı bir küme ve iş bekliyor: mavi-turkuaz zeminle öne çıkar
+   (klasörlerin mavisinden ayrışır) */
 .tk-page .tk-row-child.is-pulled {
-    margin-top: 6px;
-    background: #f0fdfa;
-    box-shadow: inset 0 0 0 1px #ccfbf1;
+    margin-bottom: 6px;
+    font-weight: 700;
+    color: #155e75;
+    background: linear-gradient(90deg, #ecfeff 0%, #cffafe 100%);
 }
 
 .tk-page .tk-row-child.is-pulled:hover {
-    background: #ccfbf1;
+    background: linear-gradient(90deg, #cffafe 0%, #a5f3fc 100%);
 }
 
 .tk-page .tk-row-child.is-pulled.is-selected {
-    color: #134e4a;
-    background: #ccfbf1;
-    box-shadow: inset 3px 0 0 #0d9488, inset 0 0 0 1px #99f6e4;
+    color: #fff;
+    background: linear-gradient(110deg, #0369a1 0%, #0891b2 60%, #06b6d4 100%);
+    box-shadow: 0 4px 12px rgba(8, 145, 178, 0.35);
 }
 
 .tk-page .tk-state-Pulled {
-    color: #0d9488;
+    color: #0891b2;
+}
+
+.tk-page .tk-row-child.is-pulled.is-selected .tk-state-Pulled {
+    color: #fff;
 }
 
 .tk-page .tk-row-error {
@@ -834,13 +887,28 @@
 }
 
 .tk-page .tk-count.is-accent {
-    color: #0f766e;
-    background: #ccfbf1;
+    color: #fff;
+    background: #0891b2;
+}
+
+.tk-page .tk-row-child.is-pulled.is-selected .tk-count.is-accent {
+    color: #0e7490;
+    background: #fff;
+}
+
+.tk-page .tk-tile-Pulled {
+    border-color: #67e8f9;
+    background: linear-gradient(135deg, #fff 55%, #ecfeff 100%);
+}
+
+.tk-page .tk-tile-Pulled:hover {
+    border-color: #06b6d4;
+    box-shadow: 0 6px 16px rgba(8, 145, 178, 0.16);
 }
 
 .tk-page .tk-tile-Pulled .tk-tile-icon {
-    color: #0f766e;
-    background: #ccfbf1;
+    color: #fff;
+    background: linear-gradient(135deg, #0284c7, #06b6d4);
 }
 
 .tk-page .tk-col-qr {
@@ -1228,32 +1296,54 @@ dialog.tk-preview-dialog::backdrop {
 }
 
 [data-theme="dark"] .tk-page .tk-row-child.is-pulled {
-    background: rgba(20, 184, 166, 0.1);
-    box-shadow: inset 0 0 0 1px rgba(94, 234, 212, 0.18);
+    color: #a5f3fc;
+    background: linear-gradient(90deg, rgba(6, 182, 212, 0.16) 0%, rgba(6, 182, 212, 0.26) 100%);
 }
 
 [data-theme="dark"] .tk-page .tk-row-child.is-pulled:hover {
-    background: rgba(20, 184, 166, 0.16);
+    background: linear-gradient(90deg, rgba(6, 182, 212, 0.24) 0%, rgba(6, 182, 212, 0.36) 100%);
 }
 
 [data-theme="dark"] .tk-page .tk-row-child.is-pulled.is-selected {
-    color: #ccfbf1;
-    background: rgba(20, 184, 166, 0.22);
-    box-shadow: inset 3px 0 0 #2dd4bf, inset 0 0 0 1px rgba(94, 234, 212, 0.3);
+    color: #fff;
+    background: linear-gradient(110deg, #0369a1 0%, #0891b2 60%, #06b6d4 100%);
+    box-shadow: 0 4px 12px rgba(8, 145, 178, 0.4);
 }
 
 [data-theme="dark"] .tk-page .tk-state-Pulled {
-    color: #5eead4;
+    color: #67e8f9;
+}
+
+[data-theme="dark"] .tk-page .tk-row-child.is-pulled.is-selected .tk-state-Pulled {
+    color: #fff;
+}
+
+[data-theme="dark"] .tk-page .tk-tile-Pulled {
+    background: linear-gradient(135deg, #2d3748 55%, rgba(6, 182, 212, 0.18) 100%);
+    border-color: rgba(34, 211, 238, 0.5);
+}
+
+[data-theme="dark"] .tk-page .tk-tile-Pulled:hover {
+    border-color: #22d3ee;
+}
+
+[data-theme="dark"] .tk-page .tk-tile-Pulled .tk-tile-icon {
+    color: #fff;
+    background: linear-gradient(135deg, #0284c7, #06b6d4);
 }
 
 [data-theme="dark"] .tk-page .tk-row-error {
     color: #f87171;
 }
 
-[data-theme="dark"] .tk-page .tk-count.is-accent,
-[data-theme="dark"] .tk-page .tk-tile-Pulled .tk-tile-icon {
-    color: #5eead4;
-    background: rgba(20, 184, 166, 0.16);
+[data-theme="dark"] .tk-page .tk-count.is-accent {
+    color: #fff;
+    background: #0891b2;
+}
+
+[data-theme="dark"] .tk-page .tk-row-child.is-pulled.is-selected .tk-count.is-accent {
+    color: #0e7490;
+    background: #fff;
 }
 
 [data-theme="dark"] .tk-page .tk-qr {

@@ -173,7 +173,8 @@
 
         @for (source of sources(); track source) {
             <div class="tk-node">
-                <div class="tk-row tk-row-root" [class.is-selected]="isSelected(source, null)">
+                <div class="tk-row tk-row-root" [class.is-selected]="isSelected(source, null)"
+                    [class.has-selected-child]="selection()?.source === source && !!selection()?.node">
                     <button type="button" class="tk-caret" [attr.aria-expanded]="isExpanded(source)"
                         [attr.aria-label]="(isExpanded(source) ? 'Daralt: ' : 'Genişlet: ') + sourceLabel(source)"
                         (click)="toggleExpanded(source, $event)">
@@ -368,11 +369,11 @@
                                         <td class="tk-col-date">{{ p.scannedAtUtc | date:'dd.MM.yyyy HH:mm' }}</td>
                                         <td class="tk-col-date">{{ p.pulledAtUtc | date:'dd.MM.yyyy HH:mm' }}</td>
                                         <td class="tk-col-actions">
-                                            <button type="button" class="tk-icon-btn" title="Önizle" aria-label="Önizle" (click)="openPreview(p)">
+                                            <button type="button" class="tk-icon-btn" title="Ön izleme" aria-label="Ön izleme" (click)="openPreview(p)">
                                                 <span class="material-symbols-outlined">visibility</span>
                                             </button>
                                             @if (canRegister) {
-                                                <button type="button" class="tk-icon-btn" title="Taranmış Evraklar ekranında kaydet"
+                                                <button type="button" class="tk-icon-btn" title="Kaydet"
                                                     aria-label="Kaydet" (click)="register(p)">
                                                     <span class="material-symbols-outlined">assignment_add</span>
                                                 </button>
