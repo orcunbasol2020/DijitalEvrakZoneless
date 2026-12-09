@@ -35,16 +35,17 @@ interface GroupDef {
 
 /** Özet kartları, Durum filtresi ve rozetler aynı gruplarla çalışır; her tarama tam bir gruba düşer. */
 // Metinler kısa ve tek anlamlı: kart (çoğul), rozet (tekil) ve aşama adları aynı kelimeleri kullanır.
+// Sekme sırası: sonuçlananlar önde, iş bekleyenler arkada; Tümü en sonda (şablonda)
 const GROUPS: readonly GroupDef[] = [
-  { key: 'pending', label: 'Bekleyenler', badge: 'Bekliyor', icon: 'hourglass_empty' },
-  { key: 'saved', label: 'Kaydedilenler', badge: 'Kaydedildi', icon: 'save' },
-  { key: 'publishing', label: 'Aktarımda', badge: 'Aktarımda', icon: 'schedule_send' },
   { key: 'published', label: 'Yayınlananlar', badge: 'Yayınlandı', icon: 'cloud_done' },
-  { key: 'error', label: 'Aktarılmayanlar', badge: 'Aktarılmadı', icon: 'error' },
+  { key: 'publishing', label: 'Aktarımda', badge: 'Aktarımda', icon: 'schedule_send' },
+  { key: 'error', label: 'Aktarılamayanlar', badge: 'Aktarılamadı', icon: 'error' },
+  { key: 'saved', label: 'Gönderilmeyi Bekleyenler', badge: 'Kaydedildi', icon: 'save' },
+  { key: 'pending', label: 'Evrak No Eşleşmesi Bekleyenler', badge: 'Eşleşme bekliyor', icon: 'hourglass_empty' },
 ];
 
-/** Ekran açılışında seçili grup: iş bekleyen taramalar */
-const DEFAULT_GROUP: DigitizationGroup = 'pending';
+/** Ekran açılışında seçili grup: Atlas'a aktarılan evraklar */
+const DEFAULT_GROUP: DigitizationGroup = 'published';
 
 /**
  * İş bekleyen gruplar: tarama tarihine göre en eski üstte gelir (takılanlar önce görülsün).
@@ -144,7 +145,7 @@ export default class DijitallestirmeTakip {
   // ---- Filtreler (sunucu tarafında uygulanır) ----
   readonly searchInput = signal('');
   readonly search = signal('');
-  /** '' = tümü ("Tümü" kartı). Ekran Bekleyenler ile açılır; Filtreleri temizle de buna döner. */
+  /** '' = tümü ("Tümü" kartı). Ekran Yayınlananlar ile açılır; Filtreleri temizle de buna döner. */
   readonly groupFilter = signal<DigitizationGroup | ''>(DEFAULT_GROUP);
   readonly sourceFilter = signal<DigitizationSource | ''>('');
   readonly startDate = signal('');
@@ -585,7 +586,7 @@ export default class DijitallestirmeTakip {
   /** Barkod okunamadıysa (uyarı, hata değil) QR aşamasının başlığı buna göre değişir. */
   stageLabel(row: DigitizationTrackingItem, stage: StageDef): string {
     if (stage.key === 'qrRead' && row.steps.qrRead.status === 'warning') return 'QR okunamadı';
-    if (stage.key === 'atlasDone' && row.steps.atlasDone.status === 'error') return 'Aktarılmadı';
+    if (stage.key === 'atlasDone' && row.steps.atlasDone.status === 'error') return 'Aktarılamadı';
     return stage.label;
   }
 
@@ -602,7 +603,7 @@ export default class DijitallestirmeTakip {
   /**
    * Durum sütunu: tek, kısa ve tek anlamlı metin. Ayrıntı (QR okunamadı, bekleme süresi, hata nedeni)
    * rozette değil; ipucunda, Manuel eşleştir düğmesinde ya da hata satırında.
-   * Bekliyor · Kayıt bekliyor / Kaydedildi · Sırada / Aktarılıyor · Yayınlandı · Aktarılmadı
+   * Eşleşme bekliyor · Kayıt bekliyor / Kaydedildi · Sırada / Aktarılıyor · Yayınlandı · Aktarılamadı
    */
   statusBadge(row: DigitizationTrackingItem): { label: string; icon: string; tone: string; spin: boolean; sub: string | null } {
     const group = this.groupOf(row);
