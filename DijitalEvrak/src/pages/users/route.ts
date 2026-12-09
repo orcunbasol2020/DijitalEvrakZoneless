@@ -21,6 +21,13 @@ const routes: Routes = [
         data: { roles: USER_MANAGEMENT_ROLES }
     },
     {
+        // Genel müdürlük bazında Birim Evrak Sorumlusu / Birim Yöneticisi ataması
+        path: 'birim-sorumlulari',
+        loadComponent: () => import('./birim-sorumlulari/birim-sorumlulari'),
+        canActivate: [roleGuard],
+        data: { roles: USER_MANAGEMENT_ROLES }
+    },
+    {
         // Kullanıcının kendi yetkilerini gördüğü sayfa; her oturum açmış kullanıcıya açık
         path: 'profile',
         loadComponent: () => import('./profile/profile')

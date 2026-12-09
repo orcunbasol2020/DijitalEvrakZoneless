@@ -68,7 +68,7 @@ export function roleDescription(name: string): string {
 }
 
 /** Birim düzeyindeki evrak rolleri. Birim Yöneticisi şimdilik yalnızca ana sayfa panelinde ayrışır. */
-const BIRIM_EVRAK_ROLES = ['Birim Evrak Sorumlusu', 'Birim Yöneticisi'];
+export const BIRIM_EVRAK_ROLES: string[] = ['Birim Evrak Sorumlusu', 'Birim Yöneticisi'];
 
 /**
  * Aynı adlı menü maddelerinden hangisinin gösterileceğini belirleyen rol seviyeleri (1 en üstün).
@@ -120,6 +120,15 @@ export class RoleService {
   /** Birim Evrak Sorumlusu ya da Birim Yöneticisi; ikisi şimdilik aynı menü ve yetkilere sahiptir. */
   hasBirimEvrakRole(): boolean {
     return this.hasAny(BIRIM_EVRAK_ROLES);
+  }
+
+  /**
+   * Oturumdaki kullanıcı bu rolü başkasına atayıp kaldırabilir mi: Yönetici tüm rolleri, Gelen Evrak
+   * yalnızca birim rollerini (Birim Evrak Sorumlusu, Birim Yöneticisi). Backend aynı kuralı 403 ile uygular.
+   */
+  canAssignRole(roleName: string): boolean {
+    if (this.has('Yönetici')) return true;
+    return this.has('Gelen Evrak') && BIRIM_EVRAK_ROLES.includes(normalizeRoleName(roleName));
   }
 
   /**

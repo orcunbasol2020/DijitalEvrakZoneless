@@ -1,0 +1,991 @@
+/* ============================================================
+   Kullanıcılar → Birim Sorumluları. Solda genel müdürlükler, sağda
+   seçilenin personeli ve rol anahtarları. Kart iskeleti settings.css
+   (st-*); vurgular sayfaların mavi-turkuaz paletinde, eksik sorumlu kırmızı.
+   ============================================================ */
+
+.bs-page {
+    --bs-accent: #0891b2;
+    --bs-accent-soft: #cffafe;
+    --bs-border: #e7eaf0;
+    --bs-muted: #64748b;
+}
+
+/* ---------- Üst özet ---------- */
+.bs-summary {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    margin-bottom: 16px;
+}
+
+.bs-stat {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+    text-align: left;
+    font: inherit;
+    color: inherit;
+    background: #fff;
+    border: 1px solid var(--bs-border);
+    border-radius: 14px;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+}
+
+button.bs-stat {
+    cursor: pointer;
+    transition: border-color .12s ease, background-color .12s ease;
+}
+
+button.bs-stat:disabled {
+    cursor: default;
+}
+
+.bs-stat.is-danger:not(:disabled):hover,
+.bs-stat.is-danger.is-on {
+    background: #fef2f2;
+    border-color: #f87171;
+}
+
+.bs-stat-icon {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 40px;
+    height: 40px;
+    border-radius: 11px;
+    color: #0e7490;
+    background: var(--bs-accent-soft);
+}
+
+.bs-stat.is-danger .bs-stat-icon {
+    color: #b91c1c;
+    background: #fee2e2;
+}
+
+.bs-stat.is-danger:disabled .bs-stat-icon {
+    color: #15803d;
+    background: #dcfce7;
+}
+
+.bs-stat-label {
+    font-size: 12px;
+    color: var(--bs-muted);
+}
+
+.bs-stat-value {
+    font-size: 22px;
+    font-weight: 700;
+    line-height: 1.15;
+    color: #0f172a;
+}
+
+.bs-stat-of {
+    font-size: 14px;
+    font-weight: 600;
+    color: #94a3b8;
+}
+
+/* Kapsama halkası: --p yüzde (0-100) */
+.bs-ring {
+    --p: 0;
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: conic-gradient(var(--bs-accent) calc(var(--p) * 1%), #e2e8f0 0);
+}
+
+.bs-ring span {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #0e7490;
+    background: #fff;
+}
+
+.bs-layout {
+    display: grid;
+    grid-template-columns: 300px minmax(0, 1fr);
+    align-items: start;
+    gap: 16px;
+}
+
+/* ---------- Arama kutusu (iki bölmede ortak) ---------- */
+.bs-search {
+    position: relative;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.bs-search .material-symbols-outlined {
+    position: absolute;
+    top: 50%;
+    left: 9px;
+    transform: translateY(-50%);
+    font-size: 18px;
+    color: #94a3b8;
+    pointer-events: none;
+}
+
+.bs-search input {
+    height: 34px;
+    padding-left: 32px;
+    font-size: 13px;
+}
+
+/* ---------- Sol: genel müdürlükler ---------- */
+.bs-gms {
+    position: sticky;
+    top: 12px;
+    display: flex;
+    flex-direction: column;
+    max-height: calc(100vh - 140px);
+    padding: 0;
+    overflow: hidden;
+}
+
+.bs-gms-head {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    border-bottom: 1px solid var(--bs-border);
+}
+
+.bs-filter-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    align-self: flex-start;
+    height: 26px;
+    padding: 0 6px 0 10px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #b91c1c;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    border-radius: 13px;
+    cursor: pointer;
+}
+
+.bs-filter-chip .material-symbols-outlined {
+    font-size: 15px;
+}
+
+.bs-gm-list {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 8px;
+    overflow-y: auto;
+}
+
+.bs-gm {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 38px;
+    padding: 6px 10px;
+    text-align: left;
+    font-size: 13px;
+    color: #334155;
+    background: transparent;
+    border: 0;
+    border-left: 3px solid transparent;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.bs-gm:hover {
+    background: #f1f5f9;
+}
+
+.bs-gm.is-missing {
+    border-left-color: #f87171;
+}
+
+.bs-gm.is-selected {
+    color: #fff;
+    background: linear-gradient(110deg, #0369a1 0%, #0891b2 60%, #06b6d4 100%);
+    border-left-color: transparent;
+}
+
+.bs-gm:focus-visible {
+    outline: 2px solid #0ea5e9;
+    outline-offset: 1px;
+}
+
+.bs-gm-text {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.25;
+}
+
+.bs-gm-name,
+.bs-gm-full {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.bs-gm-name {
+    font-weight: 700;
+}
+
+.bs-gm-full {
+    font-size: 11.5px;
+    color: var(--bs-muted);
+}
+
+.bs-gm.is-selected .bs-gm-full {
+    color: rgba(255, 255, 255, 0.8);
+}
+
+.bs-badge {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 3px;
+    min-width: 24px;
+    height: 20px;
+    padding: 0 7px;
+    border-radius: 10px;
+    font-size: 11px;
+    font-weight: 700;
+    color: #0e7490;
+    background: var(--bs-accent-soft);
+}
+
+.bs-badge .material-symbols-outlined {
+    font-size: 13px;
+}
+
+.bs-badge.is-danger {
+    color: #b91c1c;
+    background: #fee2e2;
+}
+
+.bs-badge.is-muted {
+    color: #94a3b8;
+    background: #f1f5f9;
+}
+
+.bs-gm.is-selected .bs-badge {
+    color: #0e7490;
+    background: #fff;
+}
+
+.bs-skel {
+    height: 34px;
+    margin: 2px 0;
+    border-radius: 8px;
+    background: linear-gradient(90deg, #f1f5f9 0%, #e2e8f0 50%, #f1f5f9 100%);
+    background-size: 200% 100%;
+    animation: bs-skel 1.2s ease-in-out infinite;
+}
+
+@keyframes bs-skel {
+    to { background-position: -200% 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .bs-skel { animation: none; }
+}
+
+.bs-empty-small {
+    padding: 12px;
+    font-size: 12.5px;
+    color: var(--bs-muted);
+}
+
+/* ---------- Sağ: personel ---------- */
+.bs-pane {
+    min-width: 0;
+    padding: 0 0 8px;
+}
+
+.bs-pane-head {
+    padding: 16px 20px 12px;
+}
+
+/* Başlık altı: düz metin özet */
+.bs-pane-meta {
+    margin-top: 2px;
+    font-size: 12.5px;
+    color: var(--bs-muted);
+}
+
+.bs-pane-meta .is-danger {
+    font-weight: 600;
+    color: #b91c1c;
+}
+
+/* Atanmış sorumlular: tek seviyeli düz kartlar (kutu içinde kutu yok) */
+.bs-holders {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 0 20px 16px;
+}
+
+.bs-holder {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 220px;
+    padding: 8px 6px 8px 10px;
+    border: 1px solid var(--bs-border);
+    border-left: 3px solid var(--bs-accent);
+    border-radius: 10px;
+    background: #fff;
+}
+
+.bs-holder-text {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.3;
+}
+
+.bs-holder-name {
+    font-size: 13px;
+    font-weight: 600;
+    color: #0f172a;
+}
+
+.bs-holder-sub {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 11.5px;
+    color: var(--bs-muted);
+}
+
+.bs-holder-role {
+    font-weight: 600;
+    color: #0e7490;
+}
+
+/* Kaldır: gri, sade; üzerine gelince kırmızı */
+.bs-holder-remove {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    color: #94a3b8;
+    background: transparent;
+    border: 0;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.bs-holder-remove:hover:not(:disabled) {
+    color: #b91c1c;
+    background: #fef2f2;
+}
+
+.bs-holder-remove:focus-visible {
+    outline: 2px solid #0ea5e9;
+    outline-offset: 1px;
+}
+
+.bs-holder-remove .material-symbols-outlined {
+    font-size: 18px;
+}
+
+.bs-holders-empty {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 10px 12px;
+    font-size: 13px;
+    color: #b91c1c;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    border-radius: 10px;
+}
+
+.bs-tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 14px;
+    padding: 10px 20px;
+    border-top: 1px solid var(--bs-border);
+    border-bottom: 1px solid var(--bs-border);
+    background: #f8fafc;
+}
+
+.bs-tools .bs-search {
+    flex: 0 1 320px;
+}
+
+.bs-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    font-size: 12.5px;
+    color: #475569;
+    cursor: pointer;
+}
+
+.bs-count {
+    margin-left: auto;
+    font-size: 12px;
+    color: var(--bs-muted);
+}
+
+/* Sütun başlıkları: bir kez, kayarken üstte */
+.bs-cols {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 150px 150px;
+    gap: 8px;
+    padding: 8px 20px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .04em;
+    text-transform: uppercase;
+    color: #64748b;
+    background: #e9eef4;
+    border-bottom: 1px solid #d5dde7;
+}
+
+.bs-col-role {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.bs-col-role .material-symbols-outlined {
+    font-size: 15px;
+}
+
+/* Birim grup başlığı: zeminli şerit, solda seviye rengi. GM kendisi en belirgin; Genel Müdür
+   Yardımcılığı (5), Daire Başkanlığı (6), alt birimler (7+) giderek açılır */
+.bs-group-head {
+    --lv: #0891b2;
+    --lv-bg: #ecfeff;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 8px;
+    padding: 9px 20px;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #1e293b;
+    background: var(--lv-bg);
+    border-top: 1px solid var(--bs-border);
+    border-bottom: 1px solid var(--bs-border);
+    box-shadow: inset 4px 0 0 var(--lv);
+}
+
+.bs-group:first-of-type .bs-group-head {
+    margin-top: 0;
+}
+
+.bs-group-head.bs-lv-gm { --lv: #0369a1; --lv-bg: #e0f2fe; }
+.bs-group-head.bs-lv-5 { --lv: #0891b2; --lv-bg: #ecfeff; }
+.bs-group-head.bs-lv-6 { --lv: #14b8a6; --lv-bg: #f0fdfa; }
+.bs-group-head.bs-lv-7,
+.bs-group-head.bs-lv-8,
+.bs-group-head.bs-lv-9,
+.bs-group-head.bs-lv-x { --lv: #94a3b8; --lv-bg: #f8fafc; }
+
+.bs-group-head .material-symbols-outlined {
+    font-size: 18px;
+    color: var(--lv);
+}
+
+.bs-group-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+
+.bs-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 150px 150px;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 20px;
+    border-top: 1px solid #f1f5f9;
+}
+
+.bs-row:hover {
+    background: #f8fbfd;
+}
+
+.bs-row.is-holder {
+    background: #f0fdff;
+}
+
+.bs-row.is-inactive .bs-person {
+    opacity: .55;
+}
+
+.bs-person {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.bs-avatar {
+    display: inline-grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 34px;
+    height: 34px;
+    overflow: hidden;
+    border-radius: 50%;
+    background: #e2e8f0;
+}
+
+.bs-avatar.is-sm {
+    width: 28px;
+    height: 28px;
+}
+
+.bs-initials {
+    font-size: 12px;
+    font-weight: 700;
+    color: #475569;
+}
+
+.bs-person-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    line-height: 1.25;
+}
+
+.bs-person-name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 13px;
+    font-weight: 600;
+    color: #1e293b;
+}
+
+.bs-person-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 11.5px;
+    color: var(--bs-muted);
+}
+
+.bs-pasif {
+    margin-left: 4px;
+    padding: 0 6px;
+    border-radius: 6px;
+    font-size: 10.5px;
+    font-weight: 600;
+    color: #64748b;
+    background: #e2e8f0;
+}
+
+/* ---------- Rol anahtarı ---------- */
+.bs-switch {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 4px 6px;
+    font-size: 12px;
+    font-weight: 600;
+    color: #64748b;
+    background: transparent;
+    border: 0;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.bs-switch:hover:not(:disabled) {
+    background: #f1f5f9;
+}
+
+.bs-switch:focus-visible {
+    outline: 2px solid #0ea5e9;
+    outline-offset: 1px;
+}
+
+.bs-switch:disabled {
+    cursor: not-allowed;
+    opacity: .5;
+}
+
+.bs-switch-track {
+    position: relative;
+    flex-shrink: 0;
+    width: 34px;
+    height: 20px;
+    border-radius: 10px;
+    background: #cbd5e1;
+    transition: background-color .15s ease;
+}
+
+.bs-switch-knob {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.25);
+    transition: transform .15s ease;
+}
+
+.bs-switch.is-on {
+    color: #0e7490;
+}
+
+.bs-switch.is-on .bs-switch-track {
+    background: var(--bs-accent);
+}
+
+.bs-switch.is-on .bs-switch-knob {
+    transform: translateX(14px);
+}
+
+/* Geniş ekranda sütun başlığı var: satırda etiket tekrar edilmez (ekran okuyucu aria-label'ı okur) */
+.bs-switch-label {
+    display: none;
+}
+
+.bs-switch.is-pending .bs-switch-track {
+    background: repeating-linear-gradient(45deg, #94a3b8 0 6px, #cbd5e1 6px 12px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .bs-switch-track, .bs-switch-knob { transition: none; }
+}
+
+/* ---------- Boş durumlar ---------- */
+.bs-empty {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 48px 20px;
+    text-align: center;
+    font-size: 13px;
+    color: var(--bs-muted);
+}
+
+.bs-empty > .material-symbols-outlined {
+    font-size: 40px;
+    color: #cbd5e1;
+}
+
+.bs-empty.is-intro {
+    padding: 80px 20px;
+}
+
+.bs-empty-title {
+    font-size: 15px;
+    font-weight: 700;
+    color: #334155;
+}
+
+/* Açılışta sorumlusu olmayanlara hızlı geçiş */
+.bs-quick {
+    width: min(560px, 100%);
+    margin-top: 18px;
+    padding-top: 16px;
+    border-top: 1px dashed #e2e8f0;
+}
+
+.bs-quick-title {
+    margin-bottom: 8px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #b91c1c;
+}
+
+.bs-quick-list {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+}
+
+.bs-quick-item,
+.bs-quick-more {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 28px;
+    padding: 0 10px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: #334155;
+    background: #fff;
+    border: 1px solid #e2e8f0;
+    border-radius: 14px;
+    cursor: pointer;
+}
+
+.bs-quick-item .material-symbols-outlined {
+    font-size: 15px;
+    color: #94a3b8;
+}
+
+.bs-quick-item:hover {
+    color: #b91c1c;
+    border-color: #fca5a5;
+}
+
+.bs-quick-more {
+    color: #b91c1c;
+    border-style: dashed;
+}
+
+.bs-back {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 12px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #0369a1;
+    text-decoration: none;
+}
+
+.bs-back .material-symbols-outlined {
+    font-size: 18px;
+}
+
+/* ---------- Dar ekran ---------- */
+@media (max-width: 992px) {
+    .bs-layout {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .bs-gms {
+        position: static;
+        max-height: 320px;
+    }
+
+    .bs-row {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    /* Sütun başlığı yok: anahtarın yanında etiket görünür */
+    .bs-cols {
+        display: none;
+    }
+
+    .bs-switch-label {
+        display: inline;
+    }
+
+    .bs-summary {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+/* ---------- Koyu tema: yeni parçalar ---------- */
+[data-theme="dark"] .bs-stat {
+    background: var(--card-bg);
+    box-shadow: none;
+}
+
+[data-theme="dark"] .bs-stat-value {
+    color: #e2e8f0;
+}
+
+[data-theme="dark"] .bs-stat-icon {
+    color: #67e8f9;
+    background: rgba(8, 145, 178, 0.2);
+}
+
+[data-theme="dark"] .bs-stat.is-danger .bs-stat-icon {
+    color: #fca5a5;
+    background: rgba(239, 68, 68, 0.18);
+}
+
+[data-theme="dark"] .bs-stat.is-danger:disabled .bs-stat-icon {
+    color: #86efac;
+    background: rgba(34, 197, 94, 0.16);
+}
+
+[data-theme="dark"] .bs-stat.is-danger:not(:disabled):hover,
+[data-theme="dark"] .bs-stat.is-danger.is-on {
+    background: rgba(239, 68, 68, 0.1);
+    border-color: rgba(248, 113, 113, 0.5);
+}
+
+[data-theme="dark"] .bs-ring {
+    background: conic-gradient(#06b6d4 calc(var(--p) * 1%), #4a5568 0);
+}
+
+[data-theme="dark"] .bs-ring span {
+    color: #67e8f9;
+    background: var(--card-bg);
+}
+
+[data-theme="dark"] .bs-filter-chip {
+    color: #fecaca;
+    background: rgba(239, 68, 68, 0.16);
+    border-color: rgba(248, 113, 113, 0.4);
+}
+
+[data-theme="dark"] .bs-pane-meta .is-danger {
+    color: #fca5a5;
+}
+
+[data-theme="dark"] .bs-holder {
+    background: rgba(255, 255, 255, 0.03);
+    border-color: var(--border-color);
+    border-left-color: #06b6d4;
+}
+
+[data-theme="dark"] .bs-holder-role {
+    color: #67e8f9;
+}
+
+[data-theme="dark"] .bs-holder-remove:hover:not(:disabled) {
+    color: #fca5a5;
+    background: rgba(239, 68, 68, 0.14);
+}
+
+[data-theme="dark"] .bs-cols {
+    color: #cbd5e1;
+    background: rgba(255, 255, 255, 0.08);
+    border-bottom-color: var(--border-color);
+}
+
+[data-theme="dark"] .bs-quick {
+    border-top-color: var(--border-color);
+}
+
+[data-theme="dark"] .bs-quick-item,
+[data-theme="dark"] .bs-quick-more {
+    color: #cbd5e1;
+    background: transparent;
+    border-color: #4a5568;
+}
+
+[data-theme="dark"] .bs-quick-title,
+[data-theme="dark"] .bs-quick-more {
+    color: #fca5a5;
+}
+
+/* ---------- Koyu tema ---------- */
+[data-theme="dark"] .bs-page {
+    --bs-border: var(--border-color);
+    --bs-muted: #a0aec0;
+}
+
+[data-theme="dark"] .bs-gm {
+    color: #cbd5e1;
+}
+
+[data-theme="dark"] .bs-gm:hover,
+[data-theme="dark"] .bs-switch:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.06);
+}
+
+[data-theme="dark"] .bs-badge {
+    color: #a5f3fc;
+    background: rgba(8, 145, 178, 0.22);
+}
+
+[data-theme="dark"] .bs-badge.is-danger {
+    color: #fecaca;
+    background: rgba(239, 68, 68, 0.2);
+}
+
+
+[data-theme="dark"] .bs-holder-name,
+[data-theme="dark"] .bs-person-name,
+[data-theme="dark"] .bs-empty-title {
+    color: #e2e8f0;
+}
+
+[data-theme="dark"] .bs-switch.is-on {
+    color: #67e8f9;
+}
+
+[data-theme="dark"] .bs-holders-empty {
+    color: #fecaca;
+    background: rgba(239, 68, 68, 0.1);
+    border-color: rgba(248, 113, 113, 0.35);
+}
+
+[data-theme="dark"] .bs-tools {
+    background: rgba(255, 255, 255, 0.03);
+}
+
+[data-theme="dark"] .bs-check,
+[data-theme="dark"] .bs-group-head {
+    color: #e2e8f0;
+    --lv-bg: rgba(8, 145, 178, 0.14);
+}
+
+[data-theme="dark"] .bs-group-head.bs-lv-gm { --lv: #38bdf8; --lv-bg: rgba(14, 165, 233, 0.18); }
+[data-theme="dark"] .bs-group-head.bs-lv-5 { --lv: #22d3ee; --lv-bg: rgba(8, 145, 178, 0.14); }
+[data-theme="dark"] .bs-group-head.bs-lv-6 { --lv: #2dd4bf; --lv-bg: rgba(20, 184, 166, 0.12); }
+[data-theme="dark"] .bs-group-head.bs-lv-7,
+[data-theme="dark"] .bs-group-head.bs-lv-8,
+[data-theme="dark"] .bs-group-head.bs-lv-9,
+[data-theme="dark"] .bs-group-head.bs-lv-x { --lv: #a0aec0; --lv-bg: rgba(255, 255, 255, 0.05); }
+
+
+[data-theme="dark"] .bs-row {
+    border-top-color: var(--border-color);
+}
+
+[data-theme="dark"] .bs-row:hover {
+    background: rgba(255, 255, 255, 0.03);
+}
+
+[data-theme="dark"] .bs-row.is-holder {
+    background: rgba(8, 145, 178, 0.08);
+}
+
+[data-theme="dark"] .bs-avatar,
+[data-theme="dark"] .bs-pasif {
+    color: #cbd5e1;
+    background: #4a5568;
+}
+
+[data-theme="dark"] .bs-initials {
+    color: #e2e8f0;
+}
+
+[data-theme="dark"] .bs-switch-track {
+    background: #4a5568;
+}
+
+[data-theme="dark"] .bs-skel {
+    background: linear-gradient(90deg, #2d3748 0%, #4a5568 50%, #2d3748 100%);
+    background-size: 200% 100%;
+}
+
+[data-theme="dark"] .bs-back {
+    color: #7dd3fc;
+}

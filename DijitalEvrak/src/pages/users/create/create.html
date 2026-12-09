@@ -84,7 +84,9 @@
                         @for (role of assignableRoles(); track role.id) {
                             <label class="ra-row" [for]="'role-' + role.id"
                                 [class.is-on]="isRoleSelected(role.id!)"
-                                [class.is-admin]="role.label === 'Yönetici'">
+                                [class.is-admin]="role.label === 'Yönetici'"
+                                [class.is-locked]="!role.editable"
+                                [title]="role.editable ? '' : 'Bu rolü yalnızca Yönetici değiştirebilir'">
                                 <span class="ra-icon material-symbols-outlined" aria-hidden="true">{{ role.icon }}</span>
                                 <span class="ra-text">
                                     <span class="ra-name">{{ role.label }}</span>
@@ -94,7 +96,7 @@
                                 </span>
                                 <span class="form-check form-switch mb-0">
                                     <input class="form-check-input" type="checkbox" role="switch" [id]="'role-' + role.id"
-                                        [checked]="isRoleSelected(role.id!)"
+                                        [checked]="isRoleSelected(role.id!)" [disabled]="!role.editable"
                                         (change)="toggleRole(role.id!, $any($event.target).checked)">
                                 </span>
                             </label>

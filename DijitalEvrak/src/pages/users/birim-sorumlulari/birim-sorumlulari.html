@@ -1,0 +1,255 @@
+<app-generic pageTitle="Birim Sorumluları"
+  [breadcrumbs]="[{title: 'Kullanıcılar', url: 'users', icon: ''}, {title: 'Birim Sorumluları', url: 'users/birim-sorumlulari', icon: ''}]" />
+
+<div class="st-page bs-page">
+
+<!-- Özet: kapsama durumu tek bakışta -->
+<section class="bs-summary" aria-label="Özet">
+  <div class="bs-stat is-main">
+    <div class="bs-ring" [style.--p]="coveragePercent()" role="img"
+      [attr.aria-label]="'Genel müdürlüklerin yüzde ' + coveragePercent() + ' kadarında sorumlu var'">
+      <span>{{ countsLoading() ? '…' : '%' + coveragePercent() }}</span>
+    </div>
+    <div>
+      <div class="bs-stat-label">Sorumlu atanmış genel müdürlük</div>
+      <div class="bs-stat-value">{{ coveredCount() }} <span class="bs-stat-of">/ {{ gms().length }}</span></div>
+    </div>
+  </div>
+  <button type="button" class="bs-stat is-danger" [class.is-on]="onlyMissing()" [disabled]="!missingCount()"
+    (click)="onlyMissing.set(!onlyMissing())" [attr.aria-pressed]="onlyMissing()">
+    <span class="bs-stat-icon"><span class="material-symbols-outlined">person_off</span></span>
+    <div>
+      <div class="bs-stat-label">Sorumlusu olmayan</div>
+      <div class="bs-stat-value">{{ missingCount() }}</div>
+    </div>
+  </button>
+  <div class="bs-stat">
+    <span class="bs-stat-icon"><span class="material-symbols-outlined">badge</span></span>
+    <div>
+      <div class="bs-stat-label">Birim Evrak Sorumlusu</div>
+      <div class="bs-stat-value">{{ totalBes() }}</div>
+    </div>
+  </div>
+  <div class="bs-stat">
+    <span class="bs-stat-icon"><span class="material-symbols-outlined">supervisor_account</span></span>
+    <div>
+      <div class="bs-stat-label">Birim Yöneticisi</div>
+      <div class="bs-stat-value">{{ totalBy() }}</div>
+    </div>
+  </div>
+</section>
+
+<div class="bs-layout">
+  <!-- Sol: genel müdürlükler; sorumlusu olmayanlar işaretli -->
+  <section class="st-card bs-gms" aria-label="Genel müdürlükler">
+    <div class="bs-gms-head">
+      <span class="bs-search">
+        <span class="material-symbols-outlined" aria-hidden="true">search</span>
+        <input type="search" class="form-control" placeholder="Genel müdürlük ara" aria-label="Genel müdürlük ara"
+          autocomplete="off" [value]="gmSearch()" (input)="gmSearch.set($any($event.target).value)">
+      </span>
+      @if (onlyMissing()) {
+        <button type="button" class="bs-filter-chip" (click)="onlyMissing.set(false)">
+          Yalnızca sorumlusu olmayanlar
+          <span class="material-symbols-outlined" aria-hidden="true">close</span>
+        </button>
+      }
+    </div>
+
+    <div class="bs-gm-list">
+      @if (departmentsResult.isLoading() && !gms().length) {
+        @for (i of [1, 2, 3, 4, 5, 6]; track i) { <div class="bs-skel"></div> }
+      } @else {
+        @for (g of visibleGms(); track g.dept.id) {
+          <button type="button" class="bs-gm" [class.is-selected]="g.dept.id === selectedGmId()"
+            [class.is-missing]="!g.bes && !countsLoading()" [attr.aria-current]="g.dept.id === selectedGmId() ? 'true' : null"
+            (click)="selectGm(g.dept.id)">
+            <!-- Kısa ad üstte, tam ad altta: kısaltmayı bilmeyen de bulur -->
+            <span class="bs-gm-text">
+              <span class="bs-gm-name">{{ g.dept.shortName || g.dept.name }}</span>
+              @if (g.dept.shortName) { <span class="bs-gm-full" [title]="g.dept.name">{{ g.dept.name }}</span> }
+            </span>
+            @if (countsLoading()) {
+              <span class="bs-badge is-muted">…</span>
+            } @else if (g.bes) {
+              <span class="bs-badge" [title]="g.bes + ' Birim Evrak Sorumlusu' + (g.by ? ', ' + g.by + ' Birim Yöneticisi' : '')">
+                <span class="material-symbols-outlined" aria-hidden="true">badge</span>{{ g.bes }}
+              </span>
+            } @else {
+              <span class="bs-badge is-danger" title="Birim Evrak Sorumlusu atanmamış">Yok</span>
+            }
+          </button>
+        } @empty {
+          <div class="bs-empty-small">Eşleşen genel müdürlük yok.</div>
+        }
+      }
+    </div>
+  </section>
+
+  <!-- Sağ: seçilen genel müdürlüğün personeli -->
+  <section class="st-card bs-pane" aria-live="polite">
+    @if (selectedGm(); as gm) {
+      <div class="st-card-head bs-pane-head">
+        <span class="st-card-icon"><span class="material-symbols-outlined">account_balance</span></span>
+        <div class="bs-pane-title">
+          <h4 class="st-card-title">{{ gm.dept.name }}</h4>
+          <!-- Düz metin: kutu içinde kutu olmasın -->
+          <div class="bs-pane-meta">
+            {{ activePeopleCount() }} aktif personel
+            · <span [class.is-danger]="!gm.bes">{{ gm.bes }} sorumlu</span>
+            @if (gm.by) { · {{ gm.by }} yönetici }
+          </div>
+        </div>
+      </div>
+
+      <!-- Mevcut sorumlular: tek bakışta kim atanmış; rol buradan da kaldırılabilir -->
+      <div class="bs-holders">
+        @for (p of holders(); track p.user.id) {
+          <!-- Tek seviye: avatar, ad, altında rol (renkli düz metin) ve birim; sağda kaldırma -->
+          @for (role of unitRoles; track role.key) {
+            @if (p.has[role.key]) {
+              <div class="bs-holder">
+                <span class="bs-avatar is-sm" aria-hidden="true">
+                  <app-user-photo [user]="p.user"><span class="bs-initials">{{ initials(p.user) }}</span></app-user-photo>
+                </span>
+                <span class="bs-holder-text">
+                  <span class="bs-holder-name">{{ p.user.name }} {{ p.user.surname }}</span>
+                  <span class="bs-holder-sub">
+                    <span class="bs-holder-role">{{ role.name }}</span>
+                    <span [title]="p.user.departmentName">· {{ p.user.departmentShortName || p.user.departmentName }}</span>
+                  </span>
+                </span>
+                @if (canAssign) {
+                  <button type="button" class="bs-holder-remove" [disabled]="isPending(p, role.key)"
+                    [attr.aria-label]="role.name + ' rolünü kaldır: ' + p.user.name + ' ' + p.user.surname"
+                    title="Rolü kaldır" (click)="toggle(p, role.key)">
+                    <span class="material-symbols-outlined" aria-hidden="true">close</span>
+                  </button>
+                }
+              </div>
+            }
+          }
+        } @empty {
+          @if (!peopleResult.isLoading()) {
+            <div class="bs-holders-empty">
+              <span class="material-symbols-outlined" aria-hidden="true">person_off</span>
+              Bu genel müdürlüğe henüz sorumlu atanmamış. Aşağıdan personel seçerek atayın.
+            </div>
+          }
+        }
+      </div>
+
+      <div class="bs-tools">
+        <span class="bs-search">
+          <span class="material-symbols-outlined" aria-hidden="true">search</span>
+          <input type="search" class="form-control" placeholder="Ad, unvan ya da birim" aria-label="Personel ara"
+            autocomplete="off" [value]="peopleSearch()" (input)="peopleSearch.set($any($event.target).value)">
+        </span>
+        <label class="bs-check">
+          <input type="checkbox" [checked]="showInactive()" (change)="showInactive.set($any($event.target).checked)">
+          Pasif personeli göster
+        </label>
+        <span class="bs-count">{{ visiblePeopleCount() }} kişi</span>
+      </div>
+
+      @if (peopleResult.isLoading() && !groups().length) {
+        <div class="bs-empty"><div class="spinner-border text-primary" role="status"></div></div>
+      } @else if (peopleResult.error()) {
+        <div class="bs-empty">
+          <span class="material-symbols-outlined">cloud_off</span>
+          Personel alınamadı.
+          <button type="button" class="btn btn-sm btn-outline-secondary" (click)="peopleResult.reload()">Yeniden dene</button>
+        </div>
+      } @else {
+        <div class="bs-groups">
+          <!-- Sütun başlıkları bir kez, listeyle birlikte kayarken üstte kalır; satırlarda yalnızca anahtar -->
+          @if (groups().length) {
+            <div class="bs-cols" aria-hidden="true">
+              <span>Personel</span>
+              @for (role of unitRoles; track role.key) {
+                <span class="bs-col-role"><span class="material-symbols-outlined">{{ role.icon }}</span>{{ role.short }}</span>
+              }
+            </div>
+          }
+          @for (group of groups(); track group.name) {
+            <div class="bs-group">
+              <!-- Zemin seviyeye göre: GM kendisi en koyu, GMY / Daire Başkanlığı / alt birim giderek açık -->
+              <div class="bs-group-head" [class]="'bs-lv-' + (group.dept?.id === gm.dept.id ? 'gm' : (group.dept?.level ?? 'x'))">
+                <span class="material-symbols-outlined" aria-hidden="true">{{ group.dept?.id === gm.dept.id ? 'account_balance' : 'apartment' }}</span>
+                <span class="bs-group-name">{{ group.name }}</span>
+              </div>
+
+              <div class="bs-rows" role="table" [attr.aria-label]="group.name">
+                @for (p of group.people; track p.user.id) {
+                  <div class="bs-row" role="row" [class.is-holder]="p.has.bes || p.has.by" [class.is-inactive]="!p.user.isActive">
+                    <span class="bs-person" role="cell">
+                      <span class="bs-avatar" aria-hidden="true">
+                        <app-user-photo [user]="p.user"><span class="bs-initials">{{ initials(p.user) }}</span></app-user-photo>
+                      </span>
+                      <span class="bs-person-text">
+                        <span class="bs-person-name" [title]="p.user.userName">
+                          {{ p.user.name }} {{ p.user.surname }}
+                          @if (!p.user.isActive) { <span class="bs-pasif">Pasif</span> }
+                        </span>
+                        @if (p.user.titleName) { <span class="bs-person-title">{{ p.user.titleName }}</span> }
+                      </span>
+                    </span>
+
+                    @for (role of unitRoles; track role.key) {
+                      @let on = p.has[role.key];
+                      <span class="bs-role-cell" role="cell">
+                        <button type="button" class="bs-switch" role="switch" [attr.aria-checked]="on"
+                          [class.is-on]="on" [class.is-pending]="isPending(p, role.key)"
+                          [disabled]="!canAssign || isPending(p, role.key) || (!on && !p.user.isActive)"
+                          [attr.aria-label]="role.name + ': ' + p.user.name + ' ' + p.user.surname"
+                          [title]="!p.user.isActive && !on ? 'Pasif personele rol atanamaz' : role.name"
+                          (click)="toggle(p, role.key)">
+                          <span class="bs-switch-track"><span class="bs-switch-knob"></span></span>
+                          <!-- Dar ekranda sütun başlığı gizli; etiket yalnızca orada görünür -->
+                          <span class="bs-switch-label">{{ role.short }}</span>
+                        </button>
+                      </span>
+                    }
+                  </div>
+                }
+              </div>
+            </div>
+          } @empty {
+            <div class="bs-empty">
+              <span class="material-symbols-outlined">search_off</span>
+              {{ peopleSearch().trim() ? 'Aramaya uyan personel yok.' : 'Bu genel müdürlükte personel bulunamadı.' }}
+            </div>
+          }
+        </div>
+      }
+    } @else {
+      <div class="bs-empty is-intro">
+        <span class="material-symbols-outlined">account_balance</span>
+        <div class="bs-empty-title">Genel müdürlük seçin</div>
+        <div>Soldan bir genel müdürlük seçin; personeli listelenir ve sorumlu atanabilir.</div>
+        <!-- Açılışta boş kalmasın: işi en çok bekleyenler (sorumlusu olmayanlar) tek tıkla -->
+        @if (missingPreview().length && !countsLoading()) {
+          <div class="bs-quick">
+            <div class="bs-quick-title">Sorumlusu olmayanlar</div>
+            <div class="bs-quick-list">
+              @for (g of missingPreview(); track g.dept.id) {
+                <button type="button" class="bs-quick-item" [title]="g.dept.name" (click)="selectGm(g.dept.id)">
+                  {{ g.dept.shortName || g.dept.name }}
+                  <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+                </button>
+              }
+              @if (missingCount() > missingPreview().length) {
+                <button type="button" class="bs-quick-more" (click)="onlyMissing.set(true)">+{{ missingCount() - missingPreview().length }} daha</button>
+              }
+            </div>
+          </div>
+        }
+      </div>
+    }
+  </section>
+</div>
+
+<a class="bs-back" routerLink="/users">
+  <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>Kullanıcı Listesi
+</a>
+</div>

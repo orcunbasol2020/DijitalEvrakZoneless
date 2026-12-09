@@ -49,6 +49,12 @@
     border-color: rgba(3, 105, 161, 0.45);
 }
 
+/* Oturumdaki kullanıcının değiştiremediği rol (Gelen Evrak için birim rolleri dışındakiler) */
+.ra-row.is-locked {
+    opacity: .6;
+    cursor: not-allowed;
+}
+
 .ra-icon {
     flex: none;
     display: inline-flex;
