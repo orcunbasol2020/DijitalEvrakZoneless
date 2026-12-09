@@ -99,6 +99,21 @@
             · <span [class.is-danger]="!gm.bes">{{ gm.bes }} sorumlu</span>
             @if (gm.by) { · {{ gm.by }} yönetici }
           </div>
+          <!-- Yayında otomatik zimmet: kime gideceği tek satırda (uç yoksa gösterilmez) -->
+          @if (autoAllocationAvailable() && gm.bes) {
+            <div class="bs-auto-line">
+              <span class="material-symbols-outlined" aria-hidden="true">star</span>
+              @if (selectedOfficer(); as o) {
+                @if (o.isValid) {
+                  Otomatik zimmet: <strong>{{ o.userFullName }}</strong>
+                } @else {
+                  <span class="is-warn">Otomatik zimmet kişisi ({{ o.userFullName }}) artık sorumlu değil; evrak en az zimmetli sorumluya gider.</span>
+                }
+              } @else {
+                Otomatik zimmet kişisi seçilmedi; evrak en az zimmetli sorumluya gider. Seçmek için sorumlunun yıldızına basın.
+              }
+            </div>
+          }
         </div>
       </div>
 
@@ -108,7 +123,7 @@
           <!-- Tek seviye: avatar, ad, altında rol (renkli düz metin) ve birim; sağda kaldırma -->
           @for (role of unitRoles; track role.key) {
             @if (p.has[role.key]) {
-              <div class="bs-holder">
+              <div class="bs-holder" [class.is-auto]="role.key === 'bes' && isAutoOfficer(p)">
                 <span class="bs-avatar is-sm" aria-hidden="true">
                   <app-user-photo [user]="p.user"><span class="bs-initials">{{ initials(p.user) }}</span></app-user-photo>
                 </span>
@@ -119,6 +134,17 @@
                     <span [title]="p.user.departmentName">· {{ p.user.departmentShortName || p.user.departmentName }}</span>
                   </span>
                 </span>
+                <!-- Yalnızca Evrak Sorumlusu otomatik zimmet kişisi olabilir -->
+                @if (role.key === 'bes' && autoAllocationAvailable() && canAssign) {
+                  @let auto = isAutoOfficer(p);
+                  <button type="button" class="bs-holder-star" [class.is-on]="auto" [disabled]="officerPending()"
+                    [attr.aria-pressed]="auto"
+                    [attr.aria-label]="(auto ? 'Otomatik zimmet kişisinden çıkar: ' : 'Otomatik zimmet kişisi yap: ') + p.user.name + ' ' + p.user.surname"
+                    [title]="auto ? 'Otomatik zimmet kişisi (kaldırmak için tıklayın)' : 'Yayınlanan evrak buna otomatik zimmetlensin'"
+                    (click)="toggleAutoOfficer(p)">
+                    <span class="material-symbols-outlined" aria-hidden="true">star</span>
+                  </button>
+                }
                 @if (canAssign) {
                   <button type="button" class="bs-holder-remove" [disabled]="isPending(p, role.key)"
                     [attr.aria-label]="role.name + ' rolünü kaldır: ' + p.user.name + ' ' + p.user.surname"

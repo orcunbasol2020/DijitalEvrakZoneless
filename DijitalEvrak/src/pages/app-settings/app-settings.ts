@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, HostListener, ViewEncapsulation, computed, inject, signal } from '@angular/core';
-import { HttpErrorResponse } from '@angular/common/http';
+import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { from, of } from 'rxjs';
 import { catchError, concatMap, map, toArray } from 'rxjs/operators';
@@ -9,6 +9,10 @@ import { AppSettingModel, AppSettingsService, SESSION_TIMEOUT_KEY } from '../../
 import { AtlasDocumentNumberService, AtlasNumberStock, atlasErrorMessage } from '../../services/atlas-document-number';
 import { ATLAS_LIVE_CONFIRM, ATLAS_TEST_MODE_KEY, AtlasTransferService, AtlasTransferStats } from '../../services/atlas-transfer';
 import { Common } from '../../services/common';
+import { AutoAllocationCoverageModel, AutoAllocationService } from '../../services/auto-allocation';
+
+/** Yayında otomatik zimmet anahtarı; altında sorumlusu olmayan genel müdürlük uyarısı gösterilir */
+const AUTO_ALLOCATE_KEY = 'AutoAllocateOnPublish';
 
 type FieldKind = 'text' | 'email' | 'url' | 'textarea' | 'bool' | 'int' | 'choice';
 
@@ -119,6 +123,12 @@ const DEFS: SettingDef[] = [
   },
   { key: 'ScanImportIntervalSeconds', group: 'scan', label: 'Kontrol aralığı', kind: 'int', min: 10, unit: 'sn' },
 
+  {
+    key: AUTO_ALLOCATE_KEY, group: 'zimmet', label: 'Yayında otomatik zimmet', kind: 'bool',
+    hint: 'Yayınlanan evrak birincil Gereği biriminin Birim Evrak Sorumlusuna zimmetlensin',
+    note: 'Kişi, Kullanıcılar → Birim Sorumluları ekranında genel müdürlük için seçilen otomatik zimmet kişisidir; '
+      + 'seçilmemişse sorumlulardan aktif zimmeti en az olana gider. Kapatınca yayından sonra evrak kaydı yapanda kalır.',
+  },
   { key: 'ZimmetApprovalRequired', group: 'zimmet', label: 'Alıcı onayı gereksin', kind: 'bool', hint: 'Kurum içi devir / teslimde alıcının onayı gereksin mi' },
   { key: 'ZimmetReminderEnabled', group: 'zimmet', label: 'Hatırlatmalar', kind: 'bool' },
   { key: 'ZimmetReminderIntervalHours', group: 'zimmet', label: 'Hatırlatma aralığı', kind: 'int', min: 1, unit: 'saat' },
@@ -248,6 +258,19 @@ export default class AppSettings {
   readonly #transfer = inject(AtlasTransferService);
   readonly #common = inject(Common);
   readonly #toast = inject(FlexiToastService);
+
+  // ---- Yayında otomatik zimmet: sorumlusu olmayan genel müdürlükler (uç yoksa uyarı çıkmaz) ----
+  readonly autoAllocateKey = AUTO_ALLOCATE_KEY;
+  readonly #autoAllocation = inject(AutoAllocationService);
+  readonly coverageResult = httpResource<AutoAllocationCoverageModel[]>(() => this.#autoAllocation.coverageUrl);
+  readonly coverageMissing = computed(() =>
+    this.coverageResult.hasValue() ? (this.coverageResult.value() ?? []).filter(c => c.officerCount === 0) : []);
+  /** Uyarıda ilk birkaç GM'nin kısa adı; fazlası "+n" */
+  readonly coverageMissingNames = computed(() => {
+    const list = this.coverageMissing();
+    const names = list.slice(0, 6).map(c => c.departmentShortName || c.departmentName);
+    return names.join(', ') + (list.length > 6 ? ` +${list.length - 6}` : '');
+  });
 
   readonly loading = signal(true);
   readonly failed = signal(false);

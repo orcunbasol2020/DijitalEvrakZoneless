@@ -124,8 +124,14 @@ export class NotificationService {
       case NotificationTypeEnum.YerindeTeslimAlindi:
         this.router.navigate(['/zimmetlerim']);
         break;
+      case NotificationTypeEnum.ZimmetAtandi:
+        // Otomatik zimmet: sorumlu fiziki evrakı teslim alacak → Birim Gelen Evrakları, teslim bekleyenler
+        this.router.navigate(['/incomingDepartmentDocument'], { queryParams: { filtre: 'teslim-bekleyen' } });
+        break;
+      case NotificationTypeEnum.OtomatikZimmetYapilamadi:
       case NotificationTypeEnum.AtlasAktarimHatasi:
         // Evrak Evrak Kayıt'ta açılır; nedeni Hata Detayı sekmesinde. Evrak bilinmiyorsa hatalı listesi.
+        // Otomatik zimmet yapılamayan evrak da (yayınlayanın zimmetinde kaldı) Evrak Kayıt'ta açılır.
         if (notification.incomingDocumentId) {
           this.incomingDocuments.setSelectedIncomingDocument(notification.incomingDocumentId);
           this.incomingDocuments.setIncomingDocumentUpdateType('1');

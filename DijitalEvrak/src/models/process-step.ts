@@ -17,7 +17,8 @@ export interface ProcessStep {
 // İşlem türüne göre zaman çizelgesi düğümünün ikonu ve rengi.
 // 1 Ön Kayıt, 6 Zimmet, 7 Teslim, 8 OCR, 9 Birim Arşivi, 17 Şerhli Kabul,
 // 19 Atlas Aktarımı Hatalı, 20 Ek Yükleme, 21 Ek Silme, 22 Evrak Biriminde Yerinde Teslim Alındı,
-// 23 Ön Kayıt Silindi, 24 Evrak Silindi (yönetici, yayınlanmamış evrak); diğerleri varsayılan. Adlar backend'den (transactionTypeName) gelir.
+// 23 Ön Kayıt Silindi, 24 Evrak Silindi (yönetici, yayınlanmamış evrak), 25 Otomatik Zimmet Yapılamadı (birimde
+// Birim Evrak Sorumlusu yok); diğerleri varsayılan. Adlar backend'den (transactionTypeName) gelir.
 const TYPE_STYLE: Record<number, { icon: string; tone: ProcessTone }> = {
   1: { icon: 'app_registration', tone: 'info' },
   6: { icon: 'contract_edit', tone: 'info' },
@@ -31,6 +32,7 @@ const TYPE_STYLE: Record<number, { icon: string; tone: ProcessTone }> = {
   22: { icon: 'how_to_reg', tone: 'success' },
   23: { icon: 'delete', tone: 'danger' },
   24: { icon: 'delete_forever', tone: 'danger' },
+  25: { icon: 'person_off', tone: 'warning' },
 };
 
 // Kilometre taşları hem bilinen tür numarasından hem de backend'in gönderdiği işlem
@@ -60,6 +62,8 @@ const MILESTONE_STYLE: Record<ProcessMilestone, { icon: string; tone: ProcessTon
 
 const ZIMMET_TYPE = 6;
 const UPDATED_TYPE = 3;
+/** Otomatik zimmet denendi ama yapılamadı: zimmet gibi yayınlamanın alt adımı olarak çizilir */
+const AUTO_ZIMMET_FAILED_TYPE = 25;
 
 // Yayınlamanın hemen ardından bu süre içinde oluşan zimmet, yayınlama ile birlikte
 // otomatik açılmış sayılır ve ayrı bir adım yerine yayınlamanın alt adımı olarak çizilir.
@@ -98,6 +102,8 @@ export function processPersonLabel(t: DocumentTransactionModel): string {
   if (type === 20) return 'Yükleyen';
   if (type === 21) return 'Silen';
   if (type === 22) return 'Teslim Alan';
+  // Kullanıcı alanı: zimmetin kaldığı kişi (mevcut zimmet sahibi)
+  if (type === AUTO_ZIMMET_FAILED_TYPE) return 'Zimmet Sahibi';
   return 'Kullanıcı';
 }
 
@@ -125,7 +131,7 @@ export function buildProcessSteps(list: DocumentTransactionModel[]): ProcessStep
 }
 
 function isAutoZimmetOf(step: ProcessStep, t: DocumentTransactionModel): boolean {
-  if (t.transactionType !== ZIMMET_TYPE) return false;
+  if (t.transactionType !== ZIMMET_TYPE && t.transactionType !== AUTO_ZIMMET_FAILED_TYPE) return false;
   if (processMilestoneKind(step.t) !== 'publish') return false;
   // Yayınlama adımının altında zaten bir zimmet varsa ikinci zimmet ayrı adım olur.
   if (step.children.length) return false;

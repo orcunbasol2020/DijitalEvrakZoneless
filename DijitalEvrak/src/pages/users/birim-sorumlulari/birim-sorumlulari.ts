@@ -11,6 +11,7 @@ import { compareDepartments, DepartmentModel } from '../../../services/departmen
 import { UserService } from '../../../services/user';
 import { UserRoleService } from '../../../services/user-role';
 import { incomingErrorMessage } from '../../../services/incomingdocument';
+import { AutoAllocationOfficerModel, AutoAllocationService } from '../../../services/auto-allocation';
 import { normalizeRoleName, RoleService } from '../../../services/role-service';
 import { getUserInitials } from '../../../services/user-avatar';
 import { DepartmentId } from '../../../models/ids';
@@ -128,7 +129,8 @@ export default class BirimSorumlulari {
   });
 
   readonly gmSearch = signal('');
-  readonly onlyMissing = signal(false);
+  /** ?eksik=1 ile açılınca (ör. Uygulama Ayarları'ndaki otomatik zimmet uyarısından) yalnızca sorumlusu olmayanlar */
+  readonly onlyMissing = signal(this.#route.snapshot.queryParamMap.get('eksik') === '1');
 
   readonly gms = computed<GmRow[]>(() => {
     const counts = this.#countsByGm();
@@ -229,9 +231,13 @@ export default class BirimSorumlulari {
     if (adding && !p.user.isActive) return;
     const who = `${p.user.name} ${p.user.surname}`;
     const gm = this.selectedGm()?.dept.name ?? 'genel müdürlük';
+    // Son Evrak Sorumlusu kaldırılıyorsa: bu GM'ye yayınlanan evrak artık otomatik zimmetlenemez
+    const lastOfficer = !adding && key === 'bes'
+      && !this.holders().some(h => h.has.bes && h.user.id !== userId);
     const text = adding
       ? `${who}, ${gm} için ${role.name} yapılsın mı? Kişinin oturumu kapanır, yeniden giriş yapması gerekir.`
-      : `${who} kişisinin ${role.name} rolü kaldırılsın mı? Kişinin oturumu kapanır.`;
+      : `${who} kişisinin ${role.name} rolü kaldırılsın mı? Kişinin oturumu kapanır.`
+        + (lastOfficer ? ` DİKKAT: ${gm} için başka Birim Evrak Sorumlusu kalmayacak; bu genel müdürlüğe yayınlanan evrak otomatik zimmetlenemez.` : '');
 
     this.#toast.showSwal(adding ? role.name + ' Ata' : 'Rolü Kaldır', text, adding ? 'Ata' : 'Kaldır', () => {
       const token = `${userId}:${key}`;
@@ -266,9 +272,52 @@ export default class BirimSorumlulari {
   }
 
   #reload(): void {
+    this.officersResult.reload();
     this.peopleResult.reload();
     this.besHolders.reload();
     this.byHolders.reload();
+  }
+
+  // ---- Yayında otomatik zimmet kişisi (GM başına bir Birim Evrak Sorumlusu) ----
+  // Uç yoksa (backend çıkmadan, 404) bölüm hiç görünmez.
+  readonly #autoAllocation = inject(AutoAllocationService);
+  readonly officersResult = httpResource<AutoAllocationOfficerModel[]>(() => this.#autoAllocation.listUrl);
+  readonly autoAllocationAvailable = computed(() => this.officersResult.hasValue());
+  /** Seçili GM'nin otomatik zimmet kişisi */
+  readonly selectedOfficer = computed(() => {
+    const gm = this.selectedGmId();
+    return (this.officersResult.value() ?? []).find(o => o.departmentId === gm) ?? null;
+  });
+  readonly officerPending = signal(false);
+
+  isAutoOfficer(p: PersonRow): boolean {
+    const o = this.selectedOfficer();
+    return !!o && o.userId === p.user.id;
+  }
+
+  /** Yıldız: seçili değilse bu kişiyi otomatik zimmet kişisi yap, seçiliyse kaldır */
+  toggleAutoOfficer(p: PersonRow): void {
+    const gm = this.selectedGmId();
+    const userId = p.user.id;
+    if (!this.canAssign || gm == null || !userId || this.officerPending()) return;
+    const clearing = this.isAutoOfficer(p);
+    const who = `${p.user.name} ${p.user.surname}`;
+    this.officerPending.set(true);
+    const request = clearing ? this.#autoAllocation.clear(gm) : this.#autoAllocation.set(gm, userId);
+    request.subscribe({
+      next: res => {
+        this.officerPending.set(false);
+        this.#toast.showToast('Başarılı', res?.message || (clearing
+          ? 'Otomatik zimmet kişisi kaldırıldı.'
+          : `${who} otomatik zimmet kişisi yapıldı.`), 'success');
+        this.officersResult.reload();
+      },
+      error: (err: HttpErrorResponse) => {
+        this.officerPending.set(false);
+        this.#toast.showToast('Hata', incomingErrorMessage(err, err?.status === 403
+          ? 'Bu işlem için yetkiniz yok' : 'Otomatik zimmet kişisi kaydedilemedi'), 'error');
+      }
+    });
   }
 
   /** Birim düzeltme penceresi açık olan kişi; birim değişince liste ve sayılar yenilenir */

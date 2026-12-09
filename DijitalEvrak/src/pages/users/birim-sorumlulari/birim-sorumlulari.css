@@ -378,6 +378,95 @@ button.bs-stat:disabled {
     color: #0e7490;
 }
 
+/* Otomatik zimmet kişisi: kartta dolu sarı yıldız ve sarı sol şerit */
+.bs-holder.is-auto {
+    border-left-color: #f59e0b;
+    background: #fffdf5;
+}
+
+.bs-holder-star {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    color: #cbd5e1;
+    background: transparent;
+    border: 0;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.bs-holder-star .material-symbols-outlined {
+    font-size: 20px;
+}
+
+.bs-holder-star:hover:not(:disabled) {
+    color: #f59e0b;
+    background: #fffbeb;
+}
+
+.bs-holder-star.is-on {
+    color: #f59e0b;
+}
+
+.bs-holder-star.is-on .material-symbols-outlined {
+    font-variation-settings: 'FILL' 1;
+}
+
+.bs-holder-star:focus-visible {
+    outline: 2px solid #0ea5e9;
+    outline-offset: 1px;
+}
+
+/* Başlıkta: otomatik zimmet kime gidiyor */
+.bs-auto-line {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    margin-top: 4px;
+    font-size: 12.5px;
+    color: var(--bs-muted);
+}
+
+.bs-auto-line strong {
+    color: #0f172a;
+}
+
+.bs-auto-line .material-symbols-outlined {
+    font-size: 16px;
+    color: #f59e0b;
+    font-variation-settings: 'FILL' 1;
+}
+
+.bs-auto-line .is-warn {
+    color: #b45309;
+}
+
+[data-theme="dark"] .bs-holder.is-auto {
+    background: rgba(245, 158, 11, 0.08);
+    border-left-color: #fbbf24;
+}
+
+[data-theme="dark"] .bs-holder-star {
+    color: #4a5568;
+}
+
+[data-theme="dark"] .bs-holder-star.is-on,
+[data-theme="dark"] .bs-holder-star:hover:not(:disabled) {
+    color: #fbbf24;
+    background: rgba(245, 158, 11, 0.12);
+}
+
+[data-theme="dark"] .bs-auto-line strong {
+    color: #e2e8f0;
+}
+
+[data-theme="dark"] .bs-auto-line .is-warn {
+    color: #fcd34d;
+}
+
 /* Kaldır: gri, sade; üzerine gelince kırmızı */
 .bs-holder-remove {
     display: grid;
