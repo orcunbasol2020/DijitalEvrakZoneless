@@ -89,6 +89,14 @@ export class ScannedDocumentService {
     );
   }
 
+  // Yönetici: yanlış taranan, evraka bağlanmayacak belgeyi nedeniyle arşive kaldırır (silinmez, arşive taşınır).
+  // Hata mesajı ekranda backend metniyle gösterildiği için genel hata toast'ı atlanır.
+  // Bkz. backend degisiklik_notlari/kayit_bekleyen_arsive_kaldirma.md
+  archiveScanPoolFile(body: { source: string; fileName: string; reason: ScanArchiveReason; note: string | null }) {
+    return this.httpService.post<{ message?: string }>(`${this.baseUrl}ArchiveScanPoolFile`, body,
+      { context: new HttpContext().set(SKIP_ERROR_TOAST, true) });
+  }
+
   // Belgeyi havuzdan alıp evrak numarasına bağlar. Hata mesajları ekranda backend'den gelen
   // metinle gösterildiği için genel hata toast'ı atlanır.
   transferScannedDocument(source: string, fileName: string, documentNumber: string, userId: string) {
@@ -99,6 +107,9 @@ export class ScannedDocumentService {
     );
   }
 }
+
+/** Kayıt bekleyen belgeyi arşive kaldırma nedeni; backend'de ScannedDocuments.ArchiveReason */
+export type ScanArchiveReason = 'WrongScan' | 'Duplicate' | 'BlankOrUnreadable' | 'Other';
 
 /** ImportFromScanApi / RunScanCleanup cevabı; message kullanıcıya olduğu gibi gösterilebilir */
 export interface ScanJobResult {
