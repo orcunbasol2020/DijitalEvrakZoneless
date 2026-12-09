@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal, ViewEncapsulation } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, signal, viewChild, ViewEncapsulation } from '@angular/core';
 import { httpResource, HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FlexiToastService } from 'flexi-toast';
@@ -14,7 +14,7 @@ import { incomingErrorMessage } from '../../../services/incomingdocument';
 import { AutoAllocationOfficerModel, AutoAllocationService } from '../../../services/auto-allocation';
 import { normalizeRoleName, RoleService } from '../../../services/role-service';
 import { getUserInitials } from '../../../services/user-avatar';
-import { DepartmentId } from '../../../models/ids';
+import { DepartmentId, sameId } from '../../../models/ids';
 import { RoleModel } from '../role/role';
 import { UserModel } from '../users';
 
@@ -38,6 +38,19 @@ interface PersonRow {
   user: UserModel;
   /** Kişinin birim rolleri (rol anahtarına göre) */
   has: Record<UnitRoleKey, boolean>;
+}
+
+/** Rol atama / kaldırma onay penceresinin içeriği */
+interface RoleConfirm {
+  person: PersonRow;
+  key: UnitRoleKey;
+  roleName: string;
+  roleIcon: string;
+  adding: boolean;
+  gmName: string;
+  becomesAutoOfficer: boolean;
+  wasAutoOfficer: boolean;
+  lastOfficer: boolean;
 }
 
 interface UnitGroup {
@@ -229,17 +242,50 @@ export default class BirimSorumlulari {
     const role = UNIT_ROLES.find(r => r.key === key)!;
     const adding = !p.has[key];
     if (adding && !p.user.isActive) return;
-    const who = `${p.user.name} ${p.user.surname}`;
     const gm = this.selectedGm()?.dept.name ?? 'genel müdürlük';
-    // Son Evrak Sorumlusu kaldırılıyorsa: bu GM'ye yayınlanan evrak artık otomatik zimmetlenemez
-    const lastOfficer = !adding && key === 'bes'
-      && !this.holders().some(h => h.has.bes && h.user.id !== userId);
-    const text = adding
-      ? `${who}, ${gm} için ${role.name} yapılsın mı? Kişinin oturumu kapanır, yeniden giriş yapması gerekir.`
-      : `${who} kişisinin ${role.name} rolü kaldırılsın mı? Kişinin oturumu kapanır.`
-        + (lastOfficer ? ` DİKKAT: ${gm} için başka Birim Evrak Sorumlusu kalmayacak; bu genel müdürlüğe yayınlanan evrak otomatik zimmetlenemez.` : '');
+    const officer = this.selectedOfficer();
+    const isBes = key === 'bes';
+    this.confirmState.set({
+      person: p, key, roleName: role.name, roleIcon: role.icon, adding, gmName: gm,
+      // Atanınca GM'nin otomatik zimmet kişisi olacak mı (geçerli kişi yoksa)
+      becomesAutoOfficer: adding && isBes && this.autoAllocationAvailable() && (!officer || !officer.isValid),
+      // Kaldırılan kişi otomatik zimmet kişisiyse yedek kurala geçilir
+      wasAutoOfficer: !adding && isBes && this.isAutoOfficer(p),
+      // Son Evrak Sorumlusu kaldırılıyorsa: bu GM'ye yayınlanan evrak artık otomatik zimmetlenemez
+      lastOfficer: !adding && isBes && !this.holders().some(h => h.has.bes && !sameId(h.user.id, userId)),
+    });
+    this.confirmDialog()?.nativeElement.showModal();
+  }
 
-    this.#toast.showSwal(adding ? role.name + ' Ata' : 'Rolü Kaldır', text, adding ? 'Ata' : 'Kaldır', () => {
+  // ---- Rol atama / kaldırma onay penceresi ----
+  readonly confirmState = signal<RoleConfirm | null>(null);
+  readonly confirmDialog = viewChild<ElementRef<HTMLDialogElement>>('confirmDialog');
+
+  closeConfirm(): void {
+    const d = this.confirmDialog()?.nativeElement;
+    if (d?.open) d.close();
+    this.confirmState.set(null);
+  }
+
+  /** Arka plana tıklamak kapatır (dialog'un kendisine düşen tıklama) */
+  onConfirmBackdrop(event: MouseEvent): void {
+    if (event.target === this.confirmDialog()?.nativeElement) this.closeConfirm();
+  }
+
+  applyConfirm(): void {
+    const c = this.confirmState();
+    if (!c) return;
+    this.closeConfirm();
+    this.#applyToggle(c.person, c.key, c.adding);
+  }
+
+  #applyToggle(p: PersonRow, key: UnitRoleKey, adding: boolean): void {
+    const roleId = this.roleIds()[key];
+    const userId = p.user.id;
+    if (!roleId || !userId) return;
+    const role = UNIT_ROLES.find(r => r.key === key)!;
+    const who = `${p.user.name} ${p.user.surname}`;
+    {
       const token = `${userId}:${key}`;
       this.pending.update(s => new Set(s).add(token));
       const request: Observable<unknown> = adding
@@ -249,6 +295,18 @@ export default class BirimSorumlulari {
         next: () => {
           this.#done(token);
           this.#toast.showToast('Başarılı', adding ? `${who}: ${role.name} atandı` : `${who}: ${role.name} kaldırıldı`, 'success');
+          // Yeni Evrak Sorumlusu, GM'de geçerli bir otomatik zimmet kişisi yoksa doğrudan o olur (yıldız dolu gelir);
+          // geçerli kişi varsa ezilmez
+          const officer = this.selectedOfficer();
+          const gmId = this.selectedGmId();
+          if (adding && key === 'bes' && gmId != null && this.autoAllocationAvailable() && (!officer || !officer.isValid)) {
+            this.#autoAllocation.set(gmId, userId).subscribe({
+              next: () => this.#reload(),
+              // Rol atandı; yalnızca otomatik zimmet kişisi yapılamadı (yıldızla elle seçilebilir)
+              error: () => this.#reload()
+            });
+            return;
+          }
           this.#reload();
         },
         error: (err: HttpErrorResponse) => {
@@ -260,7 +318,7 @@ export default class BirimSorumlulari {
           this.#reload();
         }
       });
-    });
+    }
   }
 
   #done(token: string): void {
@@ -284,15 +342,36 @@ export default class BirimSorumlulari {
   readonly officersResult = httpResource<AutoAllocationOfficerModel[]>(() => this.#autoAllocation.listUrl);
   readonly autoAllocationAvailable = computed(() => this.officersResult.hasValue());
   /** Seçili GM'nin otomatik zimmet kişisi */
+  // Kimlikler sameId ile karşılaştırılır: kullanıcı listesindeki Guid ile bu uçtaki Guid'in harf büyüklüğü,
+  // birim kimliğinde sayı / metin biçimi farklı gelebiliyor (=== ile yıldız kaydedildiği halde dolmuyordu)
   readonly selectedOfficer = computed(() => {
     const gm = this.selectedGmId();
-    return (this.officersResult.value() ?? []).find(o => o.departmentId === gm) ?? null;
+    return (this.officersResult.value() ?? []).find(o => sameId(o.departmentId, gm)) ?? null;
   });
   readonly officerPending = signal(false);
 
   isAutoOfficer(p: PersonRow): boolean {
     const o = this.selectedOfficer();
-    return !!o && o.userId === p.user.id;
+    return !!o && sameId(o.userId, p.user.id);
+  }
+
+  /** Başlıktaki "Kaldır": seçili GM'nin otomatik zimmet kişisini kaldırır (yedek kural devreye girer) */
+  clearAutoOfficer(): void {
+    const gm = this.selectedGmId();
+    const o = this.selectedOfficer();
+    if (!this.canAssign || gm == null || !o || this.officerPending()) return;
+    this.officerPending.set(true);
+    this.#autoAllocation.clear(gm).subscribe({
+      next: res => {
+        this.officerPending.set(false);
+        this.#toast.showToast('Başarılı', res?.message || 'Otomatik zimmet kişisi kaldırıldı.', 'success');
+        this.officersResult.reload();
+      },
+      error: (err: HttpErrorResponse) => {
+        this.officerPending.set(false);
+        this.#toast.showToast('Hata', incomingErrorMessage(err, 'Otomatik zimmet kişisi kaldırılamadı'), 'error');
+      }
+    });
   }
 
   /** Yıldız: seçili değilse bu kişiyi otomatik zimmet kişisi yap, seçiliyse kaldır */

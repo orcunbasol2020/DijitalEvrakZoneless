@@ -3,88 +3,91 @@
 
 <div class="st-page bs-page">
 
-<!-- Özet: kapsama durumu tek bakışta -->
-<section class="bs-summary" aria-label="Özet">
-  <div class="bs-stat is-main">
-    <div class="bs-ring" [style.--p]="coveragePercent()" role="img"
-      [attr.aria-label]="'Genel müdürlüklerin yüzde ' + coveragePercent() + ' kadarında sorumlu var'">
-      <span>{{ countsLoading() ? '…' : '%' + coveragePercent() }}</span>
-    </div>
-    <div>
-      <div class="bs-stat-label">Sorumlu atanmış genel müdürlük</div>
-      <div class="bs-stat-value">{{ coveredCount() }} <span class="bs-stat-of">/ {{ gms().length }}</span></div>
-    </div>
-  </div>
-  <button type="button" class="bs-stat is-danger" [class.is-on]="onlyMissing()" [disabled]="!missingCount()"
-    (click)="onlyMissing.set(!onlyMissing())" [attr.aria-pressed]="onlyMissing()">
-    <span class="bs-stat-icon"><span class="material-symbols-outlined">person_off</span></span>
-    <div>
-      <div class="bs-stat-label">Sorumlusu olmayan</div>
-      <div class="bs-stat-value">{{ missingCount() }}</div>
-    </div>
-  </button>
-  <div class="bs-stat">
-    <span class="bs-stat-icon"><span class="material-symbols-outlined">badge</span></span>
-    <div>
-      <div class="bs-stat-label">Birim Evrak Sorumlusu</div>
-      <div class="bs-stat-value">{{ totalBes() }}</div>
-    </div>
-  </div>
-  <div class="bs-stat">
-    <span class="bs-stat-icon"><span class="material-symbols-outlined">supervisor_account</span></span>
-    <div>
-      <div class="bs-stat-label">Birim Yöneticisi</div>
-      <div class="bs-stat-value">{{ totalBy() }}</div>
-    </div>
-  </div>
-</section>
-
 <div class="bs-layout">
-  <!-- Sol: genel müdürlükler; sorumlusu olmayanlar işaretli -->
-  <section class="st-card bs-gms" aria-label="Genel müdürlükler">
-    <div class="bs-gms-head">
-      <span class="bs-search">
-        <span class="material-symbols-outlined" aria-hidden="true">search</span>
-        <input type="search" class="form-control" placeholder="Genel müdürlük ara" aria-label="Genel müdürlük ara"
-          autocomplete="off" [value]="gmSearch()" (input)="gmSearch.set($any($event.target).value)">
-      </span>
-      @if (onlyMissing()) {
-        <button type="button" class="bs-filter-chip" (click)="onlyMissing.set(false)">
-          Yalnızca sorumlusu olmayanlar
-          <span class="material-symbols-outlined" aria-hidden="true">close</span>
-        </button>
-      }
-    </div>
-
-    <div class="bs-gm-list">
-      @if (departmentsResult.isLoading() && !gms().length) {
-        @for (i of [1, 2, 3, 4, 5, 6]; track i) { <div class="bs-skel"></div> }
-      } @else {
-        @for (g of visibleGms(); track g.dept.id) {
-          <button type="button" class="bs-gm" [class.is-selected]="g.dept.id === selectedGmId()"
-            [class.is-missing]="!g.bes && !countsLoading()" [attr.aria-current]="g.dept.id === selectedGmId() ? 'true' : null"
-            (click)="selectGm(g.dept.id)">
-            <!-- Kısa ad üstte, tam ad altta: kısaltmayı bilmeyen de bulur -->
-            <span class="bs-gm-text">
-              <span class="bs-gm-name">{{ g.dept.shortName || g.dept.name }}</span>
-              @if (g.dept.shortName) { <span class="bs-gm-full" [title]="g.dept.name">{{ g.dept.name }}</span> }
-            </span>
-            @if (countsLoading()) {
-              <span class="bs-badge is-muted">…</span>
-            } @else if (g.bes) {
-              <span class="bs-badge" [title]="g.bes + ' Birim Evrak Sorumlusu' + (g.by ? ', ' + g.by + ' Birim Yöneticisi' : '')">
-                <span class="material-symbols-outlined" aria-hidden="true">badge</span>{{ g.bes }}
-              </span>
-            } @else {
-              <span class="bs-badge is-danger" title="Birim Evrak Sorumlusu atanmamış">Yok</span>
-            }
+  <!-- Sol sütun: genel müdürlük listesi ve altında özet -->
+  <div class="bs-side">
+    <!-- Sol: genel müdürlükler; sorumlusu olmayanlar işaretli -->
+    <section class="st-card bs-gms" aria-label="Genel müdürlükler">
+      <div class="bs-gms-head">
+        <span class="bs-search">
+          <span class="material-symbols-outlined" aria-hidden="true">search</span>
+          <input type="search" class="form-control" placeholder="Genel müdürlük ara" aria-label="Genel müdürlük ara"
+            autocomplete="off" [value]="gmSearch()" (input)="gmSearch.set($any($event.target).value)">
+        </span>
+        @if (onlyMissing()) {
+          <button type="button" class="bs-filter-chip" (click)="onlyMissing.set(false)">
+            Yalnızca sorumlusu olmayanlar
+            <span class="material-symbols-outlined" aria-hidden="true">close</span>
           </button>
-        } @empty {
-          <div class="bs-empty-small">Eşleşen genel müdürlük yok.</div>
         }
-      }
+      </div>
+
+      <div class="bs-gm-list">
+        @if (departmentsResult.isLoading() && !gms().length) {
+          @for (i of [1, 2, 3, 4, 5, 6]; track i) { <div class="bs-skel"></div> }
+        } @else {
+          @for (g of visibleGms(); track g.dept.id) {
+            <button type="button" class="bs-gm" [class.is-selected]="g.dept.id === selectedGmId()"
+              [class.is-missing]="!g.bes && !countsLoading()" [attr.aria-current]="g.dept.id === selectedGmId() ? 'true' : null"
+              (click)="selectGm(g.dept.id)">
+              <!-- Kısa ad üstte, tam ad altta: kısaltmayı bilmeyen de bulur -->
+              <span class="bs-gm-text">
+                <span class="bs-gm-name">{{ g.dept.shortName || g.dept.name }}</span>
+                @if (g.dept.shortName) { <span class="bs-gm-full" [title]="g.dept.name">{{ g.dept.name }}</span> }
+              </span>
+              @if (countsLoading()) {
+                <span class="bs-badge is-muted">…</span>
+              } @else if (g.bes) {
+                <span class="bs-badge" [title]="g.bes + ' Birim Evrak Sorumlusu' + (g.by ? ', ' + g.by + ' Birim Yöneticisi' : '')">
+                  <span class="material-symbols-outlined" aria-hidden="true">badge</span>{{ g.bes }}
+                </span>
+              } @else {
+                <span class="bs-badge is-danger" title="Birim Evrak Sorumlusu atanmamış">Yok</span>
+              }
+            </button>
+          } @empty {
+            <div class="bs-empty-small">Eşleşen genel müdürlük yok.</div>
+          }
+        }
+      </div>
+    </section>
+
+    <!-- Özet: listenin altında, kapsama durumu tek bakışta -->
+  <section class="bs-summary" aria-label="Özet">
+    <div class="bs-stat is-main">
+      <div class="bs-ring" [style.--p]="coveragePercent()" role="img"
+        [attr.aria-label]="'Genel müdürlüklerin yüzde ' + coveragePercent() + ' kadarında sorumlu var'">
+        <span>{{ countsLoading() ? '…' : '%' + coveragePercent() }}</span>
+      </div>
+      <div>
+        <div class="bs-stat-label">Sorumlu atanmış genel müdürlük</div>
+        <div class="bs-stat-value">{{ coveredCount() }} <span class="bs-stat-of">/ {{ gms().length }}</span></div>
+      </div>
+    </div>
+    <button type="button" class="bs-stat is-danger" [class.is-on]="onlyMissing()" [disabled]="!missingCount()"
+      (click)="onlyMissing.set(!onlyMissing())" [attr.aria-pressed]="onlyMissing()">
+      <span class="bs-stat-icon"><span class="material-symbols-outlined">person_off</span></span>
+      <div>
+        <div class="bs-stat-label">Sorumlusu olmayan</div>
+        <div class="bs-stat-value">{{ missingCount() }}</div>
+      </div>
+    </button>
+    <div class="bs-stat">
+      <span class="bs-stat-icon"><span class="material-symbols-outlined">badge</span></span>
+      <div>
+        <div class="bs-stat-label">Birim Evrak Sorumlusu</div>
+        <div class="bs-stat-value">{{ totalBes() }}</div>
+      </div>
+    </div>
+    <div class="bs-stat">
+      <span class="bs-stat-icon"><span class="material-symbols-outlined">supervisor_account</span></span>
+      <div>
+        <div class="bs-stat-label">Birim Yöneticisi</div>
+        <div class="bs-stat-value">{{ totalBy() }}</div>
+      </div>
     </div>
   </section>
+  </div>
 
   <!-- Sağ: seçilen genel müdürlüğün personeli -->
   <section class="st-card bs-pane" aria-live="polite">
@@ -99,8 +102,9 @@
             · <span [class.is-danger]="!gm.bes">{{ gm.bes }} sorumlu</span>
             @if (gm.by) { · {{ gm.by }} yönetici }
           </div>
-          <!-- Yayında otomatik zimmet: kime gideceği tek satırda (uç yoksa gösterilmez) -->
-          @if (autoAllocationAvailable() && gm.bes) {
+        </div>
+        <!-- Yayında otomatik zimmet: başlığın sağında, kime gideceği (uç yoksa gösterilmez) -->
+        @if (autoAllocationAvailable() && gm.bes) {
             <div class="bs-auto-line">
               <span class="material-symbols-outlined" aria-hidden="true">star</span>
               @if (selectedOfficer(); as o) {
@@ -109,12 +113,14 @@
                 } @else {
                   <span class="is-warn">Otomatik zimmet kişisi ({{ o.userFullName }}) artık sorumlu değil; evrak en az zimmetli sorumluya gider.</span>
                 }
+                @if (canAssign) {
+                  <button type="button" class="bs-auto-clear" [disabled]="officerPending()" (click)="clearAutoOfficer()">Kaldır</button>
+                }
               } @else {
                 Otomatik zimmet kişisi seçilmedi; evrak en az zimmetli sorumluya gider. Seçmek için sorumlunun yıldızına basın.
               }
             </div>
-          }
-        </div>
+        }
       </div>
 
       <!-- Mevcut sorumlular: tek bakışta kim atanmış; rol buradan da kaldırılabilir -->
@@ -286,6 +292,63 @@
     }
   </section>
 </div>
+
+<!-- Rol ata / kaldır onayı: kişi kartı, ne olacağı maddeler halinde; arka plan ya da Esc kapatır -->
+<dialog #confirmDialog class="bs-confirm-dialog" aria-labelledby="bs-confirm-title"
+  (close)="confirmState.set(null)" (click)="onConfirmBackdrop($event)">
+  @if (confirmState(); as c) {
+    <div class="bs-confirm" [class.is-remove]="!c.adding">
+      <div class="bs-confirm-head">
+        <span class="bs-confirm-badge"><span class="material-symbols-outlined">{{ c.adding ? c.roleIcon : 'person_remove' }}</span></span>
+        <div>
+          <h3 id="bs-confirm-title" class="bs-confirm-title">{{ c.adding ? c.roleName + ' Ata' : 'Rolü Kaldır' }}</h3>
+          <div class="bs-confirm-sub">{{ c.gmName }}</div>
+        </div>
+      </div>
+
+      <!-- Kim -->
+      <div class="bs-confirm-person">
+        <span class="bs-avatar" aria-hidden="true">
+          <app-user-photo [user]="c.person.user"><span class="bs-initials">{{ initials(c.person.user) }}</span></app-user-photo>
+        </span>
+        <span class="bs-confirm-person-text">
+          <span class="bs-confirm-name">{{ c.person.user.name }} {{ c.person.user.surname }}</span>
+          <span class="bs-confirm-meta">
+            @if (c.person.user.titleName) { {{ c.person.user.titleName }} · }{{ c.person.user.departmentName || 'Birimi tanımsız' }}
+          </span>
+        </span>
+        <span class="bs-confirm-role" [class.is-remove]="!c.adding">
+          <span class="material-symbols-outlined" aria-hidden="true">{{ c.adding ? 'add' : 'remove' }}</span>{{ c.roleName }}
+        </span>
+      </div>
+
+      <!-- Ne olacak -->
+      <ul class="bs-confirm-list">
+        @if (c.adding) {
+          <li><span class="material-symbols-outlined">inbox</span>Genel müdürlüğün tamamına gelen evrakı görür ve teslim alır.</li>
+        }
+        @if (c.becomesAutoOfficer) {
+          <li class="is-auto"><span class="material-symbols-outlined">star</span>Bu genel müdürlüğün <strong>otomatik zimmet kişisi</strong> olur; yayınlanan evrak ona zimmetlenir.</li>
+        }
+        @if (c.wasAutoOfficer && !c.lastOfficer) {
+          <li class="is-warn"><span class="material-symbols-outlined">star_half</span>Otomatik zimmet kişisiydi; yayınlanan evrak bundan sonra en az zimmetli sorumluya gider.</li>
+        }
+        @if (c.lastOfficer) {
+          <li class="is-danger"><span class="material-symbols-outlined">warning</span>Bu genel müdürlükte <strong>başka Birim Evrak Sorumlusu kalmayacak</strong>; yayınlanan evrak otomatik zimmetlenemez.</li>
+        }
+        <li><span class="material-symbols-outlined">logout</span>Kişinin oturumu kapanır, yeniden giriş yapması gerekir.</li>
+      </ul>
+
+      <div class="bs-confirm-actions">
+        <button type="button" class="btn btn-light" (click)="closeConfirm()">Vazgeç</button>
+        <button type="button" class="btn bs-confirm-ok" [class.is-remove]="!c.adding" (click)="applyConfirm()">
+          <span class="material-symbols-outlined" aria-hidden="true">{{ c.adding ? 'check' : 'person_remove' }}</span>
+          {{ c.adding ? 'Ata' : 'Kaldır' }}
+        </button>
+      </div>
+    </div>
+  }
+</dialog>
 
 @if (deptUser(); as u) {
   <app-department-assignment-dialog [user]="u" (closed)="onDeptDialogClosed($event)" />
