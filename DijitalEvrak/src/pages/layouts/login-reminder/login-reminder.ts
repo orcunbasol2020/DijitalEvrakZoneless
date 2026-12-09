@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, OnInit, signal, untracked, ViewEncapsulation } from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { Router } from '@angular/router';
-import { catchError, forkJoin, of } from 'rxjs';
+import { catchError, forkJoin, of, switchMap } from 'rxjs';
+import { DepartmentScopeService } from '../../../services/department-scope';
 import { Common } from '../../../services/common';
 import { RoleService } from '../../../services/role-service';
 import { IncomingDocumentService } from '../../../services/incomingdocument';
@@ -47,6 +48,7 @@ export class LoginReminder implements OnInit {
   private readonly common = inject(Common);
   private readonly roleService = inject(RoleService);
   private readonly incomingDocumentService = inject(IncomingDocumentService);
+  private readonly departmentScope = inject(DepartmentScopeService);
   private readonly allocationRequests = inject(AllocationRequestService);
   private readonly notificationService = inject(NotificationService);
   private readonly router = inject(Router);
@@ -131,9 +133,10 @@ export class LoginReminder implements OnInit {
     const userId = this.user()?.id;
     if (!userId || !LoginReminder.consumeLoginFlag()) return;
 
-    const departmentId = this.user()?.departmentId;
-    const delivery$ = departmentId && this.roleService.hasBirimEvrakRole()
-      ? this.incomingDocumentService.getDepartmentDeliveryStats(departmentId).pipe(
+    // Birim sorumlusu: genel müdürlüğünün tamamındaki teslim bekleyenler (DepartmentScopeService)
+    const delivery$ = this.roleService.hasBirimEvrakRole()
+      ? this.departmentScope.unitFilter$().pipe(
+          switchMap(f => f ? this.incomingDocumentService.getDepartmentDeliveryStats(f.departmentId, f.includeSubDepartments) : of(null)),
           catchError(err => {
             console.error('Teslim bekleyen evraklar alınamadı:', err);
             return of(null);

@@ -1,9 +1,9 @@
 import { DepartmentId, idKey } from '../models/ids';
 import { inject, Injectable } from '@angular/core';
 import { forkJoin, Observable, of } from 'rxjs';
-import { catchError, map, shareReplay } from 'rxjs/operators';
+import { catchError, map, shareReplay, switchMap } from 'rxjs/operators';
+import { DepartmentScopeService, UnitFilter } from './department-scope';
 import { HttpService } from './http';
-import { Common } from './common';
 import { RoleService } from './role-service';
 import { Department, DepartmentModel } from './department';
 import { IncomingDocumentModel, incomingRecipientNames, summarizeRecipientNames } from '../models/incoming-document/incoming-document.model';
@@ -63,9 +63,9 @@ function toDate(value: string | Date | null | undefined): Date | null {
 @Injectable({ providedIn: 'root' })
 export class DocumentSearchService {
   readonly #http = inject(HttpService);
-  readonly #common = inject(Common);
   readonly #roles = inject(RoleService);
   readonly #departments = inject(Department);
+  readonly #departmentScope = inject(DepartmentScopeService);
 
   #cache$: Observable<DocumentSearchResult[]> | null = null;
   #cachedAt = 0;
@@ -91,17 +91,18 @@ export class DocumentSearchService {
   }
 
   #load(): Observable<DocumentSearchResult[]> {
-    const departmentId = this.#common.user()?.departmentId || undefined;
-    const incomingScope = this.#roles.hasAny(['Yönetici', 'Gelen Evrak', 'Ön Kayıt']) ? undefined : departmentId;
-    const outgoingScope = this.#roles.hasAny(['Yönetici', 'Giden Evrak']) ? undefined : departmentId;
-    const query = (id?: DepartmentId | null) => id ? `?departmentId=${id}` : '';
+    // Birim süzgeci: birim sorumlusu genel müdürlüğün tamamı, diğerleri kendi birimi (DepartmentScopeService)
+    const seesAllIncoming = this.#roles.hasAny(['Yönetici', 'Gelen Evrak', 'Ön Kayıt']);
+    const seesAllOutgoing = this.#roles.hasAny(['Yönetici', 'Giden Evrak']);
+    const query = (f: UnitFilter | null) =>
+      f ? `?departmentId=${f.departmentId}${f.includeSubDepartments ? '&includeSubDepartments=true' : ''}` : '';
     const safe = <T>(obs: Observable<T[]>) => obs.pipe(catchError(() => of([] as T[])));
 
-    return forkJoin({
-      incoming: safe(this.#http.get<IncomingDocumentModel[]>(`api/IncomingDocuments/GetAll${query(incomingScope)}`)),
-      outgoing: safe(this.#http.get<OutgoingDocumentModel[]>(`api/OutgoingDocuments/GetAll${query(outgoingScope)}`)),
+    return this.#departmentScope.unitFilter$().pipe(switchMap(unit => forkJoin({
+      incoming: safe(this.#http.get<IncomingDocumentModel[]>(`api/IncomingDocuments/GetAll${query(seesAllIncoming ? null : unit)}`)),
+      outgoing: safe(this.#http.get<OutgoingDocumentModel[]>(`api/OutgoingDocuments/GetAll${query(seesAllOutgoing ? null : unit)}`)),
       departments: safe(this.#departments.getDepartments()),
-    }).pipe(
+    }))).pipe(
       map(({ incoming, outgoing, departments }) => {
         const deptName = new Map((departments as DepartmentModel[]).map(d => [idKey(d.id), d.name]));
         const nameOf = (id?: DepartmentId | null) => deptName.get(idKey(id)) || '';

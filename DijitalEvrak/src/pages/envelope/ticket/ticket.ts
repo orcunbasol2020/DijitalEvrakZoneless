@@ -18,6 +18,7 @@ import { DomSanitizer, SafeHtml } from '@angular/platform-browser';
 import { EnvelopeDocumentService } from '../../../services/envelopedocument';
 import { EnvelopeDocumentModel } from '../../../models/envelopedocument.model';
 import { firstValueFrom } from 'rxjs';
+import { DepartmentScopeService } from '../../../services/department-scope';
 import { EnvelopeLabelComponent } from '../envelope-label/envelope-label';
 import { RoleService } from '../../../services/role-service';
 import { OutgoingDocumentService } from '../../../services/outgoingdocument';
@@ -122,6 +123,7 @@ export default class Ticket implements OnInit {
   readonly #toast = inject(FlexiToastService);
   private externalInstitutionService = inject(ExternalInstitution);
   readonly #common = inject(Common);
+  readonly #departmentScope = inject(DepartmentScopeService);
   readonly user = computed(() => this.#common.user());
   private cdr = inject(ChangeDetectorRef);
 
@@ -435,9 +437,9 @@ export default class Ticket implements OnInit {
         return;
       }
 
-      const myDepartmentId = this.user()?.departmentId;
-      if (doc.departmentId !== myDepartmentId) {
-        this.#toast.showToast('Hata', 'Bu evrak kendi biriminize ait değil, zarfa ekleyemezsiniz', 'error');
+      // Birim sorumlusu genel müdürlüğünün (kök + alt birimler) evrakını ekleyebilir
+      if (!await firstValueFrom(this.#departmentScope.inScope$(doc.departmentId))) {
+        this.#toast.showToast('Hata', 'Bu evrak biriminizin kapsamında değil, zarfa ekleyemezsiniz', 'error');
         return;
       }
 

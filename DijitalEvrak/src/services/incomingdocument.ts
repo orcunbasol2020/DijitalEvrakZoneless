@@ -128,8 +128,11 @@ export class IncomingDocumentService {
   }
 
   // GET ALL (resource)
-  getAllIncomingDocuments(departmentId?: DepartmentId | null) {
-    const query = departmentId ? `?departmentId=${encodeURIComponent(departmentId)}` : '';
+  // includeSubDepartments: birim sorumlusunun genel müdürlük kapsamı (bkz. DepartmentScopeService)
+  getAllIncomingDocuments(departmentId?: DepartmentId | null, includeSubDepartments = false) {
+    const query = departmentId
+      ? `?departmentId=${encodeURIComponent(departmentId)}${includeSubDepartments ? '&includeSubDepartments=true' : ''}`
+      : '';
     return this.httpService.get<IncomingDocumentModel[]>(
       this.baseUrl + "GetAll" + query
     );
@@ -137,8 +140,8 @@ export class IncomingDocumentService {
 
   // Birimin teslim alınmayı bekleyen evrakları: Birim Gelen Evrakları ekranındaki
   // "Teslim Alınmayı Bekleyenler" süzgeciyle aynı sayım (silinmemiş ve Teslim Edildi olmayan)
-  getDepartmentDeliveryStats(departmentId: DepartmentId) {
-    return this.getAllIncomingDocuments(departmentId).pipe(
+  getDepartmentDeliveryStats(departmentId: DepartmentId, includeSubDepartments = false) {
+    return this.getAllIncomingDocuments(departmentId, includeSubDepartments).pipe(
       map(docs => {
         const list = (docs ?? []).filter(d => !d.isDeleted);
         return { pending: list.filter(d => d.status !== 3).length, total: list.length };

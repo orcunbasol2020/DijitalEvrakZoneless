@@ -1,4 +1,5 @@
-import { DepartmentId, idKey } from '../../models/ids';
+import { idKey } from '../../models/ids';
+import { DepartmentScopeService, UnitFilter } from '../../services/department-scope';
 import { IncomingAttachmentsView } from '../../../components/incoming-attachments-view/incoming-attachments-view';
 import {
   ChangeDetectionStrategy,
@@ -29,7 +30,7 @@ import { HttpService } from '../../services/http';
 import { UserRoleService } from '../../services/user-role';
 import { normalizeRoleName } from '../../services/role-service';
 import { UserModel } from '../users/users';
-import { forkJoin, map, of, catchError, switchMap } from 'rxjs';
+import { forkJoin, map, of, catchError, switchMap, Observable } from 'rxjs';
 import { httpResource } from '@angular/common/http';
 import { UPLOAD_DOCUMENT_ROLES, UploadDocumentModal } from '../../../components/upload-document-modal/upload-document-modal';
 import { DocumentNumberUploadError, DocumentUploadFlow } from '../../services/document-upload-flow';
@@ -143,6 +144,7 @@ export default class Scanlist {
   private assignmentService = inject(DocumentAssignmentService);
   readonly #common = inject(Common);
   readonly #roleService = inject(RoleService);
+  readonly #departmentScope = inject(DepartmentScopeService);
   readonly user = computed(() => this.#common.user());
   readonly scanListData = signal<ScanListRow[]>([]);
 
@@ -487,10 +489,10 @@ export default class Scanlist {
   }
 
   // Yönetici ve Gelen Evrak rolleri hiçbir filtre göndermez (tüm gelen evrakları
-  // görür); diğer kullanıcılar (ör. Birim Evrak Sorumlusu) kendi departmentId'siyle
-  // sınırlanır, böylece sadece kendi birimlerine ait evrakları görür.
-  private get departmentFilterId(): DepartmentId | undefined {
-    return this.#roleService.hasAny(['Yönetici', 'Gelen Evrak']) ? undefined : this.user()?.departmentId ?? undefined;
+  // görür); diğer kullanıcılar birim süzgeciyle sınırlanır: birim sorumlusu genel
+  // müdürlüğün tamamı, diğerleri kendi birimi (DepartmentScopeService).
+  private departmentFilter$(): Observable<UnitFilter | null> {
+    return this.#roleService.hasAny(['Yönetici', 'Gelen Evrak']) ? of(null) : this.#departmentScope.unitFilter$();
   }
 
   // Tüm gelen evraklar tek istekte çekilir; kuyruklara ayırma ve süzme istemcide yapılır.
@@ -521,7 +523,9 @@ export default class Scanlist {
       this.loading.set(true);
       this.loadFailed.set(false);
     }
-    this.incomingDocumentService.getAllIncomingDocuments(this.departmentFilterId).subscribe({
+    this.departmentFilter$().pipe(
+      switchMap(f => this.incomingDocumentService.getAllIncomingDocuments(f?.departmentId, f?.includeSubDepartments ?? false))
+    ).subscribe({
       next: (docs) => {
         this.scanListData.set((docs ?? []).filter(d => !d.isDeleted));
         this.loading.set(false);
