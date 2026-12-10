@@ -54,36 +54,20 @@ interface CaseDef {
 }
 
 const STATUSES: readonly StatusDef[] = [
-  { tone: 'info', icon: 'qr_code_scanner', label: 'QR kod okundu', meaning: 'Belge havuzda, evraka bağlanmayı bekliyor.', action: 'QR okutun ya da Taranmış Evraklar\'dan seçin.' },
-  { tone: 'warn', icon: 'edit_note', label: 'Elle eşleştirme bekliyor', meaning: 'Barkod okunamadı. Bu bir hata değildir, belge yine havuzdadır.', action: 'Taranmış Evraklar\'da belgeyi seçip evrak numarasını yazın.' },
-  { tone: 'warn', icon: 'how_to_reg', label: 'Elle eşleştirildi', meaning: 'Barkodu okunamayan belge bir kullanıcı tarafından evraka bağlandı; akış normal devam eder.' },
-  { tone: 'ok', icon: 'check_circle', label: 'Evrak takibe aktarıldı', meaning: 'Belge evraka bağlandı ve listeden düştü.', action: 'Evrak bilgilerini tamamlayıp kaydedin.' },
-  { tone: 'progress', icon: 'cloud_sync', label: 'Aktarımda', meaning: 'Evrak kaydedildi ve yayınlandı; Atlas\'a gönderilmek üzere sırada.' },
-  { tone: 'done', icon: 'cloud_done', label: 'Tamamlandı', meaning: 'Evrak Atlas\'a aktarıldı, akış bitti.' },
-  { tone: 'danger', icon: 'cloud_off', label: 'Atlas hatası', meaning: 'Akışta hata gösterilen tek yer: evrak Atlas\'a aktarılamadı.', action: 'Hata notunu kontrol edin; "Yeniden dene" ile tekrar gönderilebilir.' }
+  { tone: 'info', icon: 'qr_code_scanner', label: 'QR kod okundu', meaning: 'Evraka bağlanmayı bekliyor.', action: 'Taranmış Evraklar\'dan seçin.' },
+  { tone: 'warn', icon: 'edit_note', label: 'Elle eşleştirme bekliyor', meaning: 'Barkod okunamadı; hata değil.', action: 'Evrak numarasını elle girin.' },
+  { tone: 'warn', icon: 'how_to_reg', label: 'Elle eşleştirildi', meaning: 'Numara elle girilerek bağlandı.' },
+  { tone: 'ok', icon: 'check_circle', label: 'Evrak takibe aktarıldı', meaning: 'Belge evraka bağlandı.', action: 'Bilgileri tamamlayıp kaydedin.' },
+  { tone: 'progress', icon: 'cloud_sync', label: 'Aktarımda', meaning: 'Atlas\'a gönderilmek üzere sırada.' },
+  { tone: 'done', icon: 'cloud_done', label: 'Tamamlandı', meaning: 'Evrak Atlas\'a aktarıldı.' },
+  { tone: 'danger', icon: 'cloud_off', label: 'Atlas hatası', meaning: 'Evrak Atlas\'a aktarılamadı.', action: 'Hata notuna bakıp yeniden deneyin.' }
 ];
 
 const CASES: readonly CaseDef[] = [
-  {
-    icon: 'group',
-    title: 'Aynı belgeyi iki kişi seçti',
-    text: 'Yalnızca önce kaydeden başarılı olur. Diğer kullanıcı "başka bir kullanıcı tarafından alınmış" mesajını görür ve liste yenilenir.'
-  },
-  {
-    icon: 'link_off',
-    title: 'Numaraya daha önce belge bağlanmış',
-    text: 'Belge bu numaraya bağlanmaz ve havuzda kalır. Numarayı kontrol edip doğru numarayla tekrar deneyin.'
-  },
-  {
-    icon: 'content_copy',
-    title: 'Aynı belge ikinci kez tarandı',
-    text: 'Birebir aynı dosya listeye ikinci kez eklenmez; yeni bir kayıt açılmaz.'
-  },
-  {
-    icon: 'inventory_2',
-    title: 'Uzun süre bağlanmayan belge',
-    text: 'Yönetici ayarı açıksa belirlenen süre (varsayılan 30 gün) sonunda listeden kaldırılıp arşive alınır; silinmez.'
-  }
+  { icon: 'groups', title: 'Aynı belgeyi iki kişi seçti', text: 'Önce kaydeden alır; diğerine uyarı çıkar.' },
+  { icon: 'link_off', title: 'Numaraya daha önce belge bağlanmış', text: 'Belge bağlanmaz, listede kalır. Numarayı kontrol edin.' },
+  { icon: 'content_copy', title: 'Aynı belge iki kez tarandı', text: 'Yeni kayıt açılmaz.' },
+  { icon: 'delete', title: 'Yanlış taranan belge', text: 'Kayıt Bekleyenler\'de çöp kutusuyla arşive kaldırın; dosya silinmez.' }
 ];
 
 /**
@@ -141,33 +125,32 @@ export class ScanFlowGuide {
     const interval = this.intervalSeconds();
     return [
       {
-        icon: 'scanner', title: 'Belge tarandı', actor: 'auto', actorLabel: 'Tarayıcı',
-        text: 'Belge, üzerindeki evrak numarası etiketiyle birlikte taranır.',
+        icon: 'scanner', title: 'Tarandı', actor: 'auto', actorLabel: 'Tarayıcı',
+        text: 'Etiketli belge taranır.',
         where: 'Gelen Kutusu'
       },
       {
-        icon: 'qr_code_scanner', title: 'QR kod okundu', actor: 'auto', actorLabel: 'Tarama sistemi',
-        text: 'Etiketteki evrak numarası okunur ve belge havuza alınır. Okunamazsa belge yine havuza gelir.',
+        icon: 'qr_code_scanner', title: 'QR okundu', actor: 'auto', actorLabel: 'Tarama sistemi',
+        text: 'Numara okunur, belge havuza alınır.',
         where: 'Havuz',
-        next: `Kendiliğinden · ${interval} sn'de bir`
+        next: `${interval} sn'de bir`
       },
       {
-        icon: 'move_to_inbox', title: 'Evrak takibe aktarıldı', actor: 'user', actorLabel: 'Siz',
-        text: 'Taranmış Evraklar\'dan belgeyi seçin ya da Evrak Kayıt\'ta QR okutun. Belge numaradaki evraka bağlanır; numarada evrak yoksa yeni gelen evrak açılır. Evrak kimseye zimmetli değilse size zimmetlenir.',
-        where: 'Çekilenler (kaydı bekleyen)'
+        icon: 'move_to_inbox', title: 'Takibe alındı', actor: 'user', actorLabel: 'Siz',
+        text: 'Belgeyi seçin ya da QR okutun; belge evraka bağlanır.',
+        where: 'Kayıt Bekleyenler'
       },
       {
         icon: 'save', title: 'Kaydedildi', actor: 'user', actorLabel: 'Siz',
-        text: 'Evrakın bilgilerini tamamlayıp kaydedin.'
+        text: 'Evrak bilgilerini tamamlayıp kaydedin.'
       },
       {
-        icon: 'publish', title: 'Yayınlandı – aktarımda', actor: 'user', actorLabel: 'Siz',
-        text: 'Yayınla dediğinizde evrak Atlas\'a gönderilmek üzere sıraya girer. Taranmış belge üst yazı olarak kullanılır.',
-        next: 'Otomatik'
+        icon: 'publish', title: 'Yayına gönderildi', actor: 'user', actorLabel: 'Siz',
+        text: 'Evrak Atlas\'a gönderilmek üzere sıraya girer.'
       },
       {
         icon: 'cloud_done', title: 'Atlas\'a aktarıldı', actor: 'auto', actorLabel: 'Otomatik',
-        text: 'Evrak paketi hazırlanıp Atlas\'a gönderilir; akış tamamlanır.'
+        text: 'Akış tamamlanır.'
       }
     ];
   });

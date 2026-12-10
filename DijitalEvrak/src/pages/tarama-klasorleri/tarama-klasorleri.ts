@@ -1,14 +1,16 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, ViewEncapsulation, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { DatePipe, NgTemplateOutlet } from '@angular/common';
-import { HttpContext, httpResource } from '@angular/common/http';
+import { HttpContext, HttpErrorResponse, httpResource } from '@angular/common/http';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ActivatedRoute, Router } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
+import { FlexiToastService } from 'flexi-toast';
 import GenericModel from '../../../components/generic-model/generic-model';
 import { ScanImportStatusCard } from '../../../components/scan-import-status-card/scan-import-status-card';
 import { ScanFlowGuide } from '../../../components/scan-flow-guide/scan-flow-guide';
 import { SKIP_ERROR_TOAST } from '../../interceptors/error-interceptor';
-import { ScannedDocumentService, scanSourceLabel } from '../../services/scanneddocument';
+import { ScanArchiveReason, ScannedDocumentService, scanSourceLabel } from '../../services/scanneddocument';
+import { incomingErrorMessage } from '../../services/incomingdocument';
 import { RoleService } from '../../services/role-service';
 import { PulledFile, ScanFolder, ScanFolderFile, ScanFolderState, ScanFoldersResponse } from '../../models/scan-folder.model';
 
@@ -25,13 +27,13 @@ interface NodeDef {
   hint: string;
 }
 
-/** Klasörler backend'in döndüğü sırayla (akış gelen kutusundan havuza, oradan üstlenilene); çekilenler en sonda */
+/** İş bekleyen Kayıt Bekleyenler en üstte; klasörler backend'in döndüğü sırayla (gelen kutusu → havuz → aktarımda) */
 const NODES: readonly NodeDef[] = [
+  { key: 'Pulled', label: 'Kayıt Bekleyenler', icon: 'pending_actions', hint: 'Backend\'e çekilmiş, henüz evraka bağlanmamış belgeler' },
   { key: 'Inbox', label: 'Gelen Kutusu', icon: 'move_to_inbox', hint: 'Tarayıcıdan yeni gelen dosyalar; birkaç saniye içinde havuza geçer' },
   { key: 'Okunan', label: 'Havuz', icon: 'inventory_2', hint: 'Barkodu okunmuş, backend\'e çekilmeyi bekleyen dosyalar' },
-  { key: 'Processed', label: 'Üstlenilen', icon: 'task_alt', hint: 'Backend\'e çekilerek havuzdan alınmış dosyalar' },
-  { key: 'Failed', label: 'Hatalı', icon: 'report', hint: 'Okunamayan (bozuk) dosyalar; elle incelenir' },
-  { key: 'Pulled', label: 'Çekilenler', sub: 'kaydı bekleyen', icon: 'pending_actions', hint: 'Backend\'e çekilmiş, henüz evraka bağlanmamış belgeler' }
+  { key: 'Processed', label: 'Aktarımda', icon: 'task_alt', hint: 'Evrak takibe aktarılmakta olan dosyalar; aktarım bitince klasörden silinir' },
+  { key: 'Failed', label: 'Hatalı', icon: 'report', hint: 'Okunamayan (bozuk) dosyalar; elle incelenir' }
 ];
 
 const FOLDER_KEYS = new Set<NodeKey>(['Inbox', 'Okunan', 'Processed', 'Failed']);
@@ -41,6 +43,10 @@ const DEFAULT_SOURCES = ['evrak', 'nota'];
 
 /** Gelen kutusunda bundan uzun bekleyen dosya, tarama servisinin takıldığına işaret eder */
 const INBOX_STALE_MINUTES = 5;
+
+/** Kayıt bekleyen belge taranalı bu kadar saati geçince sarı, ikincisini geçince kırmızı rozetle gösterilir */
+const PULLED_WARN_HOURS = 24;
+const PULLED_DANGER_HOURS = 72;
 
 const PAGE_SIZE = 50;
 /** Ekran açıkken listenin yenilenme aralığı */
@@ -72,11 +78,20 @@ function previewErrorMessage(status: number): string {
   }
 }
 
+/** Arşive kaldırma nedenleri; "Diğer" seçilince açıklama zorunlu */
+const ARCHIVE_REASONS: readonly { value: ScanArchiveReason; label: string; hint: string }[] = [
+  { value: 'WrongScan', label: 'Yanlış tarama', hint: 'Başka bir belge ya da yanlışlıkla taranmış' },
+  { value: 'Duplicate', label: 'Mükerrer', hint: 'Aynı belge daha önce taranıp kaydedilmiş' },
+  { value: 'BlankOrUnreadable', label: 'Boş veya okunaksız', hint: 'Boş sayfa ya da kullanılamayacak kalitede tarama' },
+  { value: 'Other', label: 'Diğer', hint: 'Nedeni açıklamaya yazın' }
+];
+const ARCHIVE_NOTE_MAX = 250;
+
 /** Sayfa sekmeleri: dosya gezgini, servislerin durumu, tarama klasörleri şeması ve akışın anlatımı */
 type PageTab = 'klasorler' | 'durum' | 'akis' | 'nasil';
 const PAGE_TABS: readonly PageTab[] = ['klasorler', 'durum', 'akis', 'nasil'];
 
-type SortField ='fileName' | 'sizeBytes' | 'modifiedAtUtc' | 'scannedAtUtc' | 'pulledAtUtc';
+type SortField ='fileName' | 'sizeBytes' | 'modifiedAtUtc' | 'scannedAtUtc';
 
 interface Selection {
   source: string;
@@ -104,10 +119,17 @@ export default class TaramaKlasorleri {
   readonly #route = inject(ActivatedRoute);
   readonly #sanitizer = inject(DomSanitizer);
   readonly #scanService = inject(ScannedDocumentService);
+  readonly #toast = inject(FlexiToastService);
 
   readonly nodes = NODES;
+  readonly #roles = inject(RoleService);
   /** Kayıt Taranmış Evraklar ekranında yapılır; o ekranın rotası yalnızca bu role açık */
-  readonly canRegister = inject(RoleService).has('Gelen Evrak');
+  readonly canRegister = this.#roles.has('Gelen Evrak');
+  /**
+   * Yanlış taranan belgeyi arşive kaldırma: Yönetici ve evrak kaydı yapan Gelen Evrak rolü
+   * (backend'de IncomingDocumentOfficers policy)
+   */
+  readonly canArchive = this.#roles.hasAny(['Yönetici', 'Gelen Evrak']);
 
   // Hata mesajı ekranda backend'in metniyle gösterildiği için genel hata toast'ı atlanır
   readonly foldersResource = httpResource<ScanFoldersResponse>(() => ({
@@ -320,9 +342,9 @@ export default class TaramaKlasorleri {
     this.search.set('');
     this.extFilter.set(DEFAULT_EXT);
     this.currentPage.set(1);
-    // Çekilenler en son çekilen üstte; üstlenilen klasörü büyür ve en son alınanlar ilgi çeker: yeniden eskiye.
+    // Çekilenler en son taranan üstte; aktarımda klasörü büyür ve en son alınanlar ilgi çeker: yeniden eskiye.
     // Diğer klasörlerde en uzun bekleyen dosya üstte olsun diye eskiden yeniye.
-    this.sortBy.set(sel.node === 'Pulled' ? 'pulledAtUtc' : 'modifiedAtUtc');
+    this.sortBy.set(sel.node === 'Pulled' ? 'scannedAtUtc' : 'modifiedAtUtc');
     this.sortDir.set(sel.node === 'Processed' || sel.node === 'Pulled' ? 'desc' : 'asc');
   }
 
@@ -431,9 +453,7 @@ export default class TaramaKlasorleri {
         ? this.pulledName(a).localeCompare(this.pulledName(b), 'tr')
         : field === 'sizeBytes'
           ? a.sizeBytes - b.sizeBytes
-          : field === 'scannedAtUtc'
-            ? a.scannedAtUtc.localeCompare(b.scannedAtUtc)
-            : a.pulledAtUtc.localeCompare(b.pulledAtUtc);
+          : a.scannedAtUtc.localeCompare(b.scannedAtUtc);
       return cmp * dir;
     });
   });
@@ -547,6 +567,71 @@ export default class TaramaKlasorleri {
     });
   }
 
+  // ---- Arşive kaldırma (yalnızca yönetici) ----
+  // Evraka bağlanmayacak (yanlış, mükerrer, boş) belge nedeniyle arşive kaldırılır: backend dosyayı silmez,
+  // arşiv klasörüne taşır. O sırada evraka bağlanmışsa / Seri Kayıt'ta açıksa backend 409 ile reddeder.
+  readonly archiveReasons = ARCHIVE_REASONS;
+  readonly archiveNoteMax = ARCHIVE_NOTE_MAX;
+  readonly archiveTarget = signal<PulledFile | null>(null);
+  readonly archiveReason = signal<ScanArchiveReason | null>(null);
+  readonly archiveNote = signal('');
+  readonly archiving = signal(false);
+  readonly archiveDialog = viewChild<ElementRef<HTMLDialogElement>>('archiveDialog');
+
+  readonly archiveNoteRequired = computed(() => this.archiveReason() === 'Other');
+  readonly canConfirmArchive = computed(() =>
+    !!this.archiveReason() && !this.archiving() && (!this.archiveNoteRequired() || !!this.archiveNote().trim()));
+
+  openArchive(file: PulledFile): void {
+    if (!this.canArchive) return;
+    this.closePreview();
+    this.archiveTarget.set(file);
+    this.archiveReason.set(null);
+    this.archiveNote.set('');
+    this.archiveDialog()?.nativeElement.showModal();
+  }
+
+  closeArchive(): void {
+    if (this.archiving()) return;
+    this.archiveTarget.set(null);
+    const dialog = this.archiveDialog()?.nativeElement;
+    if (dialog?.open) dialog.close();
+  }
+
+  /** İşlem sürerken Esc pencereyi kapatmasın */
+  onArchiveCancel(event: Event): void {
+    if (this.archiving()) event.preventDefault();
+  }
+
+  confirmArchive(): void {
+    const file = this.archiveTarget();
+    const reason = this.archiveReason();
+    if (!file || !reason || !this.canConfirmArchive()) return;
+    const note = this.archiveNote().trim().slice(0, ARCHIVE_NOTE_MAX) || null;
+    this.archiving.set(true);
+    this.#scanService.archiveScanPoolFile({ source: file.source, fileName: file.fileName, reason, note }).subscribe({
+      next: res => {
+        this.archiving.set(false);
+        this.closeArchive();
+        this.#toast.showToast('Arşive kaldırıldı', res?.message || 'Belge arşive kaldırıldı.', 'success');
+        this.refresh();
+      },
+      error: (err: HttpErrorResponse) => {
+        this.archiving.set(false);
+        const fallback = err?.status === 404 || err?.status === 405
+          ? 'Sunucuda arşive kaldırma özelliği henüz yok.'
+          : err?.status === 401 || err?.status === 403
+            ? 'Arşive kaldırma yetkiniz yok.'
+            : 'Belge arşive kaldırılamadı.';
+        // Uç varsa her hata MessageResponse.message ile gelir ve aynen gösterilir. "Özellik henüz yok" yalnızca
+        // gövdesiz 404 / 405'te (uç deploy edilmemiş); mesajlı 404 = belge artık Kayıt Bekleyenler'de değil.
+        this.#toast.showToast('Kaldırılamadı', incomingErrorMessage(err, fallback), 'error');
+        // Belge bu arada bağlandıysa / arşivlendiyse (409, mesajlı 404) liste güncellensin
+        if (err?.status === 409 || (err?.status === 404 && incomingErrorMessage(err, '') !== '')) this.refresh();
+      }
+    });
+  }
+
   // ---- Biçimlendirme ----
   formatSize(bytes: number): string {
     if (bytes < 1024) return `${bytes} B`;
@@ -568,6 +653,12 @@ export default class TaramaKlasorleri {
     if (days < 30) return `${days} gün önce`;
     const months = Math.floor(days / 30);
     return months < 12 ? `${months} ay önce` : `${Math.floor(days / 365)} yıl önce`;
+  }
+
+  /** Kayıt bekleyen belgenin taranalı ne kadar beklediğine göre rozet seviyesi */
+  pulledAgeLevel(p: PulledFile): 'danger' | 'warn' | null {
+    const hours = this.#ageMinutes(p.scannedAtUtc) / 60;
+    return hours >= PULLED_DANGER_HOURS ? 'danger' : hours >= PULLED_WARN_HOURS ? 'warn' : null;
   }
 
   isPdf(file: ScanFolderFile): boolean {

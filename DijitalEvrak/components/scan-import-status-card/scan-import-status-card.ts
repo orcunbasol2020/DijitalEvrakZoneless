@@ -98,6 +98,8 @@ export class ScanImportStatusCard {
   readonly loadError = signal<string | null>(null);
   /** Endpoint yok (404): kart hiç gösterilmez */
   readonly unavailable = signal(false);
+  /** Pod tablosu teknik ayrıntı; varsayılan kapalı */
+  readonly showPods = signal(false);
   /** Kapanmış (Stopped) pod'lar dağıtımdan sonra bir gün listede kalır; varsayılan gizli */
   readonly showStopped = signal(false);
   readonly runningNow = signal(false);
@@ -108,7 +110,6 @@ export class ScanImportStatusCard {
   readonly now = signal(Date.now());
   /** Durumun son alındığı an (sunucu saati) */
   readonly lastCheckedAt = signal<string | null>(null);
-  readonly pollSeconds = POLL_MS / 1000;
 
   readonly overall = computed<Overall | null>(() => {
     const s = this.status();

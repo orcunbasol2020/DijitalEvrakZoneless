@@ -3,35 +3,18 @@
 
 <div class="tk-page">
 
-<!-- Karşılama şeridi: Kontrol Paneli ile aynı mavi gradyan -->
-<section class="ad-hero tk-hero">
-    <div class="ad-hero-glow ad-hero-glow-a"></div>
-    <div class="ad-hero-glow ad-hero-glow-b"></div>
-
-    <div class="ad-hero-text">
-        <div class="ad-hero-kicker">
-            <span class="material-symbols-outlined">folder_open</span>
-            Taranan Evraklar
-        </div>
-    </div>
-
-    <!-- Her çağrı paylaşımı baştan taradığı için otomatik yenileme yok -->
-    <div class="ad-hero-actions">
-        <button type="button" class="ad-hero-btn" title="Klasörleri yeniden tara"
-            [class.is-spinning]="loading()" [disabled]="loading()" (click)="refresh()">
-            <span class="material-symbols-outlined tk-refresh-icon">refresh</span>
-            Yenile
-        </button>
-    </div>
-</section>
-
 <!-- Sekmeler (Ayarlar ile aynı dil). Servis Durumu sekmesindeki işaret, Klasörler açıkken de
      sorunun gözden kaçmaması için: hata simgesi ya da servisin açık / kapalı noktası. -->
-<nav class="tk-tabs" role="tablist" aria-label="Taranan evraklar bölümleri">
+<div class="tk-tabs">
+<div class="tk-tablist" role="tablist" aria-label="Taranan evraklar bölümleri">
     <button type="button" class="tk-tab" role="tab" [class.is-active]="tab() === 'klasorler'"
         [attr.aria-selected]="tab() === 'klasorler'" (click)="selectTab('klasorler')">
         <span class="material-symbols-outlined tk-tab-icon">folder_open</span>
-        Klasörler
+        Tarama Klasörleri
+        <!-- Başka sekmedeyken de biriken iş görünsün: tüm kaynaklarda kaydı bekleyen belge sayısı -->
+        @if (pulled().length) {
+            <span class="tk-tab-badge" [title]="pulled().length + ' belge kayıt bekliyor'">{{ pulled().length }}</span>
+        }
     </button>
     <button type="button" class="tk-tab" role="tab" [class.is-active]="tab() === 'durum'"
         [attr.aria-selected]="tab() === 'durum'" (click)="selectTab('durum')">
@@ -57,7 +40,21 @@
         <span class="material-symbols-outlined tk-tab-icon">lightbulb</span>
         Nasıl çalışır?
     </button>
-</nav>
+</div>
+
+    <!-- Sekme listesinin dışında (ekran okuyucu sekme saymasın); liste ayrıca dakikada bir kendiliğinden yenilenir -->
+    <div class="tk-tabs-side">
+        <span class="tk-last-read" [title]="lastUpdated() ? 'Son okuma: ' + (lastUpdated() | date:'dd.MM.yyyy HH:mm:ss') : ''">
+            <span class="material-symbols-outlined">schedule</span>
+            @if (lastUpdated(); as at) { Son okuma {{ at | date:'HH:mm' }} } @else { Henüz okunmadı }
+        </span>
+        <button type="button" class="tk-refresh-btn" title="Klasörleri yeniden tara"
+            [class.is-spinning]="loading()" [disabled]="loading()" (click)="refresh()">
+            <span class="material-symbols-outlined tk-refresh-icon">refresh</span>
+            Yenile
+        </button>
+    </div>
+</div>
 
 @if (tab() === 'akis') {
     <app-scan-flow-guide view="folders" [intervalSeconds]="importIntervalSeconds()" [folders]="folders()"
@@ -81,8 +78,8 @@
         <header class="sis-head">
             <span class="sis-avatar"><span class="material-symbols-outlined">folder_open</span></span>
             <div class="sis-head-text">
-                <h3 class="sis-title" id="tk-folder-title">Tarama klasörleri</h3>
-                <p class="sis-sub">Tarama paylaşımındaki klasörler {{ refreshMinutes }} dakikada bir okunur</p>
+                <h3 class="sis-title" id="tk-folder-title"
+                    [title]="'Tarama paylaşımındaki klasörler ' + refreshMinutes + ' dakikada bir okunur'">Tarama klasörleri</h3>
             </div>
             <div class="sis-head-side">
                 <span class="sis-pill" role="status">
@@ -93,27 +90,22 @@
         </header>
 
         <div class="sis-metrics tk-folder-metrics">
-            <div class="sis-metric" [class.is-warn]="counts.staleInbox > 0">
+            <!-- Yalnızca sayılar; ne anlama geldikleri üzerine gelince -->
+            <div class="sis-metric" [class.is-warn]="counts.staleInbox > 0" title="Tarayıcıdan gelen, henüz okunmamış dosyalar">
                 <div class="sis-metric-label">Gelen kutusu</div>
                 <div class="sis-metric-value">{{ foldersError() ? '—' : counts.Inbox }}</div>
-                <div class="sis-metric-sub">
-                    @if (counts.staleInbox) { {{ counts.staleInbox }} dosya {{ staleMinutes }} dk+ bekliyor } @else { Okunmayı bekleyen }
-                </div>
             </div>
-            <div class="sis-metric">
+            <div class="sis-metric" title="Barkodu okunmuş, backend'e çekilmeyi bekleyen dosyalar">
                 <div class="sis-metric-label">Havuz</div>
                 <div class="sis-metric-value">{{ foldersError() ? '—' : counts.Okunan }}</div>
-                <div class="sis-metric-sub">Çekilmeyi bekleyen</div>
             </div>
-            <div class="sis-metric" [class.is-warn]="counts.Failed > 0">
+            <div class="sis-metric" [class.is-warn]="counts.Failed > 0" title="Okunamayan, elle incelenmesi gereken dosyalar">
                 <div class="sis-metric-label">Hatalı</div>
                 <div class="sis-metric-value">{{ foldersError() ? '—' : counts.Failed }}</div>
-                <div class="sis-metric-sub">Okunamayan dosya</div>
             </div>
-            <div class="sis-metric">
+            <div class="sis-metric" title="Çekilmiş, henüz evraka bağlanmamış belgeler">
                 <div class="sis-metric-label">Kaydı bekleyen</div>
                 <div class="sis-metric-value">{{ pulled().length }}</div>
-                <div class="sis-metric-sub">Çekilmiş, evraka bağlanmamış</div>
             </div>
         </div>
 
@@ -123,31 +115,20 @@
                 <span class="material-symbols-outlined">error</span>
                 <div>
                     <strong>{{ message }}</strong>
-                    @if (lastUpdated()) { Göstergeler ve Klasörler sekmesi son başarılı okumaya aittir. }
+                    @if (lastUpdated()) { Gösterilenler son başarılı okumaya ait. }
                 </div>
             </div>
         } @else if (foldersError(); as message) {
             <div class="sis-note is-danger" role="alert">
                 <span class="material-symbols-outlined">cloud_off</span>
-                <div><strong>Tarama klasörleri alınamadı</strong>{{ message }} Kaydı bekleyen belgeler günceldir.</div>
+                <div><strong>Klasörler okunamadı</strong>{{ message }}</div>
             </div>
         } @else if (counts.staleInbox) {
             <div class="sis-note is-warn">
                 <span class="material-symbols-outlined">hourglass_bottom</span>
-                <div><strong>Gelen kutusunda bekleyen dosya var</strong>{{ counts.staleInbox }} dosya {{ staleMinutes }} dakikadan uzun süredir bekliyor. Tarama servisi dosyaları okumuyor olabilir.</div>
+                <div><strong>Gelen kutusunda takılı dosya</strong>{{ counts.staleInbox }} dosya {{ staleMinutes }} dakikadan uzun süredir bekliyor.</div>
             </div>
         }
-
-        <footer class="sis-foot">
-            <span class="sis-foot-text">
-                <span class="material-symbols-outlined">schedule</span>
-                @if (lastUpdated(); as at) { Son okuma {{ at | date: 'HH:mm:ss' }} } @else { Henüz okunmadı }
-            </span>
-            <button type="button" class="btn btn-sm sis-btn" [disabled]="loading()" (click)="refresh()">
-                <span class="material-symbols-outlined" [class.sis-spin]="loading()">refresh</span>
-                {{ requestError() || foldersError() ? 'Yeniden dene' : 'Şimdi oku' }}
-            </button>
-        </footer>
     </section>
 </section>
 
@@ -156,7 +137,6 @@
 
     <!-- Sol: klasör ağacı -->
     <nav class="tk-tree" aria-label="Tarama klasörleri">
-        <div class="tk-tree-title">KLASÖRLER</div>
 
         @if (!sources().length) {
             @if (loading()) {
@@ -173,7 +153,8 @@
 
         @for (source of sources(); track source) {
             <div class="tk-node">
-                <div class="tk-row tk-row-root" [class.is-selected]="isSelected(source, null)">
+                <div class="tk-row tk-row-root" [class.is-selected]="isSelected(source, null)"
+                    [class.has-selected-child]="selection()?.source === source && !!selection()?.node">
                     <button type="button" class="tk-caret" [attr.aria-expanded]="isExpanded(source)"
                         [attr.aria-label]="(isExpanded(source) ? 'Daralt: ' : 'Genişlet: ') + sourceLabel(source)"
                         (click)="toggleExpanded(source, $event)">
@@ -319,28 +300,23 @@
                     </div>
                 } @else {
                     <div class="table-responsive">
-                        <table class="table tk-table mb-0">
+                        <table class="table tk-table is-fixed is-striped is-pulled mb-0">
                             <thead>
                                 <tr>
-                                    <th>
+                                    <th class="tk-col-qr">Evrak no</th>
+                                    <th class="tk-col-name">
                                         <button type="button" class="tk-sort" (click)="sort('fileName')">
                                             Dosya adı <span class="material-symbols-outlined" [class.active]="sortBy() === 'fileName'">{{ sortIcon('fileName') }}</span>
                                         </button>
                                     </th>
-                                    <th class="tk-col-qr">Evrak no</th>
+                                    <th class="tk-col-date">
+                                        <button type="button" class="tk-sort" (click)="sort('scannedAtUtc')">
+                                            Tarih <span class="material-symbols-outlined" [class.active]="sortBy() === 'scannedAtUtc'">{{ sortIcon('scannedAtUtc') }}</span>
+                                        </button>
+                                    </th>
                                     <th class="tk-col-size">
                                         <button type="button" class="tk-sort" (click)="sort('sizeBytes')">
                                             Boyut <span class="material-symbols-outlined" [class.active]="sortBy() === 'sizeBytes'">{{ sortIcon('sizeBytes') }}</span>
-                                        </button>
-                                    </th>
-                                    <th class="tk-col-date">
-                                        <button type="button" class="tk-sort" (click)="sort('scannedAtUtc')">
-                                            Taranma <span class="material-symbols-outlined" [class.active]="sortBy() === 'scannedAtUtc'">{{ sortIcon('scannedAtUtc') }}</span>
-                                        </button>
-                                    </th>
-                                    <th class="tk-col-date">
-                                        <button type="button" class="tk-sort" (click)="sort('pulledAtUtc')">
-                                            Çekilme <span class="material-symbols-outlined" [class.active]="sortBy() === 'pulledAtUtc'">{{ sortIcon('pulledAtUtc') }}</span>
                                         </button>
                                     </th>
                                     <th class="tk-col-actions"><span class="visually-hidden">İşlemler</span></th>
@@ -348,13 +324,11 @@
                             </thead>
                             <tbody>
                                 @for (p of pagedPulled(); track p.fileName) {
-                                    <tr>
-                                        <td>
-                                            <div class="tk-file">
-                                                <span class="material-symbols-outlined tk-file-icon is-pdf">picture_as_pdf</span>
-                                                <span class="tk-file-name" [title]="p.fileName">{{ pulledName(p) }}</span>
-                                            </div>
-                                        </td>
+                                    @let age = pulledAgeLevel(p);
+                                    <!-- Satıra tıklamak (klavyede odaklanıp Enter) önizlemeyi açar -->
+                                    <tr class="is-clickable" [class.is-untagged]="!p.qrCodes.length" tabindex="0"
+                                        title="Taranmış Evrakı Göster"
+                                        (click)="openPreview(p)" (keydown.enter)="$event.target === $event.currentTarget && openPreview(p)">
                                         <td class="tk-col-qr">
                                             @if (p.qrCodes.length) {
                                                 @for (code of p.qrCodes; track code) {
@@ -364,24 +338,51 @@
                                                 <span class="tk-qr-missing">Etiket okunamadı</span>
                                             }
                                         </td>
+                                        <td class="tk-col-name">
+                                            <div class="tk-file">
+                                                <span class="tk-file-name is-muted" [title]="p.fileName">{{ pulledName(p) }}</span>
+                                            </div>
+                                        </td>
+                                        <td class="tk-col-date">
+                                            <!-- Bekleme süresi göreli; tam tarama ve çekilme tarihi üzerine gelince / odaklanınca -->
+                                            <span class="tk-date" tabindex="0" [class.is-warn]="age === 'warn'" [class.is-danger]="age === 'danger'">
+                                                {{ relativeTime(p.scannedAtUtc) }}
+                                                <span class="tk-date-tip" role="tooltip">
+                                                    <span class="tk-date-tip-row">
+                                                        <span class="material-symbols-outlined">document_scanner</span>
+                                                        <span class="tk-date-tip-key">Tarama</span>
+                                                        <span class="tk-date-tip-val">{{ p.scannedAtUtc ? (p.scannedAtUtc | date:'dd.MM.yyyy HH:mm') : '-' }}</span>
+                                                    </span>
+                                                    <span class="tk-date-tip-row">
+                                                        <span class="material-symbols-outlined">cloud_download</span>
+                                                        <span class="tk-date-tip-key">Çekilme</span>
+                                                        <span class="tk-date-tip-val">{{ p.pulledAtUtc ? (p.pulledAtUtc | date:'dd.MM.yyyy HH:mm') : '-' }}</span>
+                                                    </span>
+                                                </span>
+                                            </span>
+                                        </td>
                                         <td class="tk-col-size">{{ formatSize(p.sizeBytes) }}</td>
-                                        <td class="tk-col-date">{{ p.scannedAtUtc | date:'dd.MM.yyyy HH:mm' }}</td>
-                                        <td class="tk-col-date">{{ p.pulledAtUtc | date:'dd.MM.yyyy HH:mm' }}</td>
                                         <td class="tk-col-actions">
-                                            <button type="button" class="tk-icon-btn" title="Önizle" aria-label="Önizle" (click)="openPreview(p)">
-                                                <span class="material-symbols-outlined">visibility</span>
-                                            </button>
-                                            @if (canRegister) {
-                                                <button type="button" class="tk-icon-btn" title="Taranmış Evraklar ekranında kaydet"
-                                                    aria-label="Kaydet" (click)="register(p)">
-                                                    <span class="material-symbols-outlined">assignment_add</span>
-                                                </button>
-                                            }
+                                            <div class="tk-row-actions">
+                                                @if (canArchive) {
+                                                    <!-- Evraka bağlanmayacak belge (yanlış / mükerrer / boş): nedeniyle arşive kaldırılır -->
+                                                    <button type="button" class="tk-act-btn is-quiet" title="Arşive kaldır"
+                                                        aria-label="Arşive kaldır" (click)="openArchive(p); $event.stopPropagation()">
+                                                        <span class="material-symbols-outlined">delete</span>
+                                                    </button>
+                                                }
+                                                @if (canRegister) {
+                                                    <button type="button" class="tk-act-btn is-primary" title="Evrak Kayıt"
+                                                        aria-label="Evrak Kayıt" (click)="register(p); $event.stopPropagation()">
+                                                        <span class="material-symbols-outlined">chevron_right</span>
+                                                    </button>
+                                                }
+                                            </div>
                                         </td>
                                     </tr>
                                 } @empty {
                                     <tr>
-                                        <td colspan="6" class="tk-no-match">"{{ search() }}" ile eşleşen belge yok.</td>
+                                        <td colspan="5" class="tk-no-match">"{{ search() }}" ile eşleşen belge yok.</td>
                                     </tr>
                                 }
                             </tbody>
@@ -391,16 +392,6 @@
 
                 <div class="tk-foot">
                     <div class="tk-foot-info">
-                        @if (totalCount()) {
-                            <span class="tk-summary">
-                                @if (filteredCount() !== totalCount()) {
-                                    {{ filteredCount() }} / {{ totalCount() }} belge gösteriliyor ·
-                                } @else {
-                                    {{ totalCount() }} belge ·
-                                }
-                                {{ formatSize(totalSize()) }}
-                            </span>
-                        }
                         <ng-container *ngTemplateOutlet="pager" />
                     </div>
                 </div>
@@ -440,7 +431,7 @@
                     }
 
                     <div class="table-responsive">
-                        <table class="table tk-table mb-0">
+                        <table class="table tk-table is-fixed is-striped mb-0">
                             <thead>
                                 <tr>
                                     <th>
@@ -530,9 +521,6 @@
     </section>
 </div>
 
-@if (lastUpdated(); as at) {
-    <div class="tk-updated">Son güncelleme: {{ at | date:'dd.MM.yyyy HH:mm:ss' }}</div>
-}
 }
 
 </div>
@@ -586,5 +574,72 @@
                 }
             </div>
         </div>
+}
+</dialog>
+
+<!-- Arşive kaldırma: neden seçilmeden onaylanamaz; arka plana tıklamak kapatmaz (yanlışlıkla iptal / onay
+     olmasın), Esc ve Vazgeç kapatır. İşlem sürerken kapatılamaz. -->
+<dialog #archiveDialog class="tk-archive-dialog" aria-labelledby="tk-archive-title" aria-describedby="tk-archive-desc"
+    (close)="closeArchive()" (cancel)="onArchiveCancel($event)">
+@if (archiveTarget(); as file) {
+    <form class="tk-archive" (submit)="$event.preventDefault(); confirmArchive()">
+        <div class="tk-archive-head">
+            <span class="tk-archive-icon"><span class="material-symbols-outlined">archive</span></span>
+            <div>
+                <h3 id="tk-archive-title" class="tk-archive-title">Arşive kaldır</h3>
+                <p id="tk-archive-desc" class="tk-archive-sub">
+                    Belge Kayıt Bekleyenler'den çıkar ve arşiv klasörüne taşınır. Dosya silinmez.
+                </p>
+            </div>
+        </div>
+
+        <div class="tk-archive-file">
+            @if (file.qrCodes.length) {
+                @for (code of file.qrCodes; track code) {
+                    <span class="tk-qr">{{ code }}</span>
+                }
+            } @else {
+                <span class="tk-qr-missing">Etiket okunamadı</span>
+            }
+            <span class="tk-file-name is-muted" [title]="file.fileName">{{ pulledName(file) }}</span>
+            <span class="tk-archive-when">{{ file.scannedAtUtc | date:'dd.MM.yyyy HH:mm' }} taranmış</span>
+        </div>
+
+        <fieldset class="tk-archive-reasons" [disabled]="archiving()">
+            <legend>Neden</legend>
+            @for (r of archiveReasons; track r.value) {
+                <label class="tk-reason" [class.is-checked]="archiveReason() === r.value">
+                    <input type="radio" name="tk-archive-reason" [value]="r.value"
+                        [checked]="archiveReason() === r.value" (change)="archiveReason.set(r.value)">
+                    <span class="tk-reason-text">
+                        <span class="tk-reason-label">{{ r.label }}</span>
+                        <span class="tk-reason-hint">{{ r.hint }}</span>
+                    </span>
+                </label>
+            }
+        </fieldset>
+
+        <label class="tk-archive-note">
+            <span class="tk-archive-note-label">
+                Açıklama
+                @if (archiveNoteRequired()) { <span class="tk-req">(zorunlu)</span> } @else { <span class="tk-opt">(isteğe bağlı)</span> }
+            </span>
+            <textarea class="form-control form-control-sm" rows="2" [attr.maxlength]="archiveNoteMax"
+                [disabled]="archiving()" [value]="archiveNote()" (input)="archiveNote.set($any($event.target).value)"
+                [placeholder]="archiveNoteRequired() ? 'Nedeni kısaca yazın' : 'Gerekirse not ekleyin'"></textarea>
+            <span class="tk-archive-count">{{ archiveNote().length }} / {{ archiveNoteMax }}</span>
+        </label>
+
+        <div class="tk-archive-actions">
+            <button type="button" class="btn btn-sm btn-light" [disabled]="archiving()" (click)="closeArchive()">Vazgeç</button>
+            <button type="submit" class="btn btn-sm tk-archive-confirm" [disabled]="!canConfirmArchive()">
+                @if (archiving()) {
+                    <span class="spinner-border spinner-border-sm" role="status"></span> Kaldırılıyor…
+                } @else {
+                    <span class="material-symbols-outlined">archive</span> Arşive kaldır
+                }
+            </button>
+        </div>
+    </form>
 }
 </dialog>
