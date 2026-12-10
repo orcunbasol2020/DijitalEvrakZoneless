@@ -71,6 +71,11 @@ const STATUS_PRE_RECORD = 1;
 // Yayına gönderilmiş olanlar yayın durumuna göre ayrılır (Yayınlandı / Aktarımda / Aktarım Hatalı).
 type PublishView = 'all' | 'record' | 'done' | 'progress' | 'failed';
 
+/** Numara karşılaştırması için yalnızca harf ve rakam ("2026/123 456" → "2026123456") */
+function compactNo(value?: string | null): string {
+  return (value ?? '').toLocaleLowerCase('tr').replace(/[^\p{L}\p{N}]/gu, '');
+}
+
 function isPreRecord(d: IncomingDocumentModel): boolean {
   return !isSentToPublish(d) && d.status === STATUS_PRE_RECORD;
 }
@@ -291,8 +296,35 @@ export default class Documentlist {
   // Aktarımı hatalı evrak sayısı: üst kartta uyarı çipi olarak gösterilir
   readonly failedCount = computed(() => this.documents().filter(d => isPublishFailed(d)).length);
 
+  /**
+   * Arama: her kelime evrakın herhangi bir alanında geçmeli (ör. "ankara 2026"). Belge no ve orijinal no'da ayrıca
+   * "/", boşluk ve tire yok sayılır ("2026123456" → 2026/123456). Arama yoksa null.
+   */
+  readonly #searchMatcher = computed(() => {
+    const query = this.search().trim().toLocaleLowerCase('tr');
+    if (!query) return null;
+    const terms = query.split(/\s+/).filter(Boolean);
+    const compactQuery = compactNo(query);
+    return (d: IncomingDocumentModel) => {
+      if (compactQuery && (compactNo(d.qrCode).includes(compactQuery) || compactNo(d.orginalNo).includes(compactQuery))) {
+        return true;
+      }
+      const haystack = [
+        d.qrCode, d.orginalNo, d.subject, d.currentAssignmentUser,
+        this.fromName(d), this.toName(d, false), this.toName(d)
+      ].filter(Boolean).join(' ').toLocaleLowerCase('tr');
+      return terms.every(t => haystack.includes(t));
+    };
+  });
+
+  /** Süzgeçlerle sonuç yokken yalnızca aramaya uyan evrak sayısı (boş listede "Süzgeçler olmadan ara" için) */
+  readonly searchOnlyCount = computed(() => {
+    const match = this.#searchMatcher();
+    return match ? this.documents().filter(match).length : 0;
+  });
+
   readonly filteredRows = computed(() => {
-    const terms = this.search().trim().toLocaleLowerCase('tr').split(/\s+/).filter(Boolean);
+    const match = this.#searchMatcher();
     const urgency = this.urgencyFilter();
     const security = this.securityFilter();
     const type = this.typeFilter();
@@ -326,14 +358,7 @@ export default class Documentlist {
       if (publish === 'done' && !isPublished(d)) return false;
       if (publish === 'progress' && !isPublishing(d)) return false;
       if (publish === 'failed' && !isPublishFailed(d)) return false;
-      if (terms.length) {
-        // Her kelime evrakın herhangi bir alanında geçmeli (ör. "ankara 2026")
-        const haystack = [
-          d.qrCode, d.orginalNo, d.subject, d.currentAssignmentUser,
-          this.fromName(d), this.toName(d, false), this.toName(d)
-        ].filter(Boolean).join(' ').toLocaleLowerCase('tr');
-        if (!terms.every(t => haystack.includes(t))) return false;
-      }
+      if (match && !match(d)) return false;
       return true;
     });
 
@@ -625,6 +650,13 @@ export default class Documentlist {
     this.dateTo.set('');
     this.publishFilter.set('all');
     this.page.set(1);
+  }
+
+  /** Arama kalır, diğer süzgeçler (tarih, durum, birim ...) kaldırılır */
+  clearFiltersKeepSearch(): void {
+    const search = this.search();
+    this.clearFilters();
+    this.search.set(search);
   }
 
   goToPage(p: number): void {

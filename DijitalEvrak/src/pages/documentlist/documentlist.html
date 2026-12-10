@@ -46,7 +46,7 @@
           <span class="material-symbols-outlined">search</span>
           Ara
         </span>
-        <input type="search" placeholder="Evrak no, konu, kurum, birim, orijinal no ya da personel"
+        <input type="search" placeholder="Belge no, konu, kurum, birim, orijinal no ya da personel"
           [ngModel]="search()" (ngModelChange)="setFilter(search, $event)" aria-label="Ara" />
         @if (search()) {
           <button type="button" class="dl-search-clear" title="Aramayı temizle" aria-label="Aramayı temizle"
@@ -298,6 +298,12 @@
           <span class="sq-empty-icon"><span class="material-symbols-outlined">folder</span></span>
           <div class="sq-empty-title">{{ emptyText().title }}</div>
           <div class="sq-empty-desc">{{ emptyText().desc }}</div>
+          <!-- Aramaya uyan evrak var ama diğer süzgeçler (tarih, durum ...) eliyor -->
+          @if (searchOnlyCount()) {
+            <button type="button" class="sq-tool" (click)="clearFiltersKeepSearch()">
+              <span class="material-symbols-outlined">travel_explore</span>Süzgeçler olmadan {{ searchOnlyCount() }} sonuç var
+            </button>
+          }
           @if (hasActiveFilters()) {
             <button type="button" class="sq-tool" (click)="clearFilters()">
               <span class="material-symbols-outlined">filter_alt_off</span>Kriterleri temizle
