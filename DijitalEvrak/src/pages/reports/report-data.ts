@@ -13,7 +13,7 @@ import { OutgoingDocumentModel, OutgoingDocumentStatus } from '../../models/outg
 import { EnvelopeModel, EnvelopeStatus, EnvelopeStatusLabels } from '../../models/envelope.model';
 import { UrgencyDegreeEnum, UrgencyDegreeLabels } from '../../models/urgencydegree.model';
 import { SecurityDegreeEnum, SecurityDegreeLabels } from '../../models/securitydegree.model';
-import { DocumentTypeEnum, DocumentTypeLabels } from '../../models/documenttype.model';
+import { DocumentTypeEnum, DocumentTypeLabels, documentTypeStatLabel } from '../../models/documenttype.model';
 import { isPublished, publishStatusLabel } from '../../models/publishstatus.model';
 
 export type Direction = 'in' | 'out';
@@ -45,6 +45,8 @@ export interface ReportDoc {
   security: number | null;
   securityLabel: string;
   typeLabel: string;
+  /** İstatistik / süzgeç için tür: e-Nota da "Nota" (aynı tür, yalnızca web kanalı). Liste ve dışa aktarımda typeLabel */
+  typeStatLabel: string;
   languageName: string;
   statusLabel: string;
   /** Gelen: teslim alındı (status 3). Giden: teslim edildi (status 3). */
@@ -242,6 +244,7 @@ export class ReportDataService {
           security: d.securityDegree ?? null,
           securityLabel: SecurityDegreeLabels[d.securityDegree as SecurityDegreeEnum] ?? UNKNOWN,
           typeLabel: DocumentTypeLabels[d.documentTypeId as DocumentTypeEnum] ?? UNKNOWN,
+          typeStatLabel: documentTypeStatLabel(d.documentTypeId) ?? UNKNOWN,
           languageName: languages.get(String(d.languageId ?? '').toLowerCase()) ?? UNKNOWN,
           statusLabel: INCOMING_STATUS_LABELS[d.status] ?? UNKNOWN,
           delivered: d.status === 3,
@@ -282,6 +285,7 @@ export class ReportDataService {
           security: d.securityDegree ?? null,
           securityLabel: SecurityDegreeLabels[d.securityDegree as SecurityDegreeEnum] ?? UNKNOWN,
           typeLabel: OUTGOING_TYPE_LABELS[d.type ?? 0] ?? UNKNOWN,
+          typeStatLabel: OUTGOING_TYPE_LABELS[d.type ?? 0] ?? UNKNOWN,
           languageName: languages.get(String(d.languageId ?? '').toLowerCase()) ?? UNKNOWN,
           statusLabel: OUTGOING_STATUS_LABELS[d.status] ?? UNKNOWN,
           delivered: d.status === OutgoingDocumentStatus.TeslimEdildi,

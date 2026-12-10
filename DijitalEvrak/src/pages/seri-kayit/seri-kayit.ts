@@ -26,7 +26,7 @@ import {
 import { ATLAS_MAPPING_NOTE, ATLAS_TEST_MODE_NOTE, AtlasTransferService } from '../../services/atlas-transfer';
 import { SecurityDegreeEnum, SecurityDegreeLabels } from '../../models/securitydegree.model';
 import { UrgencyDegreeEnum, UrgencyDegreeLabels } from '../../models/urgencydegree.model';
-import { DocumentTypeEnum, DocumentTypeLabels } from '../../models/documenttype.model';
+import { extraIncomingDocumentType, incomingDocumentTypeOptions } from '../../models/documenttype.model';
 import { idKey } from '../../models/ids';
 import { normalizeDocumentNo } from '../../utils/document-number';
 
@@ -131,10 +131,8 @@ export default class SeriKayit implements OnInit, OnDestroy {
     .map(([value, label]) => ({ value: Number(value), label }));
   readonly urgencyDegreeOptions = Object.entries(UrgencyDegreeLabels)
     .map(([value, label]) => ({ value: Number(value), label }));
-  // Gelen evrak kaydında Nota seçilmez (Evrak Kayıt ile aynı)
-  readonly documentTypeOptions = Object.entries(DocumentTypeLabels)
-    .map(([value, label]) => ({ value: Number(value), label }))
-    .filter(o => o.value !== DocumentTypeEnum.Nota);
+  // Evrak türü: yalnızca Yazı ve Nota (Evrak Kayıt ile aynı); listede olmayan kayıtlı tür seçili görünsün diye eklenir
+  readonly documentTypeOptions = computed(() => incomingDocumentTypeOptions(this.extraDocumentType()));
   readonly institutionSearch = institutionSearch();
   readonly institutionMinSearch = INSTITUTION_MIN_SEARCH;
   // Listede bulunamayan kurum eklenebilir; pencere açıkken aramaya yazılan metni tutar
@@ -211,6 +209,8 @@ export default class SeriKayit implements OnInit, OnDestroy {
     const item = this.item();
     return !!item && !hasFile(item);
   });
+  private readonly extraDocumentType = toSignal(
+    this.form.controls.documentTypeId.valueChanges.pipe(map(extraIncomingDocumentType)), { initialValue: null });
   // Zoneless: damga formdaki gizlilik seçimini izler
   readonly selectedSecurity = toSignal(this.form.controls.securityDegree.valueChanges, {
     initialValue: this.form.controls.securityDegree.value

@@ -74,7 +74,7 @@
                 <label for="belgeTuru" class="zm-field-label">Evrak Türü</label>
                 <select id="belgeTuru" formControlName="documentTypeId" class="form-select ok-input">
                   <option [ngValue]="null" disabled>Seçiniz</option>
-                  <option *ngFor="let opt of documentTypeOptions" [ngValue]="opt.value">{{ opt.label }}</option>
+                  <option *ngFor="let opt of documentTypeOptions()" [ngValue]="opt.value">{{ opt.label }}</option>
                 </select>
               </div>
               <div class="zm-field">

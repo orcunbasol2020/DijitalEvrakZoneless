@@ -36,7 +36,7 @@ import { DocumentTransactionModel } from '../../models/documenttransaction.model
 import { SecurityDegreeEnum, SecurityDegreeLabels } from '../../models/securitydegree.model';
 import { UrgencyDegreeEnum, UrgencyDegreeLabels } from '../../models/urgencydegree.model';
 import { actionRequiredBadgeClass, actionRequiredLabel, actionRequiredOptions } from '../../models/actionrequired.model';
-import { DocumentTypeEnum, DocumentTypeLabels } from '../../models/documenttype.model';
+import { DocumentTypeEnum, extraIncomingDocumentType, incomingDocumentTypeOptions } from '../../models/documenttype.model';
 import { DocumentAllocation } from '../../services/documentallocation';
 import { RoleService } from '../../services/role-service';
 import { UPLOAD_DOCUMENT_ROLES, UploadDocumentModal } from '../../../components/upload-document-modal/upload-document-modal';
@@ -473,15 +473,10 @@ export default class Evrakkayit implements OnInit {
 
   readonly actionRequiredOptions = actionRequiredOptions;
 
-  // Gelen evrak kaydında seçilemeyen türler (enum'da kalır, listede görünmez)
-  private static readonly hiddenDocumentTypes: ReadonlySet<DocumentTypeEnum> = new Set([
-    DocumentTypeEnum.Nota,
-  ]);
-
-  // Evrak türü seçenekleri ortak enum'dan (giden evrak ve zarf etiketi ekranlarıyla aynı liste)
-  readonly documentTypeOptions = Object.entries(DocumentTypeLabels)
-    .map(([value, label]) => ({ value: Number(value) as DocumentTypeEnum, label }))
-    .filter(opt => !Evrakkayit.hiddenDocumentTypes.has(opt.value));
+  // Evrak türü: yalnızca Yazı ve Nota seçilir (diğer türler enum'da bilgi amaçlı kalır). Kayıtlı evrağın türü
+  // listede yoksa (eski kayıt) seçili görünsün diye seçeneklere eklenir.
+  private readonly extraDocumentType = signal<DocumentTypeEnum | null>(null);
+  readonly documentTypeOptions = computed(() => incomingDocumentTypeOptions(this.extraDocumentType()));
 
   // "Diğer Bilgiler" sekmesindeki ek bilgisi: Var / Yok / belirtilmemiş (null)
   readonly hasAttachment = signal<boolean | null>(null);
@@ -540,6 +535,8 @@ export default class Evrakkayit implements OnInit {
     this.form.controls['qrCode'].valueChanges.subscribe(v => this.documentNo.set(v ?? ''));
     this.form.controls['securityDegree'].valueChanges.subscribe(v =>
       this.selectedSecurityDegree.set(v ?? DETAIL_DEFAULTS.securityDegree));
+    this.form.controls['documentTypeId'].valueChanges.subscribe(v =>
+      this.extraDocumentType.set(extraIncomingDocumentType(v)));
 
     this.loadDepartments();
 

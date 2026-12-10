@@ -483,7 +483,7 @@ export default class Reports {
       { id: 'in-inst', title: 'Gönderen Kurumlar', icon: 'account_balance', kind: 'hbar', items: top(countBy(inc, d => d.institutionName), 12) },
       { id: 'in-urgency', title: 'İvedilik', icon: 'bolt', kind: 'bar', items: this.urgencyItems(inc) },
       { id: 'in-security', title: 'Gizlilik Derecesi', icon: 'lock', kind: 'donut', items: this.securityItems(inc) },
-      { id: 'in-type', title: 'Evrak Türü', icon: 'description', kind: 'hbar', items: top(countBy(inc, d => d.typeLabel), 10) },
+      { id: 'in-type', title: 'Evrak Türü', icon: 'description', kind: 'hbar', items: top(countBy(inc, d => d.typeStatLabel), 10) },
       { id: 'in-insttype', title: 'Gönderen Türü', icon: 'public', kind: 'donut', items: countBy(inc, d => d.institutionType) },
       { id: 'in-publish', title: 'Atlas Yayın Durumu', icon: 'cloud_upload', kind: 'donut', items: countBy(inc, d => d.publishLabel) },
       { id: 'in-delivery', title: 'Teslim Durumu', icon: 'inventory_2', kind: 'donut',
@@ -508,7 +508,7 @@ export default class Reports {
       { id: 'out-status', title: 'Durum', icon: 'donut_large', kind: 'donut', items: countBy(out, d => d.statusLabel) },
       { id: 'out-urgency', title: 'İvedilik', icon: 'bolt', kind: 'bar', items: this.urgencyItems(out) },
       { id: 'out-security', title: 'Gizlilik Derecesi', icon: 'lock', kind: 'donut', items: this.securityItems(out) },
-      { id: 'out-type', title: 'Evrak Türü', icon: 'description', kind: 'donut', items: countBy(out, d => d.typeLabel) },
+      { id: 'out-type', title: 'Evrak Türü', icon: 'description', kind: 'donut', items: countBy(out, d => d.typeStatLabel) },
       { id: 'out-insttype', title: 'Alıcı Türü', icon: 'public', kind: 'donut', items: countBy(out, d => d.institutionType) },
       { id: 'out-source', title: 'Kayıt Kaynağı', icon: 'hub', kind: 'donut', items: countBy(out, d => d.sourceLabel) },
       { id: 'out-action', title: 'Gereği / Bilgi', icon: 'assignment', kind: 'donut', items: countBy(out, d => d.actionLabel) },
@@ -879,7 +879,7 @@ export default class Reports {
       .filter(i => (this.data()?.docs ?? []).some(d => d.institutionId === i.id))
       .map(i => ({ value: i.id, label: i.name })),
     instTypes: this.distinct(d => d.institutionType),
-    types: this.distinct(d => d.typeLabel),
+    types: this.distinct(d => d.typeStatLabel),
     languages: this.distinct(d => d.languageName),
     statuses: this.distinct(d => d.statusLabel),
     publish: this.distinct(d => d.publishLabel).filter(o => o.value !== '—'),
@@ -935,7 +935,7 @@ export default class Reports {
       && has(instTypes, d.institutionType)
       && has(urg, String(d.urgency ?? ''))
       && has(sec, String(d.security ?? ''))
-      && has(types, d.typeLabel)
+      && has(types, d.typeStatLabel)
       && has(langs, d.languageName)
       && has(statuses, d.statusLabel)
       && has(pub, d.publishLabel)
@@ -982,7 +982,7 @@ export default class Reports {
       case 'institutionType': return countBy(r, d => d.institutionType);
       case 'urgency': return this.urgencyItems(r);
       case 'security': return this.securityItems(r);
-      case 'type': return top(countBy(r, d => d.typeLabel), 15);
+      case 'type': return top(countBy(r, d => d.typeStatLabel), 15);
       case 'status': return countBy(r, d => d.statusLabel);
       case 'publish': return countBy(r.filter(d => d.direction === 'in'), d => d.publishLabel);
       case 'action': return countBy(r, d => d.actionLabel);

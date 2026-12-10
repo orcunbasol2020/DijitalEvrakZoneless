@@ -225,7 +225,7 @@
                   </label>
                   <select id="sk-type" class="form-select ok-input" formControlName="documentTypeId">
                     <option [ngValue]="null">Seçiniz</option>
-                    @for (o of documentTypeOptions; track o.value) {
+                    @for (o of documentTypeOptions(); track o.value) {
                       <option [ngValue]="o.value">{{ o.label }}</option>
                     }
                   </select>
