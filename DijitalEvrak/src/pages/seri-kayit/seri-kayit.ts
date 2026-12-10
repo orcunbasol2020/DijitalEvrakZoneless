@@ -85,7 +85,8 @@ const STAMP_LABELS: Partial<Record<number, string>> = {
 };
 
 const DEFAULTS = {
-  securityDegree: SecurityDegreeEnum.ServiceUseOnly,
+  // Gelen evrak fiziki: varsayılan Tasnif Dışı (Evrak Kayıt ile aynı)
+  securityDegree: SecurityDegreeEnum.Unclassified,
   urgencyDegree: UrgencyDegreeEnum.Normal,
 } as const;
 

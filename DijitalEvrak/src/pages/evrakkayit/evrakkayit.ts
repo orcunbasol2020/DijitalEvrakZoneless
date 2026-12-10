@@ -44,9 +44,9 @@ import { DocumentUploadFlow } from '../../services/document-upload-flow';
 import { INCOMING_STATUS_KAYIT, INCOMING_STATUS_ON_KAYIT, incomingErrorMessage, httpErrorDetail } from '../../services/incomingdocument';
 import { PublishStatusEnum, PublishStatusLabels, publishStatusOf } from '../../models/publishstatus.model';
 
-// Varsayılanlar: Hizmete Özel, Normal ivedilik, yeni alıcı Gereği, elektronik kopya yok, Türkçe (1)
+// Varsayılanlar: Tasnif Dışı (gelen evrak fiziki), Normal ivedilik, yeni alıcı Gereği, elektronik kopya yok, Türkçe (1)
 const DETAIL_DEFAULTS = {
-  securityDegree: SecurityDegreeEnum.ServiceUseOnly,
+  securityDegree: SecurityDegreeEnum.Unclassified,
   urgencyDegree: UrgencyDegreeEnum.Normal,
   actionRequired: true,
   electronicCopy: false,
