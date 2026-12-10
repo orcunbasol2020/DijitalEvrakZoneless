@@ -231,7 +231,7 @@
             <div class="ad-stats">
                 <ng-container *ngTemplateOutlet="kpi; context: { label: 'GELEN NOTA', value: sum.notaCount, icon: 'mark_email_unread', foot: periodLabel() }"></ng-container>
                 <ng-container *ngTemplateOutlet="kpi; context: { label: 'ALICI BİRİM', value: sum.departments.length, icon: 'apartment', foot: 'Nota gönderilen birim' }"></ng-container>
-                <ng-container *ngTemplateOutlet="kpi; context: { label: 'E-NOTA', value: sum.eNotaCount, icon: 'alternate_email', foot: (sum.notaCount - sum.eNotaCount) + ' Nota' }"></ng-container>
+                <ng-container *ngTemplateOutlet="kpi; context: { label: 'WEB\'DEN GELEN', value: sum.eNotaCount, icon: 'alternate_email', foot: 'e-Nota · ' + (sum.notaCount - sum.eNotaCount) + ' kağıt nota' }"></ng-container>
                 <ng-container *ngTemplateOutlet="kpi; context: { label: 'SON NOTA', value: sum.lastNotaDate ? (sum.lastNotaDate | date:'dd.MM.yyyy') : '—', icon: 'event', foot: 'Kayıt tarihi' }"></ng-container>
             </div>
 

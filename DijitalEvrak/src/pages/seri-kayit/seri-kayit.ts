@@ -16,7 +16,8 @@ import { RoleService } from '../../services/role-service';
 import { IncomingDocumentModel } from '../../models/incoming-document/incoming-document.model';
 import { Common } from '../../services/common';
 import { Department, DepartmentModel } from '../../services/department';
-import { ExternalInstitutionModel, INSTITUTION_MIN_SEARCH, institutionSearch } from '../../services/external-institution';
+import { ExternalInstitutionModel, INSTITUTION_CREATOR_ROLES, INSTITUTION_MIN_SEARCH, institutionSearch } from '../../services/external-institution';
+import { InstitutionCreateDialog } from '../../components/institution-create-dialog/institution-create-dialog';
 import { IncomingDocumentService } from '../../services/incomingdocument';
 import {
   SerialQueueItem, SerialRecipient, SerialRegisterRequest, SerialRegistrationService, SerialRemaining,
@@ -25,7 +26,7 @@ import {
 import { ATLAS_MAPPING_NOTE, ATLAS_TEST_MODE_NOTE, AtlasTransferService } from '../../services/atlas-transfer';
 import { SecurityDegreeEnum, SecurityDegreeLabels } from '../../models/securitydegree.model';
 import { UrgencyDegreeEnum, UrgencyDegreeLabels } from '../../models/urgencydegree.model';
-import { DocumentTypeEnum, DocumentTypeLabels } from '../../models/documenttype.model';
+import { extraIncomingDocumentType, incomingDocumentTypeOptions } from '../../models/documenttype.model';
 import { idKey } from '../../models/ids';
 import { normalizeDocumentNo } from '../../utils/document-number';
 
@@ -84,7 +85,8 @@ const STAMP_LABELS: Partial<Record<number, string>> = {
 };
 
 const DEFAULTS = {
-  securityDegree: SecurityDegreeEnum.ServiceUseOnly,
+  // Gelen evrak fiziki: varsayılan Tasnif Dışı (Evrak Kayıt ile aynı)
+  securityDegree: SecurityDegreeEnum.Unclassified,
   urgencyDegree: UrgencyDegreeEnum.Normal,
 } as const;
 
@@ -99,7 +101,7 @@ const DEFAULTS = {
  * Klavye: Ctrl+Enter Kaydet, Ctrl+Shift+Enter Kaydet + Yayınla, Alt+→ İleri (atla).
  */
 @Component({
-  imports: [CommonModule, ReactiveFormsModule, GenericModel, SimpleAutocompleteComponent, UploadDocumentModal],
+  imports: [CommonModule, ReactiveFormsModule, GenericModel, SimpleAutocompleteComponent, UploadDocumentModal, InstitutionCreateDialog],
   templateUrl: './seri-kayit.html',
   styleUrls: ['../gidenevrak/zimmet/zimmet.css', '../onkayit/onkayit.css', '../evrakkayit/evrak-stage.css', './seri-kayit.css'],
   encapsulation: ViewEncapsulation.None,
@@ -129,12 +131,13 @@ export default class SeriKayit implements OnInit, OnDestroy {
     .map(([value, label]) => ({ value: Number(value), label }));
   readonly urgencyDegreeOptions = Object.entries(UrgencyDegreeLabels)
     .map(([value, label]) => ({ value: Number(value), label }));
-  // Gelen evrak kaydında Nota seçilmez (Evrak Kayıt ile aynı)
-  readonly documentTypeOptions = Object.entries(DocumentTypeLabels)
-    .map(([value, label]) => ({ value: Number(value), label }))
-    .filter(o => o.value !== DocumentTypeEnum.Nota);
+  // Evrak türü: yalnızca Yazı ve Nota (Evrak Kayıt ile aynı); listede olmayan kayıtlı tür seçili görünsün diye eklenir
+  readonly documentTypeOptions = computed(() => incomingDocumentTypeOptions(this.extraDocumentType()));
   readonly institutionSearch = institutionSearch();
   readonly institutionMinSearch = INSTITUTION_MIN_SEARCH;
+  // Listede bulunamayan kurum eklenebilir; pencere açıkken aramaya yazılan metni tutar
+  readonly canAddInstitution = computed(() => this.roleService.hasAny(INSTITUTION_CREATOR_ROLES));
+  readonly addingInstitution = signal<string | null>(null);
   readonly departments = signal<DepartmentModel[]>([]);
   readonly departmentsLoading = signal(true);
 
@@ -150,6 +153,13 @@ export default class SeriKayit implements OnInit, OnDestroy {
     urgencyDegree: [DEFAULTS.urgencyDegree as number | null],
   });
   get institutionControl() { return this.form.controls.institution; }
+
+  onInstitutionCreated(institution: ExternalInstitutionModel | null): void {
+    this.addingInstitution.set(null);
+    if (!institution) return;
+    this.institutionControl.setValue(institution);
+    this.institutionControl.markAsDirty();
+  }
 
   readonly recipients = signal<SerialRecipient[]>([]);
   readonly recipientPicker = new FormControl<DepartmentModel | null>(null);
@@ -199,6 +209,8 @@ export default class SeriKayit implements OnInit, OnDestroy {
     const item = this.item();
     return !!item && !hasFile(item);
   });
+  private readonly extraDocumentType = toSignal(
+    this.form.controls.documentTypeId.valueChanges.pipe(map(extraIncomingDocumentType)), { initialValue: null });
   // Zoneless: damga formdaki gizlilik seçimini izler
   readonly selectedSecurity = toSignal(this.form.controls.securityDegree.valueChanges, {
     initialValue: this.form.controls.securityDegree.value

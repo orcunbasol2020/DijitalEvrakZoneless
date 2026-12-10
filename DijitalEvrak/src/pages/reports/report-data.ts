@@ -13,7 +13,7 @@ import { OutgoingDocumentModel, OutgoingDocumentStatus } from '../../models/outg
 import { EnvelopeModel, EnvelopeStatus, EnvelopeStatusLabels } from '../../models/envelope.model';
 import { UrgencyDegreeEnum, UrgencyDegreeLabels } from '../../models/urgencydegree.model';
 import { SecurityDegreeEnum, SecurityDegreeLabels } from '../../models/securitydegree.model';
-import { DocumentTypeEnum, DocumentTypeLabels } from '../../models/documenttype.model';
+import { DocumentTypeEnum, DocumentTypeLabels, documentTypeStatLabel } from '../../models/documenttype.model';
 import { isPublished, publishStatusLabel } from '../../models/publishstatus.model';
 
 export type Direction = 'in' | 'out';
@@ -45,6 +45,8 @@ export interface ReportDoc {
   security: number | null;
   securityLabel: string;
   typeLabel: string;
+  /** İstatistik / süzgeç için tür: e-Nota da "Nota" (aynı tür, yalnızca web kanalı). Liste ve dışa aktarımda typeLabel */
+  typeStatLabel: string;
   languageName: string;
   statusLabel: string;
   /** Gelen: teslim alındı (status 3). Giden: teslim edildi (status 3). */
@@ -93,6 +95,7 @@ const UNKNOWN = 'Belirtilmemiş';
 const CACHE_MS = 5 * 60_000;
 /** "Dilekçe / Talep" göndereninin sabit kimliği */
 const DILEKCE_ID = -1;
+const MUTEFERRIK_ID = -2;
 
 export const INCOMING_STATUS_LABELS: Record<number, string> = {
   1: 'Ön Kayıt',
@@ -200,13 +203,15 @@ export class ReportDataService {
       for (const u of raw.users) if (u.id) users.set(u.id.toLowerCase(), `${u.name} ${u.surname}`.trim());
 
       // Gönderen / alıcı kurum: ad cevaptan; tür misyon / uluslararası kuruluş listesinden, dilekçe -1,
-      // diğerleri DETSİS kurumu
+      // Müteferrik (şahıs) -2, diğerleri DETSİS kurumu
       const place = (id: ExternalInstitutionId | null | undefined, name: string | null | undefined) => {
         const k = key(id);
         if (!k) return { name: UNKNOWN, type: UNKNOWN };
         const type = id === DILEKCE_ID
           ? EXTERNAL_INSTITUTION_TYPE_LABELS[ExternalInstitutionType.Dilekce]
-          : institutionTypes.get(k) ?? EXTERNAL_INSTITUTION_TYPE_LABELS[ExternalInstitutionType.Kurum];
+          : id === MUTEFERRIK_ID
+            ? EXTERNAL_INSTITUTION_TYPE_LABELS[ExternalInstitutionType.Sahis]
+            : institutionTypes.get(k) ?? EXTERNAL_INSTITUTION_TYPE_LABELS[ExternalInstitutionType.Kurum];
         return { name: name || UNKNOWN, type };
       };
 
@@ -239,6 +244,7 @@ export class ReportDataService {
           security: d.securityDegree ?? null,
           securityLabel: SecurityDegreeLabels[d.securityDegree as SecurityDegreeEnum] ?? UNKNOWN,
           typeLabel: DocumentTypeLabels[d.documentTypeId as DocumentTypeEnum] ?? UNKNOWN,
+          typeStatLabel: documentTypeStatLabel(d.documentTypeId) ?? UNKNOWN,
           languageName: languages.get(String(d.languageId ?? '').toLowerCase()) ?? UNKNOWN,
           statusLabel: INCOMING_STATUS_LABELS[d.status] ?? UNKNOWN,
           delivered: d.status === 3,
@@ -279,6 +285,7 @@ export class ReportDataService {
           security: d.securityDegree ?? null,
           securityLabel: SecurityDegreeLabels[d.securityDegree as SecurityDegreeEnum] ?? UNKNOWN,
           typeLabel: OUTGOING_TYPE_LABELS[d.type ?? 0] ?? UNKNOWN,
+          typeStatLabel: OUTGOING_TYPE_LABELS[d.type ?? 0] ?? UNKNOWN,
           languageName: languages.get(String(d.languageId ?? '').toLowerCase()) ?? UNKNOWN,
           statusLabel: OUTGOING_STATUS_LABELS[d.status] ?? UNKNOWN,
           delivered: d.status === OutgoingDocumentStatus.TeslimEdildi,

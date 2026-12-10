@@ -45,6 +45,11 @@ function readPageSize(): number {
 }
 
 type ListFilter = 'all' | 'mine' | 'today';
+
+/** Numara karşılaştırması için yalnızca harf ve rakam ("2026/123 456" → "2026123456") */
+function compactNo(value?: string | null): string {
+  return (value ?? '').toLocaleLowerCase('tr').replace(/[^\p{L}\p{N}]/gu, '');
+}
 type SortColumn = 'qrCode' | 'createdByName' | 'createdDate';
 
 // Listede gösterilen satır: evrak + kaydeden / atanan kullanıcı adları
@@ -193,13 +198,27 @@ export default class Onkayitlar {
   readonly sortColumn = signal<SortColumn | null>(null);
   readonly sortDirection = signal<'asc' | 'desc'>('asc');
 
+  /** Aramaya uyan satır: metin içinde geçer (LIKE %…%); belge / orijinal no'da "/", boşluk, tire yok sayılır */
+  readonly #searchMatcher = computed(() => {
+    const query = this.searchQuery().trim().toLocaleLowerCase('tr');
+    if (!query) return null;
+    const compactQuery = compactNo(query);
+    const has = (value?: string | null) => (value ?? '').toLocaleLowerCase('tr').includes(query);
+    const hasNo = (value?: string | null) => has(value) || (!!compactQuery && compactNo(value).includes(compactQuery));
+    return (row: OnKayitRow) => hasNo(row.qrCode) || hasNo(row.orginalNo) || has(row.createdByName);
+  });
+
+  /** Seçili kutuda sonuç yokken tüm ön kayıtlarda aramaya uyan sayı (boş listede "Tümünde ara" için) */
+  readonly matchesInAll = computed(() => {
+    const match = this.#searchMatcher();
+    return match ? this.rows().filter(match).length : 0;
+  });
+
   readonly filteredRows = computed(() => {
     const filter = this.listFilter();
-    const query = this.searchQuery().trim().toLocaleLowerCase('tr');
+    const match = this.#searchMatcher();
     const column = this.sortColumn();
     const direction = this.sortDirection();
-
-    const matches = (value?: string | null) => (value ?? '').toLocaleLowerCase('tr').includes(query);
 
     // Ön Kayıtlarım sunucudan süzülmüş ayrı listeden gelir; diğerleri tüm liste üzerinden
     const source = filter === 'mine' ? this.mineRows() : this.rows();
@@ -211,10 +230,7 @@ export default class Onkayitlar {
           default: return true;
         }
       })
-      .filter(row => !query
-        || matches(row.qrCode)
-        || matches(row.orginalNo)
-        || matches(row.createdByName));
+      .filter(row => !match || match(row));
 
     if (!column) return filtered;
 

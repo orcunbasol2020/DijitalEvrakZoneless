@@ -1,0 +1,197 @@
+/* Kurum ekleme penceresi: üst katmanda (showModal), sayfa kabından bağımsız */
+dialog.ic-dialog {
+    box-sizing: border-box;
+    width: min(520px, calc(100vw - 32px));
+    margin: auto;
+    padding: 0;
+    border: 0;
+    border-radius: 16px;
+    color: #1e293b;
+    background: #fff;
+    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.35);
+}
+
+dialog.ic-dialog::backdrop {
+    background: rgba(15, 23, 42, 0.55);
+}
+
+.ic {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 20px;
+    font-size: 13px;
+}
+
+.ic-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.ic-icon {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 10px;
+    color: #0e7490;
+    background: #cffafe;
+}
+
+.ic-head-text {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.ic-title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+}
+
+.ic-sub {
+    font-size: 12.5px;
+    color: #64748b;
+}
+
+.ic-close {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    color: #64748b;
+    background: transparent;
+    border: 0;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
+.ic-close:hover:not(:disabled) {
+    background: #f1f5f9;
+}
+
+.ic-field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.ic-field .form-control {
+    font-size: 13px;
+}
+
+.ic-label {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 700;
+    color: #475569;
+}
+
+.ic-opt {
+    font-weight: 400;
+    color: #94a3b8;
+}
+
+.ic-types {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.ic-type {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    padding: 6px 12px;
+    font-weight: 600;
+    color: #475569;
+    border: 1px solid #e2e8f0;
+    border-radius: 999px;
+    cursor: pointer;
+}
+
+.ic-type input {
+    margin: 0;
+    accent-color: #0e7490;
+}
+
+.ic-type.is-on {
+    color: #0e7490;
+    background: #ecfeff;
+    border-color: rgba(8, 145, 178, 0.45);
+}
+
+.ic-type:has(input:focus-visible) {
+    outline: 2px solid #0ea5e9;
+    outline-offset: 1px;
+}
+
+.ic-hint {
+    font-size: 12px;
+    color: #92400e;
+}
+
+.ic-warn {
+    display: flex;
+    gap: 8px;
+    padding: 10px 12px;
+    font-size: 12px;
+    line-height: 1.45;
+    color: #475569;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+}
+
+.ic-warn .material-symbols-outlined {
+    font-size: 18px;
+    color: #64748b;
+}
+
+.ic-actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
+}
+
+/* ---------- Koyu tema ---------- */
+[data-theme="dark"] dialog.ic-dialog {
+    color: #e2e8f0;
+    background: #2d3748;
+}
+
+[data-theme="dark"] .ic-icon,
+[data-theme="dark"] .ic-type.is-on {
+    color: #67e8f9;
+    background: rgba(8, 145, 178, 0.18);
+    border-color: rgba(34, 211, 238, 0.35);
+}
+
+[data-theme="dark"] .ic-sub,
+[data-theme="dark"] .ic-label,
+[data-theme="dark"] .ic-type {
+    color: #a0aec0;
+}
+
+[data-theme="dark"] .ic-type {
+    border-color: #4a5568;
+}
+
+[data-theme="dark"] .ic-hint {
+    color: #fde68a;
+}
+
+[data-theme="dark"] .ic-warn {
+    color: #cbd5e0;
+    background: rgba(255, 255, 255, 0.03);
+    border-color: #4a5568;
+}
+
+[data-theme="dark"] .ic-close:hover:not(:disabled) {
+    background: rgba(255, 255, 255, 0.08);
+}

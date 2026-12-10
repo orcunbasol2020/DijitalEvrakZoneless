@@ -1,0 +1,57 @@
+<dialog #dialog class="ic-dialog" aria-labelledby="ic-title" (cancel)="onCancel($event)">
+  <form class="ic" (submit)="$event.preventDefault(); save()">
+    <div class="ic-head">
+      <span class="ic-icon"><span class="material-symbols-outlined">domain_add</span></span>
+      <div class="ic-head-text">
+        <h3 id="ic-title" class="ic-title">Yeni kurum ekle</h3>
+        <div class="ic-sub">Listede bulunamayan gönderen</div>
+      </div>
+      <button type="button" class="ic-close" aria-label="Kapat" [disabled]="saving()" (click)="cancel()">
+        <span class="material-symbols-outlined">close</span>
+      </button>
+    </div>
+
+    <div class="ic-field">
+      <label class="ic-label" for="ic-name">Kurum adı</label>
+      <input #nameInput id="ic-name" type="text" class="form-control" autocomplete="off" [attr.maxlength]="nameMax"
+        placeholder="Ör. Kırşehir Valiliği" [disabled]="saving()"
+        [value]="name()" (input)="name.set($any($event.target).value)">
+    </div>
+
+    <div class="ic-field">
+      <span class="ic-label" id="ic-type-label">Tür</span>
+      <div class="ic-types" role="radiogroup" aria-labelledby="ic-type-label">
+        @for (t of types; track t.value) {
+          <label class="ic-type" [class.is-on]="type() === t.value">
+            <input type="radio" name="ic-type" [value]="t.value" [checked]="type() === t.value" [disabled]="saving()"
+              (change)="type.set(t.value)">
+            {{ t.label }}
+          </label>
+        }
+      </div>
+      @if (type() === missionType) {
+        <div class="ic-hint">Misyondan gelen her evrak nota sayılır.</div>
+      }
+    </div>
+
+    <div class="ic-field">
+      <label class="ic-label" for="ic-address">Adres <span class="ic-opt">(isteğe bağlı)</span></label>
+      <textarea id="ic-address" class="form-control" rows="2" [attr.maxlength]="addressMax" [disabled]="saving()"
+        [value]="address()" (input)="address.set($any($event.target).value)"></textarea>
+    </div>
+
+    <div class="ic-warn">
+      <span class="material-symbols-outlined" aria-hidden="true">info</span>
+      <span>Önce listede farklı yazımlarla arayın (ör. kısaltma, DETSİS no). Eklenen kurum herkesin listesinde çıkar;
+        Atlas'a DETSİS kodu olmadan, adıyla aktarılır.</span>
+    </div>
+
+    <div class="ic-actions">
+      <button type="button" class="btn btn-sm btn-light" [disabled]="saving()" (click)="cancel()">Vazgeç</button>
+      <button type="submit" class="btn btn-sm btn-primary" [disabled]="!canSave()">
+        @if (saving()) { <span class="spinner-border spinner-border-sm me-1"></span> }
+        Ekle ve seç
+      </button>
+    </div>
+  </form>
+</dialog>

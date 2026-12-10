@@ -67,6 +67,13 @@ template: `
         </li>
       </ng-template>
 
+      <!-- Listede olmayan kaydı ekleme (ör. kurum); yalnızca addLabel verilen yerlerde -->
+      <li *ngIf="addLabel && !searching && (searchText ?? '').trim().length >= minChars"
+        class="list-group-item sac-add" (mousedown)="requestAdd()">
+        <span class="material-symbols-outlined" aria-hidden="true">add</span>
+        <span class="sac-add-text">{{ addLabel }}<span *ngIf="searchText?.trim()">: <b>{{ searchText?.trim() }}</b></span></span>
+      </li>
+
     </ul>
 
   </ng-template>
@@ -107,6 +114,34 @@ template: `
 
     .list-group-item.no-result {
       cursor: default;
+    }
+
+    .sac-add {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      position: sticky;
+      bottom: 0;
+      font-size: 0.92em;
+      font-weight: 600;
+      color: #0e7490;
+      background: #f8fafc;
+      border-top: 1px solid #e2e8f0;
+    }
+
+    .sac-add:hover {
+      background: #ecfeff;
+    }
+
+    .sac-add .material-symbols-outlined {
+      font-size: 18px;
+    }
+
+    .sac-add-text {
+      min-width: 0;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     .list-group-item:hover {
@@ -178,6 +213,9 @@ export class SimpleAutocompleteComponent implements OnInit, OnChanges, OnDestroy
   /** Uzak aramada istek sürerken true: kutu açık kalır, sağda spinner döner */
   @Input() searching = false;
   @Output() search = new EventEmitter<string>();
+  /** Doluysa listenin sonunda bu metinle "ekle" satırı çıkar; seçilince yazılan metin add ile bildirilir */
+  @Input() addLabel: string | null = null;
+  @Output() add = new EventEmitter<string>();
 
   filteredOptions: { id: number | string, name: string, indent?: number, hint?: string | null }[] = [];
   show = false;
@@ -195,7 +233,7 @@ export class SimpleAutocompleteComponent implements OnInit, OnChanges, OnDestroy
   @ViewChild(CdkOverlayOrigin) private overlayOrigin?: CdkOverlayOrigin;
 
   /** Metin kutusunda gösterilen, henüz seçime dönüşmemiş olabilecek arama metni. */
-  private searchText: string | null = null;
+  protected searchText: string | null = null;
 
   /** stopPropagation() kullanan popup/modal kapsayıcıları içindeyken bile dışa tıklamayı
    *  yakalayabilmek için document'e bubble yerine capture aşamasında dinleyici ekliyoruz. */
@@ -229,7 +267,12 @@ export class SimpleAutocompleteComponent implements OnInit, OnChanges, OnDestroy
     // Üst bileşen control.setValue() ile programatik değer yazdığında (ör. güncelleme
     // ekranında kayıt yüklenince) zoneless ortamda görünümün yenilenmesi garanti
     // değildir; valueChanges üzerinden görünümü açıkça işaretliyoruz.
-    this.controlSub = this.control?.valueChanges.subscribe(() => this.cdr.markForCheck());
+    // Kutu odaktayken (ör. ekleme penceresi kapanıp odak geri gelince) arama metni boş kalır;
+    // dışarıdan yazılan değer görünsün diye arama metni bırakılır. Yazarken değer değişmez.
+    this.controlSub = this.control?.valueChanges.subscribe(() => {
+      this.searchText = null;
+      this.cdr.markForCheck();
+    });
   }
 
   ngOnDestroy() {
@@ -374,6 +417,12 @@ export class SimpleAutocompleteComponent implements OnInit, OnChanges, OnDestroy
     this.searchText = null;
     this.show = false;
     this.activeIndex = -1;
+  }
+
+  requestAdd() {
+    const text = (this.searchText ?? '').trim();
+    this.close();
+    this.add.emit(text);
   }
 
   onClickOutside(event: MouseEvent) {

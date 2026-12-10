@@ -118,6 +118,13 @@
             @if (searchQuery().trim()) {
               <div class="sp-empty-title">Sonuç bulunamadı</div>
               <div class="sp-empty-text">"{{ searchQuery() }}" ile eşleşen bir ön kayıt yok.</div>
+              <!-- Bugün / Kaydettiklerim kutusunda yok ama diğer ön kayıtlarda varsa -->
+              @if (listFilter() !== 'all' && matchesInAll()) {
+                <button type="button" class="sp-pill-btn" (click)="setListFilter('all')">
+                  <span class="material-symbols-outlined">travel_explore</span>
+                  Tüm ön kayıtlarda {{ matchesInAll() }} sonuç var
+                </button>
+              }
               <button type="button" class="sp-pill-btn" (click)="setSearchQuery('')">
                 <span class="material-symbols-outlined">close</span>
                 Aramayı temizle

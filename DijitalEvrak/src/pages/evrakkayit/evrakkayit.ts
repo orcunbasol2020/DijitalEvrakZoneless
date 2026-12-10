@@ -9,7 +9,8 @@ import { CommonModule } from '@angular/common';
 import { BreadcrumbModel } from '../layouts/breadcrumb/breadcrumb';
 import { IncomingDocumentService } from '../../services/incomingdocument';
 import { Department, DepartmentModel } from '../../services/department';
-import { ExternalInstitutionModel, INSTITUTION_MIN_SEARCH, institutionSearch } from '../../services/external-institution';
+import { ExternalInstitutionModel, INSTITUTION_CREATOR_ROLES, INSTITUTION_MIN_SEARCH, institutionSearch } from '../../services/external-institution';
+import { InstitutionCreateDialog } from '../../components/institution-create-dialog/institution-create-dialog';
 import { Observable, Subscription, concat, startWith, map, switchMap, tap, catchError, of } from 'rxjs';
 import { CdkDragDrop, DragDropModule, moveItemInArray } from '@angular/cdk/drag-drop';
 import { IncomingDocumentAttachmentService } from '../../services/incoming-document-attachment';
@@ -35,7 +36,7 @@ import { DocumentTransactionModel } from '../../models/documenttransaction.model
 import { SecurityDegreeEnum, SecurityDegreeLabels } from '../../models/securitydegree.model';
 import { UrgencyDegreeEnum, UrgencyDegreeLabels } from '../../models/urgencydegree.model';
 import { actionRequiredBadgeClass, actionRequiredLabel, actionRequiredOptions } from '../../models/actionrequired.model';
-import { DocumentTypeEnum, DocumentTypeLabels } from '../../models/documenttype.model';
+import { DocumentTypeEnum, extraIncomingDocumentType, incomingDocumentTypeOptions } from '../../models/documenttype.model';
 import { DocumentAllocation } from '../../services/documentallocation';
 import { RoleService } from '../../services/role-service';
 import { UPLOAD_DOCUMENT_ROLES, UploadDocumentModal } from '../../../components/upload-document-modal/upload-document-modal';
@@ -43,9 +44,9 @@ import { DocumentUploadFlow } from '../../services/document-upload-flow';
 import { INCOMING_STATUS_KAYIT, INCOMING_STATUS_ON_KAYIT, incomingErrorMessage, httpErrorDetail } from '../../services/incomingdocument';
 import { PublishStatusEnum, PublishStatusLabels, publishStatusOf } from '../../models/publishstatus.model';
 
-// Varsayılanlar: Hizmete Özel, Normal ivedilik, yeni alıcı Gereği, elektronik kopya yok, Türkçe (1)
+// Varsayılanlar: Tasnif Dışı (gelen evrak fiziki), Normal ivedilik, yeni alıcı Gereği, elektronik kopya yok, Türkçe (1)
 const DETAIL_DEFAULTS = {
-  securityDegree: SecurityDegreeEnum.ServiceUseOnly,
+  securityDegree: SecurityDegreeEnum.Unclassified,
   urgencyDegree: UrgencyDegreeEnum.Normal,
   actionRequired: true,
   electronicCopy: false,
@@ -94,7 +95,8 @@ interface AttachmentUpload {
     UploadDocumentModal,
     DragDropModule,
     AtlasTransferDetail,
-    AtlasErrorDetail
+    AtlasErrorDetail,
+    InstitutionCreateDialog
   ],
   templateUrl: './evrakkayit.html',
   // Görsel dil Ön Kayıt / Zimmet ekranlarıyla aynı; ortak zm-* sınıfları
@@ -200,7 +202,16 @@ export default class Evrakkayit implements OnInit {
   // Nereden: ~160.000 kurum olduğu için liste indirilmez, yazılan metin sunucuda aranır (misyonlar dahil)
   readonly institutionSearch = institutionSearch();
   readonly institutionMinSearch = INSTITUTION_MIN_SEARCH;
+  // Listede bulunamayan kurum eklenebilir; pencere açıkken aramaya yazılan metni tutar
+  readonly canAddInstitution = computed(() => this.roleService.hasAny(INSTITUTION_CREATOR_ROLES) && !this.atlasLocked());
+  readonly addingInstitution = signal<string | null>(null);
 
+  onInstitutionCreated(institution: ExternalInstitutionModel | null): void {
+    this.addingInstitution.set(null);
+    if (!institution) return;
+    this.externalInstitutionControl.setValue(institution);
+    this.externalInstitutionControl.markAsDirty();
+  }
 
   // ---- Nereye: birden fazla iç birim (alıcı bazında Gereği/Bilgi ve not) ----
   // Alıcılar evrakla birlikte Create / Update'e "recipients" olarak gider; Update'te liste
@@ -462,15 +473,10 @@ export default class Evrakkayit implements OnInit {
 
   readonly actionRequiredOptions = actionRequiredOptions;
 
-  // Gelen evrak kaydında seçilemeyen türler (enum'da kalır, listede görünmez)
-  private static readonly hiddenDocumentTypes: ReadonlySet<DocumentTypeEnum> = new Set([
-    DocumentTypeEnum.Nota,
-  ]);
-
-  // Evrak türü seçenekleri ortak enum'dan (giden evrak ve zarf etiketi ekranlarıyla aynı liste)
-  readonly documentTypeOptions = Object.entries(DocumentTypeLabels)
-    .map(([value, label]) => ({ value: Number(value) as DocumentTypeEnum, label }))
-    .filter(opt => !Evrakkayit.hiddenDocumentTypes.has(opt.value));
+  // Evrak türü: yalnızca Yazı ve Nota seçilir (diğer türler enum'da bilgi amaçlı kalır). Kayıtlı evrağın türü
+  // listede yoksa (eski kayıt) seçili görünsün diye seçeneklere eklenir.
+  private readonly extraDocumentType = signal<DocumentTypeEnum | null>(null);
+  readonly documentTypeOptions = computed(() => incomingDocumentTypeOptions(this.extraDocumentType()));
 
   // "Diğer Bilgiler" sekmesindeki ek bilgisi: Var / Yok / belirtilmemiş (null)
   readonly hasAttachment = signal<boolean | null>(null);
@@ -529,6 +535,8 @@ export default class Evrakkayit implements OnInit {
     this.form.controls['qrCode'].valueChanges.subscribe(v => this.documentNo.set(v ?? ''));
     this.form.controls['securityDegree'].valueChanges.subscribe(v =>
       this.selectedSecurityDegree.set(v ?? DETAIL_DEFAULTS.securityDegree));
+    this.form.controls['documentTypeId'].valueChanges.subscribe(v =>
+      this.extraDocumentType.set(extraIncomingDocumentType(v)));
 
     this.loadDepartments();
 

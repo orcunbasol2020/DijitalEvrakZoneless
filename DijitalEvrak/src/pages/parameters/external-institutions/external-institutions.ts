@@ -21,7 +21,7 @@ interface TypeTab {
   type: ExternalInstitutionType;
   icon: string;
   hint: string;
-  tone: 'mission' | 'public' | 'intl' | 'petition';
+  tone: 'mission' | 'public' | 'intl' | 'petition' | 'person';
 }
 
 /**
@@ -56,6 +56,7 @@ export default class ExternalInstitutions {
     { type: ExternalInstitutionType.Kurum, icon: 'account_balance', hint: 'DETSİS kamu kurumları', tone: 'public' },
     { type: ExternalInstitutionType.UluslararasiKurulus, icon: 'language', hint: 'Çok taraflı kuruluşlar', tone: 'intl' },
     { type: ExternalInstitutionType.Dilekce, icon: 'edit_note', hint: 'Dilekçe ve talep sahipleri', tone: 'petition' },
+    { type: ExternalInstitutionType.Sahis, icon: 'person', hint: 'Kişilerden gelen dilekçeler', tone: 'person' },
   ];
   readonly minSearch = INSTITUTION_MIN_SEARCH;
 

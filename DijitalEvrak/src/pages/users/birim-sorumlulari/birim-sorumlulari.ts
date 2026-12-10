@@ -21,6 +21,11 @@ import { UserModel } from '../users';
 /** Makam seviyesi: Genel Müdürlük (bkz. DepartmentModel.level) */
 const GENERAL_DIRECTORATE_LEVEL = 4;
 
+/** Birim adında ya da kısa adında geçer mi; q küçük harfe çevrilmiş (tr) olmalı */
+function matchesDepartment(d: DepartmentModel, q: string): boolean {
+  return d.name.toLocaleLowerCase('tr').includes(q) || (d.shortName ?? '').toLocaleLowerCase('tr').includes(q);
+}
+
 /** Bu ekranda atanan birim rolleri; anahtar ekrandaki sütun, ad backend'deki rol adı */
 const UNIT_ROLES = [
   { key: 'bes', name: 'Birim Evrak Sorumlusu', short: 'Evrak Sorumlusu', icon: 'badge' },
@@ -161,12 +166,42 @@ export default class BirimSorumlulari {
   readonly totalBy = computed(() => this.gms().reduce((n, g) => n + g.by, 0));
   /** Seçim yokken sağda hızlı seçim için sorumlusu olmayan ilk genel müdürlükler */
   readonly missingPreview = computed(() => this.gms().filter(g => !g.bes).slice(0, 8));
-  readonly visibleGms = computed(() => {
-    const q = this.gmSearch().trim().toLocaleLowerCase('tr');
-    return this.gms().filter(g => (!this.onlyMissing() || !g.bes) && (!q
-      || g.dept.name.toLocaleLowerCase('tr').includes(q)
-      || (g.dept.shortName ?? '').toLocaleLowerCase('tr').includes(q)));
+  readonly #gmQuery = computed(() => this.gmSearch().trim().toLocaleLowerCase('tr'));
+
+  /**
+   * Arama alt birimlerde de yapılır: adı ya da kısa adı eşleşen birimler bağlı oldukları genel müdürlüğe göre
+   * toplanır (ör. "bdhd" → BTGM). Değer, listede genel müdürlüğün altında gösterilen eşleşen birim adlarıdır.
+   */
+  readonly gmSubMatches = computed(() => {
+    const q = this.#gmQuery();
+    const matches = new Map<DepartmentId, string[]>();
+    if (q.length < 2) return matches;
+    for (const d of this.departmentsResult.value() ?? []) {
+      if (d.level === GENERAL_DIRECTORATE_LEVEL || !matchesDepartment(d, q)) continue;
+      const gm = this.gmOf(d.id);
+      if (gm == null) continue;
+      const list = matches.get(gm) ?? [];
+      list.push(d.shortName || d.name);
+      matches.set(gm, list);
+    }
+    return matches;
   });
+
+  readonly visibleGms = computed(() => {
+    const q = this.#gmQuery();
+    const sub = this.gmSubMatches();
+    return this.gms().filter(g => (!this.onlyMissing() || !g.bes)
+      && (!q || matchesDepartment(g.dept, q) || sub.has(g.dept.id)));
+  });
+
+  /** Genel müdürlük kendi adıyla eşleşmediyse altında gösterilecek eşleşen birimler (en fazla 3 ad + kalan sayısı) */
+  subMatchText(g: GmRow): string | null {
+    const q = this.#gmQuery();
+    const names = this.gmSubMatches().get(g.dept.id);
+    if (!names?.length || matchesDepartment(g.dept, q)) return null;
+    const shown = names.slice(0, 3).join(', ');
+    return names.length > 3 ? `${shown} +${names.length - 3}` : shown;
+  }
   readonly countsLoading = computed(() => this.besHolders.isLoading() || this.byHolders.isLoading());
 
   // ---- Seçili genel müdürlük ----

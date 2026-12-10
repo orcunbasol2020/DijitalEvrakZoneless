@@ -225,7 +225,7 @@
                   </label>
                   <select id="sk-type" class="form-select ok-input" formControlName="documentTypeId">
                     <option [ngValue]="null">Seçiniz</option>
-                    @for (o of documentTypeOptions; track o.value) {
+                    @for (o of documentTypeOptions(); track o.value) {
                       <option [ngValue]="o.value">{{ o.label }}</option>
                     }
                   </select>
@@ -273,6 +273,8 @@
                   [remote]="true" [minChars]="institutionMinSearch"
                   [searching]="institutionSearch.loading()"
                   (search)="institutionSearch.search($event)"
+                  [addLabel]="canAddInstitution() ? 'Yeni kurum ekle' : null"
+                  (add)="addingInstitution.set($event)"
                   placeholder="Kurum adı ya da DETSİS no ile arayın" />
               </div>
 
@@ -344,6 +346,10 @@
     }
   }
 </div>
+
+@if (addingInstitution() !== null) {
+  <app-institution-create-dialog [initialName]="addingInstitution()!" (closed)="onInstitutionCreated($event)" />
+}
 
 <!-- Belge Yükle: taranmış belgesi olmayan evraka PDF (Evrak Kayıt ile aynı pencere) -->
 <app-upload-document-modal
