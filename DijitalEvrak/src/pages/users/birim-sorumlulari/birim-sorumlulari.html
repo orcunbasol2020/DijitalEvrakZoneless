@@ -11,7 +11,7 @@
       <div class="bs-gms-head">
         <span class="bs-search">
           <span class="material-symbols-outlined" aria-hidden="true">search</span>
-          <input type="search" class="form-control" placeholder="Genel müdürlük ara" aria-label="Genel müdürlük ara"
+          <input type="search" class="form-control" placeholder="Genel müdürlük ya da birim ara" aria-label="Genel müdürlük ya da birim ara"
             autocomplete="off" [value]="gmSearch()" (input)="gmSearch.set($any($event.target).value)">
         </span>
         @if (onlyMissing()) {
@@ -34,6 +34,12 @@
               <span class="bs-gm-text">
                 <span class="bs-gm-name">{{ g.dept.shortName || g.dept.name }}</span>
                 @if (g.dept.shortName) { <span class="bs-gm-full" [title]="g.dept.name">{{ g.dept.name }}</span> }
+                <!-- Alt birim adıyla bulunduysa hangi birim yüzünden eşleştiği -->
+                @if (subMatchText(g); as sub) {
+                  <span class="bs-gm-sub" [title]="sub">
+                    <span class="material-symbols-outlined" aria-hidden="true">subdirectory_arrow_right</span>{{ sub }}
+                  </span>
+                }
               </span>
               @if (countsLoading()) {
                 <span class="bs-badge is-muted">…</span>
@@ -117,7 +123,7 @@
                   <button type="button" class="bs-auto-clear" [disabled]="officerPending()" (click)="clearAutoOfficer()">Kaldır</button>
                 }
               } @else {
-                Otomatik zimmet kişisi seçilmedi; evrak en az zimmetli sorumluya gider. Seçmek için sorumlunun yıldızına basın.
+                Otomatik zimmet kişisi seçilmedi.
               }
             </div>
         }
