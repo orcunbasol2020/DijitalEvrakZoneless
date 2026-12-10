@@ -21,7 +21,8 @@ import { NotificationService } from '../../services/notification';
 import { NotificationModel, NotificationTypeEnum, NotificationTypeIcons, NotificationTypeTones } from '../../models/notification.model';
 import { isSentToPublish } from '../../models/publishstatus.model';
 import { AtlasTransferService } from '../../services/atlas-transfer';
-import { catchError, of } from 'rxjs';
+import { catchError, EMPTY, of, switchMap } from 'rxjs';
+import { DepartmentScopeService } from '../../services/department-scope';
 
 import { DocumentSearchResult, DocumentSearchService } from '../../services/document-search';
 
@@ -239,6 +240,7 @@ export default class Layouts {
   readonly user = computed(() => this.#common.user());
   readonly #common = inject(Common);
   readonly #incomingDocumentService = inject(IncomingDocumentService);
+  readonly #departmentScope = inject(DepartmentScopeService);
   readonly pendingCount = signal<number>(0);
   private readonly router = inject(Router);
   readonly roleService = inject(RoleService);
@@ -360,11 +362,11 @@ export default class Layouts {
         .getPendingCount(userId)
         .subscribe(c => this.pendingCount.set(c));
 
-      const departmentId = this.user()?.departmentId;
-      if (departmentId && this.isDepartmentOfficer()) {
-        this.#incomingDocumentService
-          .getDepartmentDeliveryStats(departmentId)
-          .subscribe(s => this.departmentPendingCount.set(s.pending));
+      // Birim sorumlusunun menüdeki teslim bekleyen sayısı: genel müdürlüğünün tamamı (DepartmentScopeService)
+      if (this.isDepartmentOfficer()) {
+        this.#departmentScope.unitFilter$().pipe(
+          switchMap(f => f ? this.#incomingDocumentService.getDepartmentDeliveryStats(f.departmentId, f.includeSubDepartments) : EMPTY)
+        ).subscribe(s => this.departmentPendingCount.set(s.pending));
       }
 
       this.#allocationService
@@ -428,8 +430,10 @@ private restoreSidebarMode(): void {
 public goToPendingAssigned() {
   const userId = this.user()?.id;
   if (!userId) return;
-  const departmentId = this.roleService.hasAny(['Yönetici', 'Gelen Evrak']) ? undefined : this.user()?.departmentId;
-  this.#incomingDocumentService.getAllIncomingDocuments(departmentId).subscribe({
+  const filter$ = this.roleService.hasAny(['Yönetici', 'Gelen Evrak']) ? of(null) : this.#departmentScope.unitFilter$();
+  filter$.pipe(
+    switchMap(f => this.#incomingDocumentService.getAllIncomingDocuments(f?.departmentId, f?.includeSubDepartments ?? false))
+  ).subscribe({
     next: docs => {
       const mine = (docs ?? []).filter(d => d.currentAssignmentUserId === userId && !isSentToPublish(d));
       if (mine.length === 1 && mine[0].id) {

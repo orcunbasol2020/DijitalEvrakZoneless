@@ -8,7 +8,9 @@ import { FlexiToastService } from 'flexi-toast';
 import { BreadcrumbModel } from '../../layouts/breadcrumb/breadcrumb';
 import { UserService } from '../../../services/user';
 import { UserRoleService } from '../../../services/user-role';
-import { isRoleVisible, normalizeRoleName, roleDescription, roleIcon } from '../../../services/role-service';
+import { incomingErrorMessage } from '../../../services/incomingdocument';
+import { DepartmentAssignmentDialog } from '../../../components/department-assignment-dialog/department-assignment-dialog';
+import { isRoleVisible, normalizeRoleName, roleDescription, roleIcon, RoleService } from '../../../services/role-service';
 
 function setsEqual(a: Set<string>, b: Set<string>): boolean {
   if (a.size !== b.size) return false;
@@ -21,7 +23,7 @@ function setsEqual(a: Set<string>, b: Set<string>): boolean {
  * aktiflik burada yalnızca gösterilir. Bu sistemde yönetilen tek şey rol atamasıdır.
  */
 @Component({
-  imports: [GenericModel],
+  imports: [GenericModel, DepartmentAssignmentDialog],
   templateUrl: './create.html',
   styleUrl: './create.css',
   encapsulation: ViewEncapsulation.None,
@@ -32,6 +34,7 @@ export default class Create {
   readonly #userRoleService = inject(UserRoleService);
   readonly #router = inject(Router);
   readonly #toast = inject(FlexiToastService);
+  readonly #roleService = inject(RoleService);
 
   readonly id = signal<string | undefined>(undefined);
 
@@ -53,7 +56,8 @@ export default class Create {
       .filter(r => r.isActive && !r.isDeleted && isRoleVisible(normalizeRoleName(r.name)))
       .map(r => {
         const label = normalizeRoleName(r.name);
-        return { ...r, label, icon: roleIcon(label), description: roleDescription(label) };
+        // Gelen Evrak yalnızca birim rollerini değiştirebilir; diğerleri görünür ama kilitli
+        return { ...r, label, icon: roleIcon(label), description: roleDescription(label), editable: this.#roleService.canAssignRole(label) };
       })
       .sort((a, b) => a.label.localeCompare(b.label, 'tr')));
 
@@ -71,6 +75,14 @@ export default class Create {
   readonly savingRoles = signal(false);
   readonly isDirty = computed(() => !setsEqual(this.selectedRoleIds(), this.initialSelectedRoleIds()));
   readonly selectedCount = computed(() => this.selectedRoleIds().size);
+
+  /** Birim düzeltme penceresi; birim değişince kullanıcı bilgisi yeniden okunur */
+  readonly deptDialogOpen = signal(false);
+
+  onDeptDialogClosed(changed: boolean): void {
+    this.deptDialogOpen.set(false);
+    if (changed) this.result.reload();
+  }
 
   readonly breadcrumbs = signal<BreadcrumbModel[]>([
     { title: 'Kullanıcılar', url: '/users', icon: 'group' },
@@ -118,11 +130,14 @@ export default class Create {
 
     const current = this.selectedRoleIds();
     const initial = this.initialSelectedRoleIds();
+    // Yalnızca değişen roller gönderilir: tümü gönderilirse Gelen Evrak'ın dokunamadığı mevcut bir rol
+    // (ör. Yönetici) listede olduğu için backend isteği 403 ile reddeder
+    const toAdd = [...current].filter(roleId => !initial.has(roleId));
     const toRemove = [...initial].filter(roleId => !current.has(roleId));
 
     const requests: Observable<any>[] = [];
-    if (current.size > 0) {
-      requests.push(this.#userRoleService.assignRoles(userId, [...current]));
+    if (toAdd.length > 0) {
+      requests.push(this.#userRoleService.assignRoles(userId, toAdd));
     }
     toRemove.forEach(roleId => requests.push(this.#userRoleService.removeRole(userId, roleId)));
 
@@ -139,9 +154,13 @@ export default class Create {
         this.#toast.showToast("Başarılı", "Roller güncellendi");
         this.userRoleNamesResult.reload();
       },
-      error: () => {
+      error: (err) => {
         this.savingRoles.set(false);
-        this.#toast.showToast("Hata", "Roller güncellenirken bir hata oluştu", "error");
+        this.#toast.showToast("Hata", incomingErrorMessage(err, err?.status === 403
+          ? "Bu rolleri değiştirme yetkiniz yok"
+          : "Roller güncellenirken bir hata oluştu"), "error");
+        // Kısmen uygulanmış olabilir (ekleme geçip kaldırma reddedildiyse); gerçek durum yeniden okunur
+        this.userRoleNamesResult.reload();
       }
     });
   }

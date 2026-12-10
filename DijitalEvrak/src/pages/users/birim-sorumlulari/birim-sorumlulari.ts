@@ -1,0 +1,417 @@
+import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, signal, viewChild, ViewEncapsulation } from '@angular/core';
+import { httpResource, HttpErrorResponse } from '@angular/common/http';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
+import { FlexiToastService } from 'flexi-toast';
+import { FlexiTooltipDirective } from 'flexi-tooltip';
+import { Observable } from 'rxjs';
+import GenericModel from '../../../../components/generic-model/generic-model';
+import { UserPhoto } from '../../../components/user-photo/user-photo';
+import { DepartmentAssignmentDialog } from '../../../components/department-assignment-dialog/department-assignment-dialog';
+import { compareDepartments, DepartmentModel } from '../../../services/department';
+import { UserService } from '../../../services/user';
+import { UserRoleService } from '../../../services/user-role';
+import { incomingErrorMessage } from '../../../services/incomingdocument';
+import { AutoAllocationOfficerModel, AutoAllocationService } from '../../../services/auto-allocation';
+import { normalizeRoleName, RoleService } from '../../../services/role-service';
+import { getUserInitials } from '../../../services/user-avatar';
+import { DepartmentId, sameId } from '../../../models/ids';
+import { RoleModel } from '../role/role';
+import { UserModel } from '../users';
+
+/** Makam seviyesi: Genel Müdürlük (bkz. DepartmentModel.level) */
+const GENERAL_DIRECTORATE_LEVEL = 4;
+
+/** Bu ekranda atanan birim rolleri; anahtar ekrandaki sütun, ad backend'deki rol adı */
+const UNIT_ROLES = [
+  { key: 'bes', name: 'Birim Evrak Sorumlusu', short: 'Evrak Sorumlusu', icon: 'badge' },
+  { key: 'by', name: 'Birim Yöneticisi', short: 'Birim Yöneticisi', icon: 'supervisor_account' }
+] as const;
+type UnitRoleKey = typeof UNIT_ROLES[number]['key'];
+
+interface GmRow {
+  dept: DepartmentModel;
+  bes: number;
+  by: number;
+}
+
+interface PersonRow {
+  user: UserModel;
+  /** Kişinin birim rolleri (rol anahtarına göre) */
+  has: Record<UnitRoleKey, boolean>;
+}
+
+/** Rol atama / kaldırma onay penceresinin içeriği */
+interface RoleConfirm {
+  person: PersonRow;
+  key: UnitRoleKey;
+  roleName: string;
+  roleIcon: string;
+  adding: boolean;
+  gmName: string;
+  becomesAutoOfficer: boolean;
+  wasAutoOfficer: boolean;
+  lastOfficer: boolean;
+}
+
+interface UnitGroup {
+  dept: DepartmentModel | null;
+  name: string;
+  people: PersonRow[];
+}
+
+/**
+ * Kullanıcılar → Birim Sorumluları: her genel müdürlük için Birim Evrak Sorumlusu ve Birim Yöneticisi
+ * ataması. Solda genel müdürlükler (atanmış sorumlu sayısıyla; sorumlusu olmayan işaretli), sağda seçilen
+ * genel müdürlüğün ve alt birimlerinin personeli; kişi başına iki rol anahtarı.
+ * Atama mevcut AssignRoles / RemoveRole uçlarıyla yapılır. Rol değişince kullanıcının oturumu kapanır
+ * (backend token'daki rolleri doğrular), bu yüzden her değişiklik onaylatılır.
+ * Kapsam: sorumlunun genel müdürlüğün tamamını görmesi backend işidir
+ * (degisiklik_notlari/birim_sorumlusu_genel_mudurluk_kapsami.md).
+ */
+@Component({
+  imports: [GenericModel, RouterLink, UserPhoto, DepartmentAssignmentDialog, FlexiTooltipDirective],
+  templateUrl: './birim-sorumlulari.html',
+  styleUrls: ['../../settings/settings.css', './birim-sorumlulari.css'],
+  encapsulation: ViewEncapsulation.None,
+  changeDetection: ChangeDetectionStrategy.OnPush
+})
+export default class BirimSorumlulari {
+  readonly #userService = inject(UserService);
+  readonly #userRoleService = inject(UserRoleService);
+  readonly #roleService = inject(RoleService);
+  readonly #toast = inject(FlexiToastService);
+  readonly #router = inject(Router);
+  readonly #route = inject(ActivatedRoute);
+
+  readonly unitRoles = UNIT_ROLES;
+  /** Gelen Evrak da bu iki rolü atayabilir (backend aynı kuralı uygular) */
+  readonly canAssign = this.#roleService.canAssignRole('Birim Evrak Sorumlusu');
+
+  // ---- Veri ----
+  readonly departmentsResult = httpResource<DepartmentModel[]>(() => 'api/Departments/GetAll');
+  readonly rolesResult = httpResource<RoleModel[]>(() => 'api/Roles/GetAll');
+
+  /** Rol anahtarı → rol id'si (ad normalize edilerek eşlenir) */
+  readonly roleIds = computed(() => {
+    const ids = {} as Record<UnitRoleKey, string | null>;
+    const roles = this.rolesResult.value() ?? [];
+    for (const r of UNIT_ROLES) {
+      ids[r.key] = roles.find(x => x.isActive && !x.isDeleted && normalizeRoleName(x.name) === r.name)?.id ?? null;
+    }
+    return ids;
+  });
+
+  /** Tüm birimlerdeki mevcut sorumlular (rol başına); genel müdürlük sayıları buradan hesaplanır */
+  readonly besHolders = httpResource<UserModel[]>(() => {
+    const id = this.roleIds().bes;
+    return id ? this.#userService.listUrl({ roleId: id, onlyWithRoles: true }) : undefined;
+  });
+  readonly byHolders = httpResource<UserModel[]>(() => {
+    const id = this.roleIds().by;
+    return id ? this.#userService.listUrl({ roleId: id, onlyWithRoles: true }) : undefined;
+  });
+
+  readonly #deptById = computed(() => new Map((this.departmentsResult.value() ?? []).map(d => [d.id, d])));
+
+  /** Birimin bağlı olduğu genel müdürlük (kendisi ya da ParentId zincirinde ilk Level 4); yoksa null */
+  gmOf(id: DepartmentId | null | undefined): DepartmentId | null {
+    const map = this.#deptById();
+    let d = id != null ? map.get(id) : undefined;
+    for (let guard = 0; d && guard < 20; guard++) {
+      if (d.level === GENERAL_DIRECTORATE_LEVEL) return d.id;
+      d = d.parentId != null ? map.get(d.parentId) : undefined;
+    }
+    return null;
+  }
+
+  readonly #countsByGm = computed(() => {
+    const counts = new Map<DepartmentId, { bes: number; by: number }>();
+    const add = (users: UserModel[] | undefined, key: UnitRoleKey) => {
+      for (const u of users ?? []) {
+        if (!u.isActive) continue;
+        const gm = this.gmOf(u.departmentId);
+        if (gm == null) continue;
+        const c = counts.get(gm) ?? { bes: 0, by: 0 };
+        c[key]++;
+        counts.set(gm, c);
+      }
+    };
+    add(this.besHolders.value(), 'bes');
+    add(this.byHolders.value(), 'by');
+    return counts;
+  });
+
+  readonly gmSearch = signal('');
+  /** ?eksik=1 ile açılınca (ör. Uygulama Ayarları'ndaki otomatik zimmet uyarısından) yalnızca sorumlusu olmayanlar */
+  readonly onlyMissing = signal(this.#route.snapshot.queryParamMap.get('eksik') === '1');
+
+  readonly gms = computed<GmRow[]>(() => {
+    const counts = this.#countsByGm();
+    return (this.departmentsResult.value() ?? [])
+      .filter(d => d.level === GENERAL_DIRECTORATE_LEVEL)
+      .sort(compareDepartments)
+      .map(dept => ({ dept, bes: counts.get(dept.id)?.bes ?? 0, by: counts.get(dept.id)?.by ?? 0 }));
+  });
+  readonly missingCount = computed(() => this.gms().filter(g => !g.bes).length);
+  /** Üst özet: sorumlusu olan GM sayısı, kapsama yüzdesi ve toplam atanmış kişi */
+  readonly coveredCount = computed(() => this.gms().length - this.missingCount());
+  readonly coveragePercent = computed(() =>
+    this.gms().length ? Math.round(this.coveredCount() / this.gms().length * 100) : 0);
+  readonly totalBes = computed(() => this.gms().reduce((n, g) => n + g.bes, 0));
+  readonly totalBy = computed(() => this.gms().reduce((n, g) => n + g.by, 0));
+  /** Seçim yokken sağda hızlı seçim için sorumlusu olmayan ilk genel müdürlükler */
+  readonly missingPreview = computed(() => this.gms().filter(g => !g.bes).slice(0, 8));
+  readonly visibleGms = computed(() => {
+    const q = this.gmSearch().trim().toLocaleLowerCase('tr');
+    return this.gms().filter(g => (!this.onlyMissing() || !g.bes) && (!q
+      || g.dept.name.toLocaleLowerCase('tr').includes(q)
+      || (g.dept.shortName ?? '').toLocaleLowerCase('tr').includes(q)));
+  });
+  readonly countsLoading = computed(() => this.besHolders.isLoading() || this.byHolders.isLoading());
+
+  // ---- Seçili genel müdürlük ----
+  /** Adres çubuğunda ?gm= ile tutulur; sayfa yenilenince seçim kalır */
+  readonly selectedGmId = signal<DepartmentId | null>(Number(this.#route.snapshot.queryParamMap.get('gm')) || null);
+  readonly selectedGm = computed(() => this.gms().find(g => g.dept.id === this.selectedGmId()) ?? null);
+
+  readonly peopleResult = httpResource<UserModel[]>(() => {
+    const gm = this.selectedGmId();
+    return gm ? this.#userService.listUrl({ departmentId: gm, includeSubDepartments: true }) : undefined;
+  });
+
+  readonly peopleSearch = signal('');
+  /** Pasif personel varsayılan gizli; atanmış rolü olan pasif kişi yine gösterilir (rolü kaldırılabilsin) */
+  readonly showInactive = signal(false);
+
+  readonly #people = computed<PersonRow[]>(() =>
+    (this.peopleResult.value() ?? []).map(user => {
+      const names = new Set((user.roles ?? []).map(r => normalizeRoleName(r.name)));
+      return { user, has: { bes: names.has(UNIT_ROLES[0].name), by: names.has(UNIT_ROLES[1].name) } };
+    }));
+
+  /** Seçili GM'de mevcut sorumlular (üstte kart olarak) */
+  readonly holders = computed(() => this.#people().filter(p => p.has.bes || p.has.by));
+
+  readonly groups = computed<UnitGroup[]>(() => {
+    const q = this.peopleSearch().trim().toLocaleLowerCase('tr');
+    const map = this.#deptById();
+    const byDept = new Map<DepartmentId | null, PersonRow[]>();
+    for (const p of this.#people()) {
+      const u = p.user;
+      if (!u.isActive && !this.showInactive() && !p.has.bes && !p.has.by) continue;
+      if (q && !`${u.name} ${u.surname} ${u.userName} ${u.titleName ?? ''} ${u.departmentName ?? ''}`
+        .toLocaleLowerCase('tr').includes(q)) continue;
+      const list = byDept.get(u.departmentId) ?? [];
+      list.push(p);
+      byDept.set(u.departmentId, list);
+    }
+    const gmId = this.selectedGmId();
+    return [...byDept.entries()]
+      .map(([id, people]) => ({
+        dept: id != null ? map.get(id) ?? null : null,
+        name: people[0].user.departmentName || 'Birimi tanımsız',
+        people: people.sort((a, b) =>
+          Number(b.has.bes || b.has.by) - Number(a.has.bes || a.has.by)
+          || `${a.user.name} ${a.user.surname}`.localeCompare(`${b.user.name} ${b.user.surname}`, 'tr'))
+      }))
+      // Genel müdürlüğün kendisi en üstte, alt birimler makam sırasıyla
+      .sort((a, b) => Number(b.dept?.id === gmId) - Number(a.dept?.id === gmId)
+        || (a.dept && b.dept ? compareDepartments(a.dept, b.dept) : a.dept ? -1 : b.dept ? 1 : 0));
+  });
+  readonly visiblePeopleCount = computed(() => this.groups().reduce((n, g) => n + g.people.length, 0));
+  readonly activePeopleCount = computed(() => this.#people().filter(p => p.user.isActive).length);
+
+  selectGm(id: DepartmentId): void {
+    this.selectedGmId.set(id);
+    this.peopleSearch.set('');
+    this.#router.navigate([], { relativeTo: this.#route, queryParams: { gm: id }, replaceUrl: true });
+  }
+
+  // ---- Atama ----
+  /** İşlemi süren kişi + rol ("userId:bes"); aynı anahtara ikinci tık yok sayılır */
+  readonly pending = signal<ReadonlySet<string>>(new Set());
+
+  isPending(p: PersonRow, key: UnitRoleKey): boolean {
+    return this.pending().has(`${p.user.id}:${key}`);
+  }
+
+  toggle(p: PersonRow, key: UnitRoleKey): void {
+    const roleId = this.roleIds()[key];
+    const userId = p.user.id;
+    if (!this.canAssign || !roleId || !userId || this.isPending(p, key)) return;
+    const role = UNIT_ROLES.find(r => r.key === key)!;
+    const adding = !p.has[key];
+    if (adding && !p.user.isActive) return;
+    const gm = this.selectedGm()?.dept.name ?? 'genel müdürlük';
+    const officer = this.selectedOfficer();
+    const isBes = key === 'bes';
+    this.confirmState.set({
+      person: p, key, roleName: role.name, roleIcon: role.icon, adding, gmName: gm,
+      // Atanınca GM'nin otomatik zimmet kişisi olacak mı (geçerli kişi yoksa)
+      becomesAutoOfficer: adding && isBes && this.autoAllocationAvailable() && (!officer || !officer.isValid),
+      // Kaldırılan kişi otomatik zimmet kişisiyse yedek kurala geçilir
+      wasAutoOfficer: !adding && isBes && this.isAutoOfficer(p),
+      // Son Evrak Sorumlusu kaldırılıyorsa: bu GM'ye yayınlanan evrak artık otomatik zimmetlenemez
+      lastOfficer: !adding && isBes && !this.holders().some(h => h.has.bes && !sameId(h.user.id, userId)),
+    });
+    this.confirmDialog()?.nativeElement.showModal();
+  }
+
+  // ---- Rol atama / kaldırma onay penceresi ----
+  readonly confirmState = signal<RoleConfirm | null>(null);
+  readonly confirmDialog = viewChild<ElementRef<HTMLDialogElement>>('confirmDialog');
+
+  closeConfirm(): void {
+    const d = this.confirmDialog()?.nativeElement;
+    if (d?.open) d.close();
+    this.confirmState.set(null);
+  }
+
+  /** Arka plana tıklamak kapatır (dialog'un kendisine düşen tıklama) */
+  onConfirmBackdrop(event: MouseEvent): void {
+    if (event.target === this.confirmDialog()?.nativeElement) this.closeConfirm();
+  }
+
+  applyConfirm(): void {
+    const c = this.confirmState();
+    if (!c) return;
+    this.closeConfirm();
+    this.#applyToggle(c.person, c.key, c.adding);
+  }
+
+  #applyToggle(p: PersonRow, key: UnitRoleKey, adding: boolean): void {
+    const roleId = this.roleIds()[key];
+    const userId = p.user.id;
+    if (!roleId || !userId) return;
+    const role = UNIT_ROLES.find(r => r.key === key)!;
+    const who = `${p.user.name} ${p.user.surname}`;
+    {
+      const token = `${userId}:${key}`;
+      this.pending.update(s => new Set(s).add(token));
+      const request: Observable<unknown> = adding
+        ? this.#userRoleService.assignRoles(userId, [roleId])
+        : this.#userRoleService.removeRole(userId, roleId);
+      request.subscribe({
+        next: () => {
+          this.#done(token);
+          this.#toast.showToast('Başarılı', adding ? `${who}: ${role.name} atandı` : `${who}: ${role.name} kaldırıldı`, 'success');
+          // Yeni Evrak Sorumlusu, GM'de geçerli bir otomatik zimmet kişisi yoksa doğrudan o olur (yıldız dolu gelir);
+          // geçerli kişi varsa ezilmez
+          const officer = this.selectedOfficer();
+          const gmId = this.selectedGmId();
+          if (adding && key === 'bes' && gmId != null && this.autoAllocationAvailable() && (!officer || !officer.isValid)) {
+            this.#autoAllocation.set(gmId, userId).subscribe({
+              next: () => this.#reload(),
+              // Rol atandı; yalnızca otomatik zimmet kişisi yapılamadı (yıldızla elle seçilebilir)
+              error: () => this.#reload()
+            });
+            return;
+          }
+          this.#reload();
+        },
+        error: (err: HttpErrorResponse) => {
+          this.#done(token);
+          // 403'te backend nedenini yazar (ör. Gelen Evrak'ın dokunamadığı rol); policy 403'ünde gövde boş
+          this.#toast.showToast('Hata', incomingErrorMessage(err, err?.status === 403
+            ? 'Bu rolü değiştirme yetkiniz yok'
+            : 'Rol güncellenemedi'), 'error');
+          this.#reload();
+        }
+      });
+    }
+  }
+
+  #done(token: string): void {
+    this.pending.update(s => {
+      const next = new Set(s);
+      next.delete(token);
+      return next;
+    });
+  }
+
+  #reload(): void {
+    this.officersResult.reload();
+    this.peopleResult.reload();
+    this.besHolders.reload();
+    this.byHolders.reload();
+  }
+
+  // ---- Yayında otomatik zimmet kişisi (GM başına bir Birim Evrak Sorumlusu) ----
+  // Uç yoksa (backend çıkmadan, 404) bölüm hiç görünmez.
+  readonly #autoAllocation = inject(AutoAllocationService);
+  readonly officersResult = httpResource<AutoAllocationOfficerModel[]>(() => this.#autoAllocation.listUrl);
+  readonly autoAllocationAvailable = computed(() => this.officersResult.hasValue());
+  /** Seçili GM'nin otomatik zimmet kişisi */
+  // Kimlikler sameId ile karşılaştırılır: kullanıcı listesindeki Guid ile bu uçtaki Guid'in harf büyüklüğü,
+  // birim kimliğinde sayı / metin biçimi farklı gelebiliyor (=== ile yıldız kaydedildiği halde dolmuyordu)
+  readonly selectedOfficer = computed(() => {
+    const gm = this.selectedGmId();
+    return (this.officersResult.value() ?? []).find(o => sameId(o.departmentId, gm)) ?? null;
+  });
+  readonly officerPending = signal(false);
+
+  isAutoOfficer(p: PersonRow): boolean {
+    const o = this.selectedOfficer();
+    return !!o && sameId(o.userId, p.user.id);
+  }
+
+  /** Başlıktaki "Kaldır": seçili GM'nin otomatik zimmet kişisini kaldırır (yedek kural devreye girer) */
+  clearAutoOfficer(): void {
+    const gm = this.selectedGmId();
+    const o = this.selectedOfficer();
+    if (!this.canAssign || gm == null || !o || this.officerPending()) return;
+    this.officerPending.set(true);
+    this.#autoAllocation.clear(gm).subscribe({
+      next: res => {
+        this.officerPending.set(false);
+        this.#toast.showToast('Başarılı', res?.message || 'Otomatik zimmet kişisi kaldırıldı.', 'success');
+        this.officersResult.reload();
+      },
+      error: (err: HttpErrorResponse) => {
+        this.officerPending.set(false);
+        this.#toast.showToast('Hata', incomingErrorMessage(err, 'Otomatik zimmet kişisi kaldırılamadı'), 'error');
+      }
+    });
+  }
+
+  /** Yıldız: seçili değilse bu kişiyi otomatik zimmet kişisi yap, seçiliyse kaldır */
+  toggleAutoOfficer(p: PersonRow): void {
+    const gm = this.selectedGmId();
+    const userId = p.user.id;
+    if (!this.canAssign || gm == null || !userId || this.officerPending()) return;
+    const clearing = this.isAutoOfficer(p);
+    const who = `${p.user.name} ${p.user.surname}`;
+    this.officerPending.set(true);
+    const request = clearing ? this.#autoAllocation.clear(gm) : this.#autoAllocation.set(gm, userId);
+    request.subscribe({
+      next: res => {
+        this.officerPending.set(false);
+        this.#toast.showToast('Başarılı', res?.message || (clearing
+          ? 'Otomatik zimmet kişisi kaldırıldı.'
+          : `${who} otomatik zimmet kişisi yapıldı.`), 'success');
+        this.officersResult.reload();
+      },
+      error: (err: HttpErrorResponse) => {
+        this.officerPending.set(false);
+        this.#toast.showToast('Hata', incomingErrorMessage(err, err?.status === 403
+          ? 'Bu işlem için yetkiniz yok' : 'Otomatik zimmet kişisi kaydedilemedi'), 'error');
+      }
+    });
+  }
+
+  /** Birim düzeltme penceresi açık olan kişi; birim değişince liste ve sayılar yenilenir */
+  readonly deptUser = signal<UserModel | null>(null);
+
+  onDeptDialogClosed(changed: boolean): void {
+    this.deptUser.set(null);
+    if (changed) this.#reload();
+  }
+
+  initials(user: UserModel): string {
+    return getUserInitials(user);
+  }
+
+  displayName(d: DepartmentModel): string {
+    return d.shortName ? `${d.name} (${d.shortName})` : d.name;
+  }
+}

@@ -401,6 +401,29 @@
     color: #d97706;
 }
 
+/* Otomatik zimmet: sorumlusu olmayan genel müdürlükler */
+.as-coverage {
+    margin-top: 6px;
+}
+
+.as-coverage-list {
+    display: block;
+    margin-top: 2px;
+    font-size: 12px;
+    opacity: .85;
+}
+
+.as-coverage a {
+    display: inline-block;
+    margin-top: 4px;
+    font-weight: 600;
+    color: #b45309;
+}
+
+[data-theme="dark"] .as-coverage a {
+    color: #fcd34d;
+}
+
 .as-error {
     color: #dc2626;
     font-weight: 600;

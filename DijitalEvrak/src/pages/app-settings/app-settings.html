@@ -169,6 +169,18 @@
                       {{ field.saveError }}
                     </div>
                   }
+                  <!-- Otomatik zimmet: sorumlusu olmayan genel müdürlüklere yayınlanan evrak zimmetlenemez -->
+                  @if (field.def.key === autoAllocateKey && coverageMissing().length) {
+                    <div class="as-note is-warn as-coverage">
+                      <span class="material-symbols-outlined">person_off</span>
+                      <span>
+                        <strong>{{ coverageMissing().length }} genel müdürlükte Birim Evrak Sorumlusu yok;</strong>
+                        bu genel müdürlüklere yayınlanan evrak otomatik zimmetlenemez, yayınlayan kişiye bildirim gider.
+                        <span class="as-coverage-list">{{ coverageMissingNames() }}</span>
+                        <a routerLink="/users/birim-sorumlulari" [queryParams]="{ eksik: 1 }">Sorumlu ata</a>
+                      </span>
+                    </div>
+                  }
                 </div>
               }
             </div>

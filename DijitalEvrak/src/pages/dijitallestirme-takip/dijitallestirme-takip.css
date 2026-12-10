@@ -654,7 +654,7 @@
     border-radius: 2px;
 }
 
-/* Manuel eşleştir: rozetlerle aynı ölçüde hap biçimli eylem; Bekleyenler kartıyla aynı turkuaz ton,
+/* Manuel eşleştir: rozetlerle aynı ölçüde hap biçimli eylem; Evrak No Eşleşmesi Bekleyenler kartıyla aynı turkuaz ton,
    üzerine gelince dolar ve ok sağa kayar */
 .dt-page .dt-match-btn {
     display: inline-flex;
@@ -763,7 +763,7 @@
     }
 }
 
-/* Rozetler kartlarla aynı renkte: Bekliyor mavi-turkuaz, Kaydedildi lacivert, Yayın sırasında yeşil-turkuaz,
+/* Rozetler kartlarla aynı renkte: Eşleşme bekliyor mavi-turkuaz, Kaydedildi lacivert, Yayın sırasında yeşil-turkuaz,
    Yayınlandı yeşil, Hatalı kırmızı; barkodu okunamayan bekleyen amber (uyarı) */
 .dt-page .dt-table .process-status-pending {
     color: #0e7490;
@@ -814,7 +814,7 @@
 }
 
 /* ---------- Seçili kart: grubun koyu renginde dolu zemin, beyaz yazı ---------- */
-/* Varsayılan (Tümü) nötr koyu gri; Bekleyenler mavi-turkuaz, Yayınlananlar yeşil */
+/* Varsayılan (Tümü) nötr koyu gri; Evrak No Eşleşmesi Bekleyenler mavi-turkuaz, Yayınlananlar yeşil */
 .dt-page .dt-stats .ad-stat {
     --dt-sel-from: #1e293b;
     --dt-sel-to: #475569;
@@ -1741,7 +1741,7 @@
     color: #fff;
 }
 
-/* Aktarılmayan varsa sayı kırmızı: sayfadaki tek dikkat rengi */
+/* Aktarılamayan varsa sayı kırmızı: sayfadaki tek dikkat rengi */
 .dt-page .dt-tab.has-alert .dt-tab-count {
     background: #fee2e2;
     color: #b91c1c;

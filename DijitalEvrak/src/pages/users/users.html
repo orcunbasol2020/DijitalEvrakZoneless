@@ -21,6 +21,11 @@
       </div>
     </div>
     <div class="zl-head-tools us-head-tools">
+      <!-- Genel müdürlük bazında birim sorumlusu ataması ayrı ekranda -->
+      <a class="us-dept-toggle us-bs-link" routerLink="/users/birim-sorumlulari"
+        title="Genel müdürlüklere Birim Evrak Sorumlusu ve Birim Yöneticisi ata">
+        <span class="material-symbols-outlined" aria-hidden="true">account_balance</span>Birim Sorumluları
+      </a>
       <!-- Kullanıcılar kaynak sistemden gelir: ekleme / güncelleme yok, yalnızca rol atanır -->
       <span class="us-search">
         <span class="material-symbols-outlined" aria-hidden="true">search</span>
@@ -92,6 +97,14 @@
       <ng-template flexiGridCellTemplate let-item>
         @if (item.departmentName) {
           <span class="us-dept">{{ item.departmentName }}</span>
+          <!-- Yalnızca elle düzeltilen birimde işaret (DISNET toplu atamaları doğru kabul edilir, işaretsiz).
+               flexiTooltip ipucunu öğenin içine eklediği için ikon fontlu span'e değil kapsayıcıya bağlı -->
+          @if (item.departmentAssignmentSource === 'Elle') {
+            <span class="us-dept-fixed" flexiTooltip="top"
+              [title]="'Birim elle düzeltildi' + (item.sourceDepartmentName ? ' · Kaynak sistemde: ' + item.sourceDepartmentName : '')">
+              <span class="material-symbols-outlined" aria-hidden="true">edit_location_alt</span>
+            </span>
+          }
         } @else {
           <span class="text-muted small">Birimi tanımsız</span>
         }

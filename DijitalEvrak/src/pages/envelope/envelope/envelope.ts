@@ -16,6 +16,8 @@ import { EnvelopeDocumentService } from '../../../services/envelopedocument';
 import { OutgoingDocumentShipmentService } from '../../../services/outgoingdocumentshipment';
 import { CargoCompanyLabels, OutgoingDocumentShipmentItemModel, OutgoingDocumentShipmentModel, ShipmentStatusLabels } from '../../../models/shipment.model';
 import { firstValueFrom } from 'rxjs';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { DepartmentScopeService } from '../../../services/department-scope';
 
 // Kimlik eşlemeleri harf duyarsız (Guid) ve sayı / metin farkı gözetmez (birim)
 const key = (id: string | number) => idKey(id)!;
@@ -101,13 +103,18 @@ export default class Envelopes {
   readonly #common = inject(Common);
   readonly #roleService = inject(RoleService);
   // Yönetici ve Giden Evrak rolündeki kullanıcılar hiçbir filtre göndermez
-  // (tüm zarfları görür); diğer kullanıcılar kendi departmentId'siyle
-  // sınırlanır, böylece aynı birimdeki herkesin oluşturduğu zarfları görür
-  // (sadece kendi oluşturduklarını değil).
+  // (tüm zarfları görür); diğer kullanıcılar birim süzgeciyle sınırlanır, böylece
+  // birimdeki herkesin oluşturduğu zarfları görür (sadece kendi oluşturduklarını değil).
+  // Birim sorumlusu genel müdürlüğün tamamını görür (DepartmentScopeService).
+  readonly #seesAll = this.#roleService.hasAny(['Yönetici', 'Giden Evrak']);
+  /** undefined: süzgeç henüz hesaplanıyor (istek atılmaz) */
+  readonly #unitFilter = toSignal(inject(DepartmentScopeService).unitFilter$());
   readonly result = httpResource<EnvelopeModel[]>(() => {
-    const departmentId = this.#roleService.hasAny(['Yönetici', 'Giden Evrak']) ? undefined : this.#common.user()?.departmentId;
-    return departmentId
-      ? `api/Envelopes/GetAll?departmentId=${encodeURIComponent(departmentId)}`
+    if (this.#seesAll) return "api/Envelopes/GetAll";
+    const f = this.#unitFilter();
+    if (f === undefined) return undefined;
+    return f
+      ? `api/Envelopes/GetAll?departmentId=${encodeURIComponent(f.departmentId)}${f.includeSubDepartments ? '&includeSubDepartments=true' : ''}`
       : "api/Envelopes/GetAll";
   });
   readonly #departmentService = inject(Department);

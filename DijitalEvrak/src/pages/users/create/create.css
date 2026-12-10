@@ -49,6 +49,42 @@
     border-color: rgba(3, 105, 161, 0.45);
 }
 
+/* Birim satırı: ad solda, Düzelt sağda */
+.ra-dept {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.ra-dept-note {
+    display: block;
+    margin-top: 2px;
+    font-size: 12px;
+    color: #0e7490;
+}
+
+.ra-dept-btn {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 4px;
+}
+
+.ra-dept-btn .material-symbols-outlined {
+    font-size: 16px;
+}
+
+[data-theme="dark"] .ra-dept-note {
+    color: #67e8f9;
+}
+
+/* Oturumdaki kullanıcının değiştiremediği rol (Gelen Evrak için birim rolleri dışındakiler) */
+.ra-row.is-locked {
+    opacity: .6;
+    cursor: not-allowed;
+}
+
 .ra-icon {
     flex: none;
     display: inline-flex;

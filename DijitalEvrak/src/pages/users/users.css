@@ -125,6 +125,27 @@
     color: #f8fafc;
 }
 
+/* Birim bu uygulamada düzeltilmiş: adın yanında küçük turkuaz işaret (blok ad satırını izler) */
+.us-dept:has(+ .us-dept-fixed) {
+    display: inline;
+}
+
+.us-dept-fixed {
+    display: inline-block;
+    margin-left: 4px;
+    vertical-align: -3px;
+    color: #0891b2;
+    cursor: help;
+}
+
+.us-dept-fixed .material-symbols-outlined {
+    font-size: 15px;
+}
+
+[data-theme="dark"] .us-dept-fixed {
+    color: #22d3ee;
+}
+
 .us-roles {
     display: flex;
     flex-wrap: wrap;

@@ -11,6 +11,8 @@ import { AllocationRequestService } from '../../../services/allocationrequest';
 import { IncomingDocumentTodayStats } from '../../../models/dashboard/IncomingDocumentTodayStats.model';
 import { UserModel } from '../../users/users';
 import { normalizeRoleName, roleIcon } from '../../../services/role-service';
+import { DepartmentScopeService } from '../../../services/department-scope';
+import { EMPTY, switchMap } from 'rxjs';
 
 @Component({
   selector: 'app-birim-dashboard',
@@ -26,6 +28,7 @@ export default class BirimDashboard implements OnInit {
   private readonly incomingDocumentService = inject(IncomingDocumentService);
   private readonly outgoingDocumentService = inject(OutgoingDocumentService);
   private readonly documentAllocation = inject(DocumentAllocation);
+  private readonly departmentScope = inject(DepartmentScopeService);
 
   readonly user = computed(() => this.common.user());
 
@@ -118,12 +121,13 @@ export default class BirimDashboard implements OnInit {
       this.allocationRequests.refreshPendingForMe(userId).subscribe();
     }
 
-    const departmentId = this.user()?.departmentId;
-    if (departmentId) {
-      this.incomingDocumentService.getDepartmentDeliveryStats(departmentId).subscribe({
-        next: s => this.deliveryPendingCount.set(s.pending),
-        error: err => console.error('Teslim bekleyen evraklar alınamadı:', err)
-      });
-    }
+    // Teslim bekleyenler birim sorumlusunun kapsamında (genel müdürlüğün tamamı); personel listesi
+    // ise kişinin kendi biriminde kalır (ekip görünümü)
+    this.departmentScope.unitFilter$().pipe(
+      switchMap(f => f ? this.incomingDocumentService.getDepartmentDeliveryStats(f.departmentId, f.includeSubDepartments) : EMPTY)
+    ).subscribe({
+      next: s => this.deliveryPendingCount.set(s.pending),
+      error: err => console.error('Teslim bekleyen evraklar alınamadı:', err)
+    });
   }
 }

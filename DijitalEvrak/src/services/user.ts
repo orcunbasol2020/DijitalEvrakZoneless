@@ -16,6 +16,23 @@ export interface LoginOptions {
     keycloakClientId?: string | null;
 }
 
+/**
+ * Kullanıcının birim düzeltmesi (UserDepartmentAssignments): kaynak sistemdeki birim ve varsa geçerli düzeltme.
+ * Bkz. backend degisiklik_notlari/kullanici_birim_duzeltme.md
+ */
+export interface DepartmentAssignmentModel {
+    userId: string;
+    sourceDepartmentId: DepartmentId | null;
+    sourceDepartmentName: string | null;
+    assignedDepartmentId: DepartmentId | null;
+    assignedDepartmentName: string | null;
+    /** "Elle" ya da "DISNET ..."; düzeltme yoksa null */
+    source: string | null;
+    note: string | null;
+    assignedByName: string | null;
+    assignedAt: string | null;
+}
+
 /** Users/GetAll süzgeçleri */
 export interface UserListFilter {
     /** Ad, soyad ya da kullanıcı adında arama */
@@ -83,6 +100,24 @@ export class UserService {
         return this.httpService.get<UserModel>(
             `${this.baseUrl}GetById?id=${encodeURIComponent(id)}`
         );
+    }
+
+    // ---- Birim düzeltme (Yönetici, Gelen Evrak); hatalar pencerede gösterildiği için genel toast çıkmaz ----
+    getDepartmentAssignment(userId: string) {
+        return this.httpService.get<DepartmentAssignmentModel>(
+            `${this.baseUrl}GetDepartmentAssignment?userId=${encodeURIComponent(userId)}`, { context: quiet() });
+    }
+
+    /** Birim kaynak sistemdekiyle aynıysa backend düzeltmeyi kaldırır */
+    setDepartmentAssignment(userId: string, departmentId: DepartmentId, note: string | null) {
+        return this.httpService.post<{ message?: string }>(`${this.baseUrl}SetDepartmentAssignment`,
+            { userId, departmentId, note }, { context: quiet() });
+    }
+
+    /** Kullanıcı kaynak sistemdeki birimine döner */
+    clearDepartmentAssignment(userId: string) {
+        return this.httpService.post<{ message?: string }>(`${this.baseUrl}ClearDepartmentAssignment`,
+            { userId }, { context: quiet() });
     }
 
 }

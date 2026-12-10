@@ -25,6 +25,10 @@ export interface UserModel{
   departmentId: DepartmentId | null;
   departmentName: string;
   departmentShortName: string;
+  /** Birim düzeltmesinin kaynağı ("Elle", "DISNET ..."); düzeltme yoksa null. Bkz. DepartmentAssignmentModel */
+  departmentAssignmentSource?: string | null;
+  /** Düzeltme varsa kaynak sistemdeki birim adı */
+  sourceDepartmentName?: string | null;
   /** Unvan (ör. "Sözleşmeli Bilişim Personeli"); kaynak döküm gelmeyen kullanıcılarda null, o zaman hiçbir şey gösterilmez */
   titleName?: string | null;
   /** false: pasif, girişi engellenmiş ya da kurumdan ayrılmış */

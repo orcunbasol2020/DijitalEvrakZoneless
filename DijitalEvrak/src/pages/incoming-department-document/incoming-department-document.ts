@@ -12,6 +12,8 @@ import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { httpResource } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { switchMap } from 'rxjs';
+import { DepartmentScopeService } from '../../services/department-scope';
 import { FlexiToastService } from 'flexi-toast';
 import GenericModel from '../../../components/generic-model/generic-model';
 import { ReceiveButton } from '../../../components/receive-button/receive-button';
@@ -65,6 +67,7 @@ export default class IncomingDepartmentDocument {
   private readonly common = inject(Common);
   private readonly router = inject(Router);
   private readonly externalInstitutionService = inject(ExternalInstitution);
+  private readonly departmentScope = inject(DepartmentScopeService);
 
   readonly user = computed(() => this.common.user());
 
@@ -269,7 +272,8 @@ export default class IncomingDepartmentDocument {
     this.loadDocuments();
   }
 
-  // Evraklar backend'de departmentId ile süzülür (IncomingDocuments/GetAll?departmentId=).
+  // Evraklar backend'de departmentId ile süzülür (IncomingDocuments/GetAll?departmentId=). Birim sorumlusu
+  // genel müdürlüğün tamamını görür: kök birim + alt birimler (DepartmentScopeService).
   loadDocuments(): void {
     const departmentId = this.departmentId();
     if (!departmentId) {
@@ -280,7 +284,10 @@ export default class IncomingDepartmentDocument {
     this.loading.set(true);
     this.currentPage.set(1);
 
-    this.incomingDocumentService.getAllIncomingDocuments(departmentId).subscribe({
+    this.departmentScope.unitFilter$().pipe(
+      switchMap(f => this.incomingDocumentService.getAllIncomingDocuments(
+        f?.departmentId ?? departmentId, f?.includeSubDepartments ?? false))
+    ).subscribe({
       next: (docs) => {
         // En yeni kayıt üstte; kullanıcı sütun başlığından sıralamayı değiştirebilir.
         const sorted = [...(docs ?? [])].sort((a, b) =>
