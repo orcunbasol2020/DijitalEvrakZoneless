@@ -93,6 +93,7 @@ const UNKNOWN = 'Belirtilmemiş';
 const CACHE_MS = 5 * 60_000;
 /** "Dilekçe / Talep" göndereninin sabit kimliği */
 const DILEKCE_ID = -1;
+const MUTEFERRIK_ID = -2;
 
 export const INCOMING_STATUS_LABELS: Record<number, string> = {
   1: 'Ön Kayıt',
@@ -200,13 +201,15 @@ export class ReportDataService {
       for (const u of raw.users) if (u.id) users.set(u.id.toLowerCase(), `${u.name} ${u.surname}`.trim());
 
       // Gönderen / alıcı kurum: ad cevaptan; tür misyon / uluslararası kuruluş listesinden, dilekçe -1,
-      // diğerleri DETSİS kurumu
+      // Müteferrik (şahıs) -2, diğerleri DETSİS kurumu
       const place = (id: ExternalInstitutionId | null | undefined, name: string | null | undefined) => {
         const k = key(id);
         if (!k) return { name: UNKNOWN, type: UNKNOWN };
         const type = id === DILEKCE_ID
           ? EXTERNAL_INSTITUTION_TYPE_LABELS[ExternalInstitutionType.Dilekce]
-          : institutionTypes.get(k) ?? EXTERNAL_INSTITUTION_TYPE_LABELS[ExternalInstitutionType.Kurum];
+          : id === MUTEFERRIK_ID
+            ? EXTERNAL_INSTITUTION_TYPE_LABELS[ExternalInstitutionType.Sahis]
+            : institutionTypes.get(k) ?? EXTERNAL_INSTITUTION_TYPE_LABELS[ExternalInstitutionType.Kurum];
         return { name: name || UNKNOWN, type };
       };
 

@@ -63,6 +63,7 @@
 .ei-tab-icon.is-public   { background: linear-gradient(135deg, #0284c7, #22d3ee); }
 .ei-tab-icon.is-intl     { background: linear-gradient(135deg, #0f766e, #14b8a6); }
 .ei-tab-icon.is-petition { background: linear-gradient(135deg, #d97706, #fbbf24); }
+.ei-tab-icon.is-person   { background: linear-gradient(135deg, #9f1239, #fb7185); }
 
 .ei-tab-body {
     flex: 1 1 auto;
@@ -183,6 +184,7 @@
 .ei-name-icon.is-public   { background: #e0f7fd; color: #0284c7; }
 .ei-name-icon.is-intl     { background: #ccfbf1; color: #0f766e; }
 .ei-name-icon.is-petition { background: #fef3c7; color: #b45309; }
+.ei-name-icon.is-person   { background: #ffe4e6; color: #9f1239; }
 
 .ei-name-text {
     font-weight: 600;

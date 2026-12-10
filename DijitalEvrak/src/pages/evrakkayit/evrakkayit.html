@@ -112,6 +112,8 @@
                   [remote]="true" [minChars]="institutionMinSearch"
                   [searching]="institutionSearch.loading()"
                   (search)="institutionSearch.search($event)"
+                  [addLabel]="canAddInstitution() ? 'Yeni kurum ekle' : null"
+                  (add)="addingInstitution.set($event)"
                   placeholder="Kurum, misyon ya da DETSİS no arayın"></app-simple-autocomplete>
               </div>
               <!-- Nereye: birden fazla iç birim; Gereği/Bilgi ve not alıcı bazında -->
@@ -644,6 +646,10 @@
 </div>
 
 <!-- Belge Yükle penceresi -->
+@if (addingInstitution() !== null) {
+  <app-institution-create-dialog [initialName]="addingInstitution()!" (closed)="onInstitutionCreated($event)" />
+}
+
 <app-upload-document-modal
   [document]="uploadDoc()"
   [loading]="uploadLoading()"

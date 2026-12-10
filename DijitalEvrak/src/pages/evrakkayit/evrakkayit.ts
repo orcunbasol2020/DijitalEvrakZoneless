@@ -9,7 +9,8 @@ import { CommonModule } from '@angular/common';
 import { BreadcrumbModel } from '../layouts/breadcrumb/breadcrumb';
 import { IncomingDocumentService } from '../../services/incomingdocument';
 import { Department, DepartmentModel } from '../../services/department';
-import { ExternalInstitutionModel, INSTITUTION_MIN_SEARCH, institutionSearch } from '../../services/external-institution';
+import { ExternalInstitutionModel, INSTITUTION_CREATOR_ROLES, INSTITUTION_MIN_SEARCH, institutionSearch } from '../../services/external-institution';
+import { InstitutionCreateDialog } from '../../components/institution-create-dialog/institution-create-dialog';
 import { Observable, Subscription, concat, startWith, map, switchMap, tap, catchError, of } from 'rxjs';
 import { CdkDragDrop, DragDropModule, moveItemInArray } from '@angular/cdk/drag-drop';
 import { IncomingDocumentAttachmentService } from '../../services/incoming-document-attachment';
@@ -94,7 +95,8 @@ interface AttachmentUpload {
     UploadDocumentModal,
     DragDropModule,
     AtlasTransferDetail,
-    AtlasErrorDetail
+    AtlasErrorDetail,
+    InstitutionCreateDialog
   ],
   templateUrl: './evrakkayit.html',
   // Görsel dil Ön Kayıt / Zimmet ekranlarıyla aynı; ortak zm-* sınıfları
@@ -200,7 +202,16 @@ export default class Evrakkayit implements OnInit {
   // Nereden: ~160.000 kurum olduğu için liste indirilmez, yazılan metin sunucuda aranır (misyonlar dahil)
   readonly institutionSearch = institutionSearch();
   readonly institutionMinSearch = INSTITUTION_MIN_SEARCH;
+  // Listede bulunamayan kurum eklenebilir; pencere açıkken aramaya yazılan metni tutar
+  readonly canAddInstitution = computed(() => this.roleService.hasAny(INSTITUTION_CREATOR_ROLES) && !this.atlasLocked());
+  readonly addingInstitution = signal<string | null>(null);
 
+  onInstitutionCreated(institution: ExternalInstitutionModel | null): void {
+    this.addingInstitution.set(null);
+    if (!institution) return;
+    this.externalInstitutionControl.setValue(institution);
+    this.externalInstitutionControl.markAsDirty();
+  }
 
   // ---- Nereye: birden fazla iç birim (alıcı bazında Gereği/Bilgi ve not) ----
   // Alıcılar evrakla birlikte Create / Update'e "recipients" olarak gider; Update'te liste

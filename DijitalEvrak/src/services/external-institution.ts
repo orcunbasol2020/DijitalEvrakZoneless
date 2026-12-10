@@ -6,7 +6,8 @@ import { HttpService } from './http';
 import { SKIP_ERROR_TOAST } from '../interceptors/error-interceptor';
 import { ExternalInstitutionId } from '../models/ids';
 
-// Dış kurumlar kaynak sistemden (ComAgency) gelir, bizde salt okunurdur; kimlikleri sayıdır.
+// Dış kurumlar kaynak sistemden (ComAgency) gelir; kimlikleri sayıdır. Kaynakta olmayan kurumu evrak kayıt
+// personeli ekleyebilir (create): ComAgency'ye 10000'den başlayan sıradaki Id ile yazılır.
 export enum ExternalInstitutionType {
   /** Türkiye'deki yabancı misyonlar (~840); gönderdikleri her evrak notadır */
   Misyon = 1,
@@ -16,6 +17,8 @@ export enum ExternalInstitutionType {
   Dilekce = 3,
   /** BM ajansları, NATO, AGİT ... (59); nota sayılmaz */
   UluslararasiKurulus = 4,
+  /** Kişilerden gelen dilekçeler: tek kayıt "Müteferrik", id -2 */
+  Sahis = 5,
 }
 
 export const EXTERNAL_INSTITUTION_TYPE_LABELS: Record<number, string> = {
@@ -23,6 +26,7 @@ export const EXTERNAL_INSTITUTION_TYPE_LABELS: Record<number, string> = {
   [ExternalInstitutionType.Kurum]: 'Kurum',
   [ExternalInstitutionType.Dilekce]: 'Dilekçe / Talep',
   [ExternalInstitutionType.UluslararasiKurulus]: 'Uluslararası Kuruluş',
+  [ExternalInstitutionType.Sahis]: 'Şahıs',
 };
 
 export interface ExternalInstitutionModel {
@@ -46,6 +50,28 @@ export interface ExternalInstitutionFilter {
 
 /** Aramanın sunucuya gitmesi için gereken en az karakter */
 export const INSTITUTION_MIN_SEARCH = 2;
+
+/** Kurum ekleyebilen roller (backend: ExternalInstitutionCreators); Evrak Kayıt ekranını kullananlar */
+export const INSTITUTION_CREATOR_ROLES = ['Yönetici', 'Gelen Evrak', 'Ön Kayıt'];
+
+/** Elle eklenebilen türler; dilekçe tek, sabit kayıttır */
+export const CREATABLE_INSTITUTION_TYPES = [
+  ExternalInstitutionType.Kurum,
+  ExternalInstitutionType.Misyon,
+  ExternalInstitutionType.UluslararasiKurulus,
+];
+
+export interface CreateExternalInstitutionRequest {
+  name: string;
+  type: ExternalInstitutionType;
+  address?: string | null;
+}
+
+export interface CreateExternalInstitutionResponse {
+  institution: ExternalInstitutionModel;
+  /** Aynı adda kurum zaten vardı; yenisi açılmadı, o döndü */
+  alreadyExists: boolean;
+}
 
 @Injectable({ providedIn: 'root' })
 export class ExternalInstitution {
@@ -73,6 +99,15 @@ export class ExternalInstitution {
       .filter(([, v]) => v !== null && v !== undefined && v !== '')
       .map(([k, v]) => `${k}=${encodeURIComponent(String(v))}`);
     return `${this.baseUrl}GetAll${params.length ? '?' + params.join('&') : ''}`;
+  }
+
+  /**
+   * Kaynakta olmayan kurumu ekler (Yönetici, Gelen Evrak, Ön Kayıt). Aynı adda kurum varsa yenisi açılmaz,
+   * alreadyExists ile o döner. Hata mesajını pencere gösterir.
+   */
+  create(request: CreateExternalInstitutionRequest) {
+    return this.httpService.post<CreateExternalInstitutionResponse>(`${this.baseUrl}Create`, request,
+      { context: new HttpContext().set(SKIP_ERROR_TOAST, true) });
   }
 
   /**
