@@ -15,9 +15,10 @@ import { ScanFileModel } from '../../models/scanneddocument.model';
 import { ScanPoolPullModal } from '../../../components/scan-pool-pull-modal/scan-pool-pull-modal';
 import { ScanInfoModal } from '../../../components/scan-info-modal/scan-info-modal';
 import { catchError, firstValueFrom, of, throwError } from 'rxjs';
-import { normalizeDocumentNo } from '../../utils/document-number';
+import { isValidDocumentNo, normalizeDocumentNo } from '../../utils/document-number';
+import { IncomingDocumentPreRegisterModel } from '../../models/incoming-document/incomingdocument-pregister.model';
 
-type ScanResult = { code: string; kind: 'notfound' | 'notscanned' };
+type ScanResult = { code: string; kind: 'invalid' | 'notfound' | 'notscanned' };
 
 @Component({
   imports: [
@@ -129,6 +130,47 @@ export default class Qrokut implements OnInit, AfterViewInit, OnDestroy {
     });
   }
 
+  // ---- Ön kaydı olmayan numara ----
+  // Evrak kayıt yetkilisi isterse numarayla ön kayıt açar (Ön Kayıt ekranındaki gibi, zimmet kendisine);
+  // numara yeniden aranır ve taranmamış evrak seçenekleri (Belge Yükle / Belge Yüklemeden Kayda Geç) gelir.
+  readonly creating = signal(false);
+
+  createPreRegistration(): void {
+    const code = this.lastResult()?.kind === 'notfound' ? this.lastResult()!.code : null;
+    if (!code || !this.canUploadDocument() || this.creating() || this.loading()) return;
+
+    const userId = this.common.user()?.id;
+    if (!userId) {
+      this.#toast.showToast('Hata', 'Kullanıcı bulunamadı', 'error');
+      return;
+    }
+
+    const model: IncomingDocumentPreRegisterModel = {
+      id: code,
+      qrCode: code,
+      userId,
+      createdUserId: userId,
+      userType: 1,
+      documentDirection: 1,
+      isDeleted: false,
+      createdDate: new Date()
+    };
+
+    this.creating.set(true);
+    this.incomingDocumentService.createIncomingDocumentPreRegister(model).subscribe({
+      next: () => {
+        this.creating.set(false);
+        this.#toast.showToast('Başarılı', `${code} numaralı evrakın ön kaydı oluşturuldu.`, 'success');
+        this.redirectEvrakKayit(code, true);
+      },
+      error: () => {
+        this.creating.set(false);
+        this.cdr.markForCheck();
+        this.#toast.showToast('Hata', 'Evrak kaydı oluşturulamadı.', 'error');
+      }
+    });
+  }
+
   // QR ile bulunan evrak için kayıt ekranı (evrak qrCode ile yeniden yüklenir)
   private openEvrakKayit(code: string): void {
     this.loading.set(false);
@@ -210,8 +252,9 @@ export default class Qrokut implements OnInit, AfterViewInit, OnDestroy {
   // QR okunduğunda: evrak ön kayıtta (durum 1) değilse doğrudan kayıt ekranına
   // geçilir; ön kayıttaysa belge dosyası kontrol edilir, dosya varsa kayda geçilir,
   // yoksa neden geçilemediği ve seçenekler sol panelde gösterilir.
-  redirectEvrakKayit(result: string) {
-    if (this.loading()) return;
+  // afterCreate: ön kayıt bu ekranda yeni açıldı; "taranmamış" bildirimi ön kayıt bildiriminin üstüne çıkmaz
+  redirectEvrakKayit(result: string, afterCreate = false) {
+    if (this.loading() || this.creating()) return;
     result = normalizeDocumentNo(result);
 
     if (!result) {
@@ -224,8 +267,18 @@ export default class Qrokut implements OnInit, AfterViewInit, OnDestroy {
     }
 
     this.lastCode.set(result);
-    this.lastResult.set(null);
     this.lastDoc.set(null);
+
+    // Evrak numarası yıl + '/' ile başlar (ör. 2026/12345678); başka barkod ya da hatalı giriş aranmaz,
+    // sonuç alanında bilgi kutusu gösterilir
+    if (!isValidDocumentNo(result)) {
+      this.lastResult.set({ code: result.length > 30 ? result.slice(0, 30) + '…' : result, kind: 'invalid' });
+      this.cdr.markForCheck();
+      this.focusQrInputSoon();
+      return;
+    }
+
+    this.lastResult.set(null);
     this.loadingStep.set('search');
     this.loading.set(true);
     // QR okuyucu native window 'keydown' olayı üzerinden tetiklendiğinde OnPush
@@ -262,8 +315,8 @@ export default class Qrokut implements OnInit, AfterViewInit, OnDestroy {
         if (!doc) {
           this.lastResult.set({ code: result, kind: 'notfound' });
           this.#toast.showToast(
-            'Belge bulunamadı',
-            'Girilen QR koda ait herhangi bir belge bulunamadı.',
+            'Evrak ön kaydı bulunamadı',
+            'Girilen numaraya ait evrak ön kaydı bulunamadı.',
             'error'
           );
           this.finishLoading();
@@ -279,7 +332,7 @@ export default class Qrokut implements OnInit, AfterViewInit, OnDestroy {
         if (!doc.documentName) {
           this.lastDoc.set(doc);
           this.lastResult.set({ code: result, kind: 'notscanned' });
-          this.#toast.showToast(
+          if (!afterCreate) this.#toast.showToast(
             "Belge henüz taranmamış",
             this.canUploadDocument()
               ? "Belgeyi yükleyerek ya da yüklemeden evrak kaydına geçebilirsiniz."

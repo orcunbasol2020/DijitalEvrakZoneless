@@ -60,15 +60,21 @@
         <!-- Son okutma sonucu (yönlendirme yapılamadıysa) -->
         <div class="ok-status is-existing" *ngIf="!loading() && lastResult() as r">
           <span class="material-symbols-outlined ok-status-icon">
-            {{ r.kind === 'notfound' ? 'search_off' : 'document_scanner' }}
+            {{ r.kind === 'invalid' ? 'info' : r.kind === 'notfound' ? 'search_off' : 'document_scanner' }}
           </span>
           <div class="ok-status-body">
             <div class="ok-status-title">
-              {{ r.kind === 'notfound' ? 'Belge bulunamadı' : 'Belge henüz taranmamış' }}
+              {{ r.kind === 'invalid' ? 'Geçerli bir evrak no girin' : r.kind === 'notfound' ? 'Evrak ön kaydı bulunamadı' : 'Belge henüz taranmamış' }}
             </div>
             <div class="ok-status-text">
-              @if (r.kind === 'notfound') {
-                {{ r.code }} numarasına ait bir belge bulunamadı. Numarayı kontrol edip yeniden okutun.
+              @if (r.kind === 'invalid') {
+                "{{ r.code }}" geçerli bir evrak numarası değil. Evrak numarası yıl ve eğik çizgi ile başlar
+                (ör. 2026/12345678); numarayı kontrol edip yeniden okutun ya da yazın.
+              } @else if (r.kind === 'notfound' && canUploadDocument()) {
+                {{ r.code }} numarasına ait evrak ön kaydı bulunamadı. Numara doğruysa aşağıdan bu numara ile
+                evrak kaydı oluşturabilirsiniz.
+              } @else if (r.kind === 'notfound') {
+                {{ r.code }} numarasına ait evrak ön kaydı bulunamadı. Numarayı kontrol edip yeniden okutun.
               } @else if (canUploadDocument()) {
                 {{ r.code }} numaralı belgenin taraması henüz yapılmamış. Belge yüklemek zorunlu değil:
                 dosyayı yükleyerek ya da yüklemeden evrak kaydına geçebilirsiniz.
@@ -78,6 +84,29 @@
             </div>
           </div>
         </div>
+
+        <!-- Ön kaydı olmayan numara: kullanıcı isterse bu numarayla ön kayıt açılır, ardından taranmamış evrak seçenekleri gelir -->
+        @if (!loading() && lastResult()?.kind === 'notfound' && canUploadDocument()) {
+          <div class="qk-actions is-single">
+            <button type="button" class="qk-action is-primary" [disabled]="creating()" (click)="createPreRegistration()">
+              <span class="qk-action-icon">
+                @if (creating()) {
+                  <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                } @else {
+                  <span class="material-symbols-outlined">note_add</span>
+                }
+              </span>
+              <span class="qk-action-body">
+                <span class="qk-action-title">Bu Numara ile Evrak Kaydı Oluştur</span>
+                <span class="qk-action-text">
+                  {{ lastResult()?.code }} için ön kayıt açılır ve zimmet size verilir; ardından belgeyi yükleyerek
+                  ya da yüklemeden kayda geçebilirsiniz.
+                </span>
+              </span>
+              <span class="material-symbols-outlined qk-action-arrow">arrow_forward</span>
+            </button>
+          </div>
+        }
 
         <!-- Taranmamış evrak: belge yükle ya da belge yüklemeden kayda geç -->
         @if (!loading() && lastResult()?.kind === 'notscanned' && canUploadDocument()) {
@@ -156,7 +185,7 @@
             <span class="zm-step-no">2</span>
             <div class="zm-step-body">
               <div class="zm-step-title">Evrak doğrulanır</div>
-              <div class="zm-step-text">Evrak sistemde kayıtlı olmalıdır. Henüz taranmamış evraklarda evrak kayıt yetkisi olan kullanıcılar belgeyi kendileri yükleyebilir ya da belge yüklemeden kayda geçebilir; belge sonradan da eklenebilir.</div>
+              <div class="zm-step-text">Evrakın ön kaydı aranır; ön kaydı yoksa evrak kayıt yetkisi olan kullanıcılar bu numara ile evrak kaydı oluşturabilir. Henüz taranmamış evraklarda evrak kayıt yetkisi olan kullanıcılar belgeyi kendileri yükleyebilir ya da belge yüklemeden kayda geçebilir; belge sonradan da eklenebilir.</div>
             </div>
           </div>
           <div class="zm-step">
