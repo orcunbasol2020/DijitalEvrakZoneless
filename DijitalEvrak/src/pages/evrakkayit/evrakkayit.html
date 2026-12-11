@@ -80,6 +80,9 @@
               <div class="zm-field">
                 <label for="belgeTarihi" class="zm-field-label">Evrak Tarihi</label>
                 <input type="date" id="belgeTarihi" class="form-control ok-input" formControlName="documentDate">
+                @if (isPdfSuggested('documentDate')) {
+                  <span class="pdf-hint"><span class="material-symbols-outlined">auto_awesome</span>Belgeden okundu, kontrol edin</span>
+                }
               </div>
               <div class="zm-field">
                 <label for="ivedilik" class="zm-field-label">İvedilik Derecesi</label>
@@ -90,6 +93,9 @@
               <div class="zm-field">
                 <label for="orjBelge" class="zm-field-label">Orjinal Belge No</label>
                 <input type="text" id="orjBelge" class="form-control ok-input" formControlName="orginalNo">
+                @if (isPdfSuggested('orginalNo')) {
+                  <span class="pdf-hint"><span class="material-symbols-outlined">auto_awesome</span>Belgeden okundu, kontrol edin</span>
+                }
               </div>
               <div class="zm-field ek-span-2">
                 <label for="konusu" class="zm-field-label">Konusu</label>
@@ -246,6 +252,9 @@
               <div class="zm-field">
                 <label class="zm-field-label">Sayfa Sayısı</label>
                 <input type="number" min="0" class="form-control ok-input" formControlName="pageCount">
+                @if (isPdfSuggested('pageCount')) {
+                  <span class="pdf-hint"><span class="material-symbols-outlined">auto_awesome</span>Belgeden okundu, kontrol edin</span>
+                }
               </div>
               <div class="zm-field">
                 <label for="ekVarMi" class="zm-field-label">Ek Var mı?</label>

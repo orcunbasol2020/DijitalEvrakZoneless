@@ -233,6 +233,9 @@
                 <div class="zm-field">
                   <label for="sk-date" class="zm-field-label">Evrak Tarihi</label>
                   <input id="sk-date" type="date" class="form-control ok-input" formControlName="documentDate">
+                  @if (isPdfSuggested('documentDate')) {
+                    <span class="pdf-hint"><span class="material-symbols-outlined">auto_awesome</span>Belgeden okundu, kontrol edin</span>
+                  }
                 </div>
                 <div class="zm-field">
                   <label for="sk-urgency" class="zm-field-label sk-label">
@@ -251,6 +254,9 @@
                 <div class="zm-field">
                   <label for="sk-original" class="zm-field-label">Orjinal Belge No</label>
                   <input id="sk-original" type="text" class="form-control ok-input" formControlName="orginalNo">
+                  @if (isPdfSuggested('orginalNo')) {
+                    <span class="pdf-hint"><span class="material-symbols-outlined">auto_awesome</span>Belgeden okundu, kontrol edin</span>
+                  }
                 </div>
               </div>
 

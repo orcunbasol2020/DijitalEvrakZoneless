@@ -8,6 +8,7 @@ import GenericModel from '../../../components/generic-model/generic-model';
 import { CommonModule } from '@angular/common';
 import { BreadcrumbModel } from '../layouts/breadcrumb/breadcrumb';
 import { IncomingDocumentService } from '../../services/incomingdocument';
+import { ScannedDocumentService } from '../../services/scanneddocument';
 import { Department, DepartmentModel } from '../../services/department';
 import { ExternalInstitutionModel, INSTITUTION_CREATOR_ROLES, INSTITUTION_MIN_SEARCH, institutionSearch } from '../../services/external-institution';
 import { InstitutionCreateDialog } from '../../components/institution-create-dialog/institution-create-dialog';
@@ -320,6 +321,51 @@ export default class Evrakkayit implements OnInit {
   readonly canUploadDocument = computed(() => this.roleService.hasAny(UPLOAD_DOCUMENT_ROLES));
   // Sunucudan yüklenen evrak; yükleme penceresine verilir
   private readonly loadedDoc = signal<IncomingDocumentModel | null>(null);
+
+  // ---- Belgeden okunan öneriler (sayfa sayısı, orijinal no, evrak tarihi) ----
+  // PDF'in metin katmanından okunur; yalnızca boş alanlara yazılır, yanında "Belgeden okundu" işareti çıkar.
+  // Kullanıcı değeri değiştirince işaret kalkar. Okunamazsa ya da istek başarısızsa hiçbir şey yapılmaz.
+  readonly #scannedDocuments = inject(ScannedDocumentService);
+  readonly pdfSuggestions = signal<{ orginalNo?: string; documentDate?: string; pageCount?: number }>({});
+
+  private suggestFromPdf(doc: IncomingDocumentModel) {
+    this.pdfSuggestions.set({});
+    const id = doc.id;
+    if (!doc.documentName || !id) return;
+
+    this.#scannedDocuments.getPdfFields(doc.documentName).subscribe(fields => {
+      // Bu arada başka evrak açıldıysa ya da alanlar düzenlemeye kapalıysa (yayınlanmış) dokunulmaz
+      if (!fields || this.loadedDoc()?.id !== id) return;
+      const suggested: { orginalNo?: string; documentDate?: string; pageCount?: number } = {};
+
+      const orginalNo = this.form.get('orginalNo');
+      if (fields.originalNo && orginalNo?.enabled && !String(orginalNo.value ?? '').trim()) {
+        orginalNo.setValue(fields.originalNo);
+        suggested.orginalNo = fields.originalNo;
+      }
+      const documentDate = this.form.get('documentDate');
+      const date = fields.documentDate?.split('T')[0];
+      if (date && documentDate?.enabled && !documentDate.value) {
+        documentDate.setValue(date);
+        suggested.documentDate = date;
+      }
+      const pageCount = this.formDetail.get('pageCount');
+      if (fields.pageCount && pageCount?.enabled && (pageCount.value === null || pageCount.value === '' || pageCount.value === undefined)) {
+        pageCount.setValue(fields.pageCount);
+        suggested.pageCount = fields.pageCount;
+      }
+      this.pdfSuggestions.set(suggested);
+    });
+  }
+
+  /** Alan hâlâ belgeden okunan değeri taşıyor mu (işaret için) */
+  isPdfSuggested(field: 'orginalNo' | 'documentDate' | 'pageCount'): boolean {
+    const value = this.pdfSuggestions()[field];
+    if (value === undefined) return false;
+    const control = field === 'pageCount' ? this.formDetail.get(field) : this.form.get(field);
+    return String(control?.value ?? '') === String(value);
+  }
+
   readonly uploadDoc = signal<IncomingDocumentModel | null>(null);
   readonly uploadLoading = signal(false);
 
@@ -442,6 +488,8 @@ export default class Evrakkayit implements OnInit {
     this.form.patchValue({ documentName: doc.documentName ?? '' });
     this.formDetail.patchValue({ status: doc.status });
     this.applyDocumentFile(doc);
+    // Belge yeni yüklendiyse sayfa sayısı, orijinal no ve tarih belgeden önerilir
+    if (doc.documentName) this.suggestFromPdf(doc);
 
     if (doc.documentName || !doc.id || attempt >= 3) return;
 
@@ -580,6 +628,7 @@ export default class Evrakkayit implements OnInit {
         this.applyExternalInstitution(doc);
 
         this.patchDetail(doc);
+        this.suggestFromPdf(doc);
 
       });
 
@@ -1276,6 +1325,7 @@ export default class Evrakkayit implements OnInit {
       this.applyExternalInstitution(doc);
 
       this.patchDetail(doc);
+      this.suggestFromPdf(doc);
 
     });
   }

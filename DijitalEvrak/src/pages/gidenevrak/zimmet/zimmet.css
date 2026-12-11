@@ -1796,3 +1796,22 @@
 [data-theme="dark"] .zm-year select:hover:not(:disabled) {
     background-color: rgba(148, 163, 184, 0.12);
 }
+
+/* ---- Belgeden okunan öneri işareti (Evrak Kayıt, Seri Kayıt): alanın altında, değer değişince kalkar ---- */
+.pdf-hint {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-top: 4px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #0e7490;
+}
+
+.pdf-hint .material-symbols-outlined {
+    font-size: 14px;
+}
+
+[data-theme="dark"] .pdf-hint {
+    color: #67e8f9;
+}

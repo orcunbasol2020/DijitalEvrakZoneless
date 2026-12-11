@@ -5,7 +5,7 @@ import { HttpService } from './http';
 import { ScanFileModel } from '../models/scanneddocument.model';
 import { ScanPoolImportStatus } from '../models/scan-pool-import-status.model';
 import { SKIP_ERROR_TOAST } from '../interceptors/error-interceptor';
-import { firstValueFrom } from 'rxjs';
+import { catchError, firstValueFrom, Observable, of } from 'rxjs';
 
 /**
  * Taranan belge havuzu. Angular Taranan Belge API'sini doğrudan çağırmaz;
@@ -97,6 +97,17 @@ export class ScannedDocumentService {
       { context: new HttpContext().set(SKIP_ERROR_TOAST, true) });
   }
 
+  /**
+   * Belgeden okunan öneriler (sayfa sayısı, orijinal no, belge tarihi): PDF'in metin katmanından. fileName havuzdaki
+   * taramanın ya da evraka bağlı dosyanın adıdır. Hiç hata vermez: okunamazsa ya da istek başarısızsa null döner,
+   * formda hiçbir şey değişmez.
+   */
+  getPdfFields(fileName: string | null | undefined): Observable<PdfFields | null> {
+    if (!fileName) return of(null);
+    return this.httpService.get<PdfFields>(`${this.baseUrl}GetPdfFields?fileName=${encodeURIComponent(fileName)}`,
+      { context: new HttpContext().set(SKIP_ERROR_TOAST, true) }).pipe(catchError(() => of(null)));
+  }
+
   // Belgeyi havuzdan alıp evrak numarasına bağlar. Hata mesajları ekranda backend'den gelen
   // metinle gösterildiği için genel hata toast'ı atlanır.
   transferScannedDocument(source: string, fileName: string, documentNumber: string, userId: string) {
@@ -109,6 +120,14 @@ export class ScannedDocumentService {
 }
 
 /** Kayıt bekleyen belgeyi arşive kaldırma nedeni; backend'de ScannedDocuments.ArchiveReason */
+/** Belgeden okunan öneriler; okunamayan alan null */
+export interface PdfFields {
+  pageCount: number | null;
+  originalNo: string | null;
+  /** ISO tarih (ör. 2026-02-21T00:00:00) */
+  documentDate: string | null;
+}
+
 export type ScanArchiveReason = 'WrongScan' | 'Duplicate' | 'BlankOrUnreadable' | 'Other';
 
 /** ImportFromScanApi / RunScanCleanup cevabı; message kullanıcıya olduğu gibi gösterilebilir */

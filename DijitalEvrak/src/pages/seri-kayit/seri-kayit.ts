@@ -19,6 +19,7 @@ import { Department, DepartmentModel } from '../../services/department';
 import { ExternalInstitutionModel, INSTITUTION_CREATOR_ROLES, INSTITUTION_MIN_SEARCH, institutionSearch } from '../../services/external-institution';
 import { InstitutionCreateDialog } from '../../components/institution-create-dialog/institution-create-dialog';
 import { IncomingDocumentService } from '../../services/incomingdocument';
+import { ScannedDocumentService } from '../../services/scanneddocument';
 import {
   SerialQueueItem, SerialRecipient, SerialRegisterRequest, SerialRegistrationService, SerialRemaining,
   isLeaseLost, serialErrorMessage
@@ -575,6 +576,43 @@ export default class SeriKayit implements OnInit, OnDestroy {
     this.form.patchValue({ documentNumber: normalizeDocumentNo(number ?? '') });
     if (item.kind === 'document') this.form.controls.documentNumber.disable();
     else this.form.controls.documentNumber.enable();
+
+    this.suggestFromPdf(item);
+  }
+
+  // ---- Belgeden okunan öneriler (orijinal no, evrak tarihi) ----
+  // PDF'in metin katmanından okunur; yalnızca boş alanlara (ön kayıtta ya da sabitlemede gelmemişse) yazılır,
+  // yanında "Belgeden okundu" işareti çıkar. Okunamazsa ya da istek başarısızsa hiçbir şey yapılmaz.
+  readonly #scannedDocuments = inject(ScannedDocumentService);
+  readonly pdfSuggestions = signal<{ orginalNo?: string; documentDate?: string }>({});
+
+  private suggestFromPdf(item: SerialQueueItem): void {
+    this.pdfSuggestions.set({});
+    const fileName = item.kind === 'scan' ? item.fileName : item.documentName;
+    if (!fileName) return;
+
+    this.#scannedDocuments.getPdfFields(fileName).subscribe(fields => {
+      // Bu arada sıradaki evraka geçildiyse dokunulmaz
+      if (!fields || this.current()?.item.key !== item.key) return;
+      const suggested: { orginalNo?: string; documentDate?: string } = {};
+      const { orginalNo, documentDate } = this.form.controls;
+      if (fields.originalNo && !String(orginalNo.value ?? '').trim()) {
+        orginalNo.setValue(fields.originalNo);
+        suggested.orginalNo = fields.originalNo;
+      }
+      const date = fields.documentDate?.split('T')[0];
+      if (date && !documentDate.value) {
+        documentDate.setValue(date);
+        suggested.documentDate = date;
+      }
+      this.pdfSuggestions.set(suggested);
+    });
+  }
+
+  /** Alan hâlâ belgeden okunan değeri taşıyor mu (işaret için) */
+  isPdfSuggested(field: 'orginalNo' | 'documentDate'): boolean {
+    const value = this.pdfSuggestions()[field];
+    return value !== undefined && String(this.form.controls[field].value ?? '') === value;
   }
 
   onNumberInput(event: Event): void {
