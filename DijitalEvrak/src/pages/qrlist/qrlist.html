@@ -39,12 +39,12 @@
     <div class="et-field">
       <span class="et-field-label" id="et-sheet-label">Kâğıt</span>
       <div class="et-segment" role="group" aria-labelledby="et-sheet-label">
+        <button type="button" [class.is-active]="sheetKind() === 'tsc'" [attr.aria-pressed]="sheetKind() === 'tsc'"
+                (click)="setSheet('tsc')" title="TSC etiket yazıcısı: 50 × 30 mm tekli etiket, her etiket ayrı sayfa">Tekli</button>
         <button type="button" [class.is-active]="sheetKind() === '64'" [attr.aria-pressed]="sheetKind() === '64'"
                 (click)="setSheet('64')" title="A4'te 4 × 16 = 64 etiket">64'lük</button>
         <button type="button" [class.is-active]="sheetKind() === '40'" [attr.aria-pressed]="sheetKind() === '40'"
                 (click)="setSheet('40')" title="A4'te 4 × 10 = 40 etiket">40'lık</button>
-        <button type="button" [class.is-active]="sheetKind() === 'tsc'" [attr.aria-pressed]="sheetKind() === 'tsc'"
-                (click)="setSheet('tsc')" title="TSC etiket yazıcısı: 50 × 30 mm tekli etiket, her etiket ayrı sayfa">TSC tekli</button>
       </div>
     </div>
 
@@ -119,16 +119,20 @@
   </div>
 
   <!-- Numara ile etiket bas: elle girilen numaranın etiketi (ör. kaybolan / bozulan etiket). Numara ayrılmaz, havuz
-       değişmez; numara denetlenmez. Biçim ve kâğıt yukarıdaki seçimden gelir. -->
-  <div class="et-manual">
-    <span class="et-manual-title">
+       değişmez; numara denetlenmez. Biçim ve kâğıt yukarıdaki seçimden gelir. Sayfa açılışında kapalı (akordeon). -->
+  <div class="et-manual" [class.is-open]="manualOpen()">
+    <button type="button" class="et-manual-title" (click)="toggleManual()"
+            [attr.aria-expanded]="manualOpen()" aria-controls="et-manual-body">
       <span class="material-symbols-outlined" aria-hidden="true">edit_note</span>
       Numara ile Etiket Bas
-    </span>
+      <span class="material-symbols-outlined et-manual-chevron" aria-hidden="true">expand_more</span>
+    </button>
 
+    @if (manualOpen()) {
+    <div class="et-manual-body" id="et-manual-body">
     <div class="et-manual-field">
       <label class="et-manual-label" for="et-manual-no">Evrak no</label>
-      <input id="et-manual-no" type="text" class="et-manual-input" placeholder="2026/12345678" autocomplete="off"
+      <input id="et-manual-no" type="text" class="et-manual-input" autocomplete="off"
              [value]="manualNo()" (input)="onManualInput($any($event.target).value)" (keydown.enter)="printManual()">
     </div>
 
@@ -163,6 +167,8 @@
       <span class="material-symbols-outlined" aria-hidden="true">print</span>
       Etiketi Yazdır
     </button>
+    </div>
+    }
   </div>
 
   <div class="et-body">
@@ -197,7 +203,7 @@
           <ol class="et-steps">
             <li>
               <span class="et-step-no">1</span>
-              <span><strong>Biçim, kâğıt ve miktarı seçin</strong>QR kod ya da barkod; 64'lük, 40'lık kâğıt ya da TSC tekli etiket; adet ya da tam sayfa</span>
+              <span><strong>Biçim, kâğıt ve miktarı seçin</strong>QR kod ya da barkod; tekli etiket ya da 64'lük, 40'lık kâğıt; adet ya da tam sayfa</span>
             </li>
             <li>
               <span class="et-step-no">2</span>

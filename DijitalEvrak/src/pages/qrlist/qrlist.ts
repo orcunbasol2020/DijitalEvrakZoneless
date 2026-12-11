@@ -22,10 +22,10 @@ pdfMake.vfs = pdfFonts.vfs;
 
 /**
  * Etiket kâğıdı: A4'te 4 × 16 = 64 ya da 4 × 10 = 40 etiket, ya da tekli etiket yazıcısı (TSC, rulo 50 × 30 mm;
- * her etiket ayrı sayfa). Kullanıcının son seçimi tarayıcıda hatırlanır.
+ * her etiket ayrı sayfa). Sayfa her açılışta TSC tekli ile başlar; seçim hatırlanmaz.
  */
 export type SheetKind = '64' | '40' | 'tsc';
-const SHEET_STORAGE_KEY = 'qrlist.sheet';
+const DEFAULT_SHEET: SheetKind = 'tsc';
 
 /**
  * Etiket kâğıdı yerleşimi (A4, mm) ve o etikete göre içerik ölçüleri. Her hücre bir etikettir; etiket ölçüsü
@@ -80,7 +80,7 @@ const SHEETS: Record<SheetKind, SheetLayout> = {
   // TSC tekli etiket yazıcısı (rulo): 50 × 30 mm etiket, her etiket ayrı sayfa. İçerik ölçüleri 40'lık etiketle
   // (52,5 × 29,7) aynı; barkod 0,33 mm çubukla ~44 mm tutar, iki yanda ~3 mm sessiz boşluk kalır.
   'tsc': {
-    name: 'TSC tekli', pageWidthMm: 50, pageHeightMm: 30, single: true,
+    name: 'Tekli', pageWidthMm: 50, pageHeightMm: 30, single: true,
     columns: 1, rows: 1, marginXMm: 0, marginYMm: 0,
     qrSizeMm: 15, qrPadXMm: 3.5, qrTextGapMm: 2.5, qrCaptionPt: 7.15, qrNumberPt: 10.45,
     barcodeMaxWidthMm: 44, barcodeHeightMm: 12, barcodeTextPt: 9
@@ -183,15 +183,6 @@ function readFormat(): LabelFormat {
   }
 }
 
-function readSheet(): SheetKind {
-  try {
-    const v = localStorage.getItem(SHEET_STORAGE_KEY);
-    return v === '40' || v === 'tsc' ? v : '64';
-  } catch {
-    return '64';
-  }
-}
-
 interface QrLabel {
   no: string;
   cancelled: boolean;
@@ -252,8 +243,8 @@ export default class Qrlist implements OnInit {
     }
   }
 
-  /** Etiket kâğıdı: 64'lük ya da 40'lık; önizleme, sayfa hesabı ve yazdırma buna göre */
-  readonly sheetKind = signal<SheetKind>(readSheet());
+  /** Etiket kâğıdı: 64'lük, 40'lık ya da TSC tekli; önizleme, sayfa hesabı ve yazdırma buna göre */
+  readonly sheetKind = signal<SheetKind>(DEFAULT_SHEET);
   readonly layout = computed(() => SHEETS[this.sheetKind()]);
 
   setSheet(kind: SheetKind) {
@@ -261,11 +252,6 @@ export default class Qrlist implements OnInit {
     this.sheetKind.set(kind);
     // Tekli etikette sayfa birimi yok: miktar adetle girilir
     if (SHEETS[kind].single) this.unit.set('adet');
-    try {
-      localStorage.setItem(SHEET_STORAGE_KEY, kind);
-    } catch {
-      // Tarayıcı depolaması kapalıysa seçim yalnızca bu oturumda geçerli
-    }
     // Adet birimindeki miktar yeni kâğıdın sınırına çekilir (64'lükte en fazla 320, 40'lıkta 200 etiket)
     this.amount.set(Math.min(Math.max(Number(this.amount()) || 1, this.minAmount), this.maxAmount()));
   }
@@ -531,7 +517,14 @@ export default class Qrlist implements OnInit {
   // ---- Numara ile etiket bas ----
   // Elle girilen numaranın etiketi (ör. kaybolan / bozulan etiket): numara ayrılmaz, havuz değişmez, Numara Al
   // listesine ve Son Liste'ye karışmaz. Numara denetlenmez; yazılan ne ise o basılır.
+  /** Akordeon: sayfa açılışında kapalı; açılınca numara kutusuna odaklanılır */
+  readonly manualOpen = signal(false);
   readonly manualNo = signal('');
+
+  toggleManual() {
+    this.manualOpen.update(open => !open);
+    if (this.manualOpen()) setTimeout(() => document.getElementById('et-manual-no')?.focus());
+  }
   readonly manualCopies = signal(1);
   readonly manualMaxCopies = MAX_MANUAL_COPIES;
   /** A4 kâğıtta ilk basılacak etiket yeri (1'den, soldan sağa satır satır); yarım kullanılmış kâğıt için */
