@@ -9,6 +9,7 @@ import { CommonModule } from '@angular/common';
 import { BreadcrumbModel } from '../layouts/breadcrumb/breadcrumb';
 import { IncomingDocumentService } from '../../services/incomingdocument';
 import { ScannedDocumentService } from '../../services/scanneddocument';
+import { printSingleLabels, readLabelFormat } from '../../utils/label-print';
 import { Department, DepartmentModel } from '../../services/department';
 import { ExternalInstitutionModel, INSTITUTION_CREATOR_ROLES, INSTITUTION_MIN_SEARCH, institutionSearch } from '../../services/external-institution';
 import { InstitutionCreateDialog } from '../../components/institution-create-dialog/institution-create-dialog';
@@ -112,6 +113,18 @@ export default class Evrakkayit implements OnInit {
 
   // Başlık kutusu ve alt özette gösterilen evrak sayısı (qrCode)
   readonly documentNo = signal<string>('');
+
+  // Evrak numarasının tekli etiketi (TSC 50 × 30 mm); Etiket Oluştur'daki tekli baskıyla aynı kod ve biçim (QR / barkod)
+  printLabel() {
+    const no = this.documentNo().trim();
+    if (!no) return;
+    try {
+      printSingleLabels([no], readLabelFormat());
+    } catch (err) {
+      // Barkod (Code 128) yalnızca İngilizce harf, rakam ve işaretleri basabilir
+      this.toast.showToast('Etiket basılamadı', err instanceof Error ? err.message : 'Etiket oluşturulamadı.', 'error');
+    }
+  }
 
   // Sol karttaki sekmeler (Bootstrap tab JS yerine sinyal ile yönetilir)
   readonly activeTab = signal<EvrakKayitTab>('general');
