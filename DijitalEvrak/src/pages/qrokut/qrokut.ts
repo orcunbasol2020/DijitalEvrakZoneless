@@ -15,7 +15,7 @@ import { ScanFileModel } from '../../models/scanneddocument.model';
 import { ScanPoolPullModal } from '../../../components/scan-pool-pull-modal/scan-pool-pull-modal';
 import { ScanInfoModal } from '../../../components/scan-info-modal/scan-info-modal';
 import { catchError, firstValueFrom, of, throwError } from 'rxjs';
-import { isValidDocumentNo, normalizeDocumentNo } from '../../utils/document-number';
+import { documentYearOptions, isValidDocumentNo, normalizeDocumentNo, withDocumentYear } from '../../utils/document-number';
 import { IncomingDocumentPreRegisterModel } from '../../models/incoming-document/incomingdocument-pregister.model';
 
 type ScanResult = { code: string; kind: 'invalid' | 'notfound' | 'notscanned' };
@@ -218,14 +218,30 @@ export default class Qrokut implements OnInit, AfterViewInit, OnDestroy {
     setTimeout(() => this.qrInput?.nativeElement.focus());
   }
 
+  // ---- Elle girişte yıl kolaylığı ----
+  // Yıl alanın solundaki seçimden gelir, kullanıcı yalnızca '/' sonrasını yazar. Okutulan / tamamı yazılan numara
+  // '/' içerdiği için olduğu gibi aranır ve o sırada yıl seçimi gizlenir. Seçim sayfada korunur.
+  readonly yearOptions = documentYearOptions();
+  readonly numberYear = signal(this.yearOptions[0]);
+  /** Alandaki yazı (yalnızca yıl seçiminin görünürlüğü için) */
+  readonly qrTyped = signal('');
+  readonly qrHasYear = computed(() => this.qrTyped().includes('/'));
+
+  setNumberYear(year: number | string) {
+    this.numberYear.set(Number(year));
+    this.focusQrInputSoon();
+  }
+
   // Okuyucu '/' yerine '.' gönderse bile alanda anında '/' görünür.
   onQrInput(event: Event) {
     const input = event.target as HTMLInputElement;
     const normalized = normalizeDocumentNo(input.value);
-    if (normalized === input.value) return;
-    const caret = input.selectionStart;
-    input.value = normalized;
-    input.setSelectionRange(caret, caret);
+    if (normalized !== input.value) {
+      const caret = input.selectionStart;
+      input.value = normalized;
+      input.setSelectionRange(caret, caret);
+    }
+    this.qrTyped.set(input.value);
   }
 
   // QR alanına yazıp / okutup Enter'a basılınca çalışır; alan temizlenir.
@@ -234,11 +250,12 @@ export default class Qrokut implements OnInit, AfterViewInit, OnDestroy {
     event.preventDefault();
 
     const input = event.target as HTMLInputElement;
-    const value = input.value.trim();
+    const value = withDocumentYear(input.value, this.numberYear());
     if (!value) return;
 
     this.redirectEvrakKayit(value);
     input.value = '';
+    this.qrTyped.set('');
   }
 
   reset() {

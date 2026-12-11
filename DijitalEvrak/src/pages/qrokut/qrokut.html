@@ -20,11 +20,24 @@
         <div class="zm-scan-hero" [class.is-active]="qrActive" [class.is-loading]="loading()">
           <div class="zm-scan-wrap">
             <span class="material-symbols-outlined zm-scan-icon">qr_code_2</span>
+            <!-- Yıl: elle girişte numaranın başına eklenir; alanda '/' içeren tam numara varken gizlenir.
+                 QR okutulunca okutulan değer (tam numara) olduğu gibi aranır. -->
+            @if (!qrHasYear()) {
+              <label class="zm-year" title="Numaranın yılı; yalnızca / sonrasını yazın">
+                <select aria-label="Numaranın yılı" (change)="setNumberYear($any($event.target).value)">
+                  @for (y of yearOptions; track y) {
+                    <option [value]="y" [selected]="y === numberYear()">{{ y }}</option>
+                  }
+                </select>
+                <span class="zm-year-slash" aria-hidden="true">/</span>
+              </label>
+            }
             <input
               #qrInput
               type="text"
               class="zm-scan-input"
-              placeholder="Belge üzerindeki QR kodu okutun veya evrak numarasını yazıp Enter'a basın"
+              [class.has-year]="!qrHasYear()"
+              placeholder="QR kodu okutun ya da / sonrasını yazıp Enter'a basın"
               (keydown)="onQrKeydown($event)"
               (input)="onQrInput($event)"
               (focus)="qrActive = true"
@@ -178,7 +191,7 @@
             <span class="zm-step-no">1</span>
             <div class="zm-step-body">
               <div class="zm-step-title">QR kodu okutun</div>
-              <div class="zm-step-text">Belge üzerindeki QR kodu okuyucuyla okutun. Okuyucu yoksa evrak numarasını sol paneldeki alana yazıp Enter'a basın.</div>
+              <div class="zm-step-text">Belge üzerindeki QR kodu okuyucuyla okutun. Okuyucu yoksa sol paneldeki alanda yılı seçip numaranın / sonrasını yazın ve Enter'a basın.</div>
             </div>
           </div>
           <div class="zm-step">

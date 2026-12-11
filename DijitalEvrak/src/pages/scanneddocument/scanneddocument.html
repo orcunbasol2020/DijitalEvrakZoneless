@@ -144,13 +144,27 @@
         <div class="zm-scan-hero" [class.is-active]="qrActive" [class.is-loading]="saving()">
           <div class="zm-scan-wrap">
             <span class="material-symbols-outlined zm-scan-icon">qr_code_2</span>
+            <!-- Yıl: elle girişte numaranın başına eklenir; alanda '/' içeren tam numara (okutma, barkoddan gelen)
+                 varken gizlenir, numara alanın başından görünür -->
+            @if (!qrHasYear()) {
+              <label class="zm-year" title="Numaranın yılı; yalnızca / sonrasını yazın">
+                <select [ngModel]="numberYear()" (ngModelChange)="setNumberYear($event)" aria-label="Numaranın yılı"
+                  [disabled]="!currentDocument() || saving()">
+                  @for (y of yearOptions; track y) {
+                    <option [ngValue]="y">{{ y }}</option>
+                  }
+                </select>
+                <span class="zm-year-slash" aria-hidden="true">/</span>
+              </label>
+            }
             <input
               #qrInput
               type="text"
               class="zm-scan-input sd-scan-input"
-              placeholder="QR kodu okutun veya belge numarasını yazın"
+              [class.has-year]="!qrHasYear()"
+              placeholder="QR kodu okutun ya da / sonrasını yazın"
               [value]="qrEditable()"
-              (input)="qrEditable.set($any($event.target).value)"
+              (input)="onQrInput($any($event.target).value)"
               (keydown)="onQrKeydown($event)"
               (focus)="qrActive = true"
               (blur)="qrActive = false"
@@ -185,8 +199,8 @@
               </span>
               <div class="sd-match-body">
                 <div class="sd-match-label">Belge numarası</div>
-                <div class="sd-match-value" [class.is-empty]="!qrEditable().trim()">
-                  {{ qrEditable().trim() || 'Henüz okutulmadı' }}
+                <div class="sd-match-value" [class.is-empty]="!qrNumber()">
+                  {{ qrNumber() || 'Henüz okutulmadı' }}
                 </div>
               </div>
             </div>
@@ -255,3 +269,34 @@
 </div>
 
 <app-scan-info-modal [open]="infoOpen()" (closed)="infoOpen.set(false)" />
+
+<!-- Geçersiz numara: Eşleştir / Evrak Kaydet'e basıldığında numara yıl + '/' biçiminde değilse -->
+@if (qrInvalid()) {
+  <div class="modal-overlay sd-iv-overlay" (click)="closeQrInvalid()">
+    <div class="modal-box sd-iv" role="alertdialog" aria-modal="true" aria-labelledby="sd-iv-title"
+      aria-describedby="sd-iv-desc" (click)="$event.stopPropagation()" (keydown.escape)="closeQrInvalid()">
+      <header class="sd-iv-head">
+        <span class="sd-iv-icon" aria-hidden="true"><span class="material-symbols-outlined">error</span></span>
+        <div class="sd-iv-heading">
+          <div id="sd-iv-title" class="sd-iv-title">Geçerli bir evrak no girin</div>
+          <div class="sd-iv-sub">Belge No Eşleştirme</div>
+        </div>
+        <button type="button" class="sd-iv-close" title="Kapat" aria-label="Kapat" (click)="closeQrInvalid()">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </header>
+
+      <div class="sd-iv-body">
+        <p id="sd-iv-desc" class="sd-iv-desc">Girilen değer geçerli bir evrak numarası değil. Numarayı kontrol edip yeniden okutun ya da yazın.</p>
+        <div class="sd-iv-value">
+          <span class="sd-iv-value-label">Girilen değer</span>
+          <code class="sd-iv-value-text">{{ qrNumber() }}</code>
+        </div>
+      </div>
+
+      <footer class="sd-iv-foot">
+        <button #invalidOk type="button" class="btn btn-primary sd-iv-ok" (click)="closeQrInvalid()">Tamam</button>
+      </footer>
+    </div>
+  </div>
+}

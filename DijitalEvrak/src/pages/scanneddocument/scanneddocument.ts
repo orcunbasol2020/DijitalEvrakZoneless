@@ -11,6 +11,7 @@ import {
   OnDestroy
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
 import GenericModel from '../../../components/generic-model/generic-model';
 import { SCAN_FILE_TAKEN_TEXT, ScannedDocumentService, scanPoolErrorMessage, scanSourceLabel } from '../../services/scanneddocument';
 import { ScanFileModel } from '../../models/scanneddocument.model';
@@ -22,12 +23,13 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { IncomingDocumentService } from '../../services/incomingdocument';
 import { ScanThumb } from './scan-thumb';
 import { ScanInfoModal } from '../../../components/scan-info-modal/scan-info-modal';
+import { documentYearOptions, isValidDocumentNo, normalizeDocumentNo, withDocumentYear } from '../../utils/document-number';
 
 /** Küçük resim görünümünde bir sayfadaki evrak sayısı */
 const GRID_PAGE_SIZE = 10;
 
 @Component({
-  imports: [CommonModule, GenericModel, ScanThumb, ScanInfoModal],
+  imports: [CommonModule, FormsModule, GenericModel, ScanThumb, ScanInfoModal],
   templateUrl: './scanneddocument.html',
   // Görsel dil Ön Kayıt / Evrak Kayıt ekranlarıyla aynı; ortak zm-* sınıfları
   // zimmet.css'ten gelir, görüntüleyici ve eşleştirme özeti (sd-*) bu ekrana özgüdür.
@@ -124,8 +126,41 @@ export default class Scanneddocument implements OnInit, OnDestroy {
   // Yükleme göstergesi yalnızca basılan düğmede görünür.
   readonly savingAction = signal<'next' | 'register' | null>(null);
 
-  // Okutulan / yazılan belge numarası; eşleştirmeden önce düzenlenebilir.
+  // Okutulan / yazılan belge numarası; eşleştirmeden önce düzenlenebilir. Elle girişte yalnızca '/' sonrası yazılır,
+  // yıl alanın solundaki seçimden gelir; '/' içeren tam numara (okutma ya da tamamı yazılmış) olduğu gibi kullanılır.
   readonly qrEditable = signal<string>('');
+  // Yıl seçimi: bu yıl ya da geçen yıl (Ocak'ta taranan evrakın numarası geçen yıla ait olabilir); sayfada korunur
+  readonly yearOptions = documentYearOptions();
+  readonly numberYear = signal(this.yearOptions[0]);
+  /** Alandaki değer tam numara mı (içinde '/' var); öyleyse yıl seçimi gizlenir */
+  readonly qrHasYear = computed(() => this.qrEditable().includes('/'));
+  /** Eşleştirilecek numara: tam numara ya da seçili yıl + '/' + yazılan */
+  readonly qrNumber = computed(() => withDocumentYear(this.qrEditable(), this.numberYear()));
+
+  setNumberYear(year: number | string) {
+    this.numberYear.set(Number(year));
+    this.qrInvalid.set(false);
+    this.focusQrInputSoon();
+  }
+  // Eşleştirmeye basıldığında numara yıl + '/' biçiminde değilse "Geçerli bir evrak no girin" popup'ı açılır
+  readonly qrInvalid = signal(false);
+  @ViewChild('invalidOk') invalidOk?: ElementRef<HTMLButtonElement>;
+
+  // Popup kapanınca numara alanına dönülür; yanlış numara seçili gelir, yenisi okutulunca / yazılınca üzerine yazılır
+  closeQrInvalid() {
+    this.qrInvalid.set(false);
+    setTimeout(() => {
+      const input = this.qrInput?.nativeElement;
+      input?.focus();
+      input?.select();
+    });
+  }
+
+  // Okuyucu '/' yerine '.' gönderse bile alanda '/' görünür (QR Okut ile aynı)
+  onQrInput(value: string) {
+    this.qrEditable.set(normalizeDocumentNo(value));
+    this.qrInvalid.set(false);
+  }
   // QR alanı odaktayken "Hazır" durumunu gösterir.
   qrActive = false;
 
@@ -155,7 +190,7 @@ export default class Scanneddocument implements OnInit, OnDestroy {
       const tag = target?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) return;
       // Izgarada numara alanı yoktur; okutma tek evrak görünümünde yapılır
-      if (!this.currentDocument() || this.saving() || this.viewMode() === 'grid' || this.infoOpen()) return;
+      if (!this.currentDocument() || this.saving() || this.viewMode() === 'grid' || this.infoOpen() || this.qrInvalid()) return;
 
       if (e.key === 'Enter') {
         this.onQrScanned(this.buffer.trim());
@@ -247,7 +282,8 @@ export default class Scanneddocument implements OnInit, OnDestroy {
       this.toast.showToast('Bilgi', 'Lütfen QR kodu okutunuz veya belge numarasını yazınız.', 'warning');
       return;
     }
-    this.qrEditable.set(result);
+    this.qrEditable.set(normalizeDocumentNo(result));
+    this.qrInvalid.set(false);
     this.focusQrInputSoon();
   }
 
@@ -255,13 +291,19 @@ export default class Scanneddocument implements OnInit, OnDestroy {
   // kaydını tamamlamak için Evrak Kayıt ekranı açılır (evrak belge numarası/qrCode ile yüklenir).
   async matchQr(openRegistration = false) {
     const doc = this.currentDocument();
-    const documentNumber = this.qrEditable().trim();
+    const documentNumber = this.qrNumber();
     const userId = this.user()?.id;
 
     if (!userId) return this.toast.showToast('Hata', 'Kullanıcı bilgisi alınamadı', 'error');
     if (!doc?.fileName) return this.toast.showToast('Hata', 'Eşleştirilecek belge bulunamadı.', 'error');
     if (!documentNumber) return this.toast.showToast('Uyarı', 'Belge numarası boş olamaz.', 'warning');
     if (this.saving()) return;
+    if (!isValidDocumentNo(documentNumber)) {
+      this.qrInvalid.set(true);
+      // Tamam odakta: Enter ya da Esc ile kapanır
+      setTimeout(() => this.invalidOk?.nativeElement.focus());
+      return;
+    }
 
     this.saving.set(true);
     this.savingAction.set(openRegistration ? 'register' : 'next');
