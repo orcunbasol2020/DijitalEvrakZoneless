@@ -83,6 +83,8 @@ function isInRecord(d: IncomingDocumentModel): boolean {
   return !isSentToPublish(d) && d.status !== STATUS_PRE_RECORD;
 }
 type DeliveryView = 'all' | 'delivered' | 'undelivered';
+type ReleaseView = 'published' | 'unpublished' | 'all';
+const DEFAULT_RELEASE_VIEW: ReleaseView = 'published';
 type DateField = 'created' | 'document';
 type SortKey = 'created' | 'no' | 'from' | 'to' | 'documentDate' | 'urgency' | 'security' | 'delivery';
 type SortDir = 'asc' | 'desc';
@@ -277,6 +279,8 @@ export default class Documentlist {
     return d ? (d.short || d.name) : '';
   });
   readonly deliveryFilter = signal<DeliveryView>('all');
+  /** Yayın ayrımı: açılışta yalnızca Atlas'ta yayınlanan evrak; Yayınlanmayan kayıt, kuyruk ve hatalıları kapsar */
+  readonly releaseView = signal<ReleaseView>(DEFAULT_RELEASE_VIEW);
   readonly dateFrom = signal('');
   readonly dateTo = signal('');
   // Tarih aralığının uygulandığı alan: kayıt tarihi (createdDate) ya da belge tarihi (documentDate).
@@ -334,6 +338,7 @@ export default class Documentlist {
     const from = this.dateFrom() ? new Date(this.dateFrom() + 'T00:00:00').getTime() : null;
     const to = this.dateTo() ? new Date(this.dateTo() + 'T23:59:59').getTime() : null;
     const publish = this.publishFilter();
+    const release = this.releaseView();
     const byCreated = this.dateField() === 'created';
 
     const rows = this.documents().filter(d => {
@@ -346,6 +351,8 @@ export default class Documentlist {
       if (ownScope &&!incomingRecipientsOf(d).some(r => ownScope.has(idKey(r.departmentId)!))) return false;
       if (delivery === 'delivered' && d.status !== STATUS_DELIVERED) return false;
       if (delivery === 'undelivered' && d.status === STATUS_DELIVERED) return false;
+      if (release === 'published' && !isPublished(d)) return false;
+      if (release === 'unpublished' && isPublished(d)) return false;
       if (from != null || to != null) {
         const value = byCreated ? d.createdDate : d.documentDate;
         const t = value ? new Date(value).getTime() : NaN;
@@ -377,6 +384,12 @@ export default class Documentlist {
     routing: (this.fromFilter().trim() ? 1 : 0) + (this.departmentFilter() ? 1 : 0),
     date: this.dateFrom() || this.dateTo() ? 1 : 0
   }));
+
+  readonly releaseOptions: readonly { value: ReleaseView; label: string; hint: string }[] = [
+    { value: 'published', label: 'Yayınlanan', hint: "Atlas'ta yayınlanmış evraklar" },
+    { value: 'unpublished', label: 'Yayınlanmayan', hint: 'Henüz yayınlanmamış evraklar (kayıtta, yayın kuyruğunda ya da aktarımı hatalı)' },
+    { value: 'all', label: 'Tümü', hint: 'Yayınlanmış ve yayınlanmamış tüm evraklar' }
+  ];
 
   readonly deliveryOptions: readonly { value: DeliveryView; label: string; tone?: 'ok' | 'wait'; hint: string }[] = [
     { value: 'all', label: 'Tümü', hint: 'Tüm evrakları göster' },
@@ -437,7 +450,7 @@ export default class Documentlist {
 
   readonly hasActiveFilters = computed(() =>
     !!this.search().trim() || this.selectFilterCount() > 0 || this.publishFilter() !== 'all'
-    || this.deliveryFilter() !== 'all' || this.ownDepartmentOnly());
+    || this.deliveryFilter() !== 'all' || this.releaseView() !== DEFAULT_RELEASE_VIEW || this.ownDepartmentOnly());
 
   readonly pageCount = computed(() => Math.max(1, Math.ceil(this.filteredRows().length / PAGE_SIZE)));
   readonly currentPage = computed(() => Math.min(this.page(), this.pageCount()));
@@ -613,6 +626,7 @@ export default class Documentlist {
     this.fromFilter.set('');
     this.ownDepartmentOnly.set(false);
     this.deliveryFilter.set('all');
+    this.releaseView.set(DEFAULT_RELEASE_VIEW);
     this.dateFrom.set('');
     this.dateTo.set('');
     this.publishFilter.set('all');
@@ -624,6 +638,8 @@ export default class Documentlist {
     const search = this.search();
     this.clearFilters();
     this.search.set(search);
+    // "Süzgeçler olmadan n sonuç" yayınlanmamışları da sayar; hepsi görünsün
+    this.releaseView.set('all');
   }
 
   goToPage(p: number): void {
@@ -637,6 +653,7 @@ export default class Documentlist {
       this.dateField.set('created');
       this.dateFrom.set(today.from);
       this.dateTo.set(today.to);
+      this.releaseView.set('all');
     }
     this.loadDocuments();
     this.loadLookups();

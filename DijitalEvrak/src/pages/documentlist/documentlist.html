@@ -74,8 +74,16 @@
         }
       </div>
 
-      <!-- Araç çubuğunun sağı: Teslim durumu ve Birimim -->
+      <!-- Araç çubuğunun sağı: Yayın ayrımı (açılışta Yayınlanan), Teslim durumu ve Birimim -->
       <div class="sq-tools">
+        <div class="dl-segment" role="radiogroup" aria-label="Yayın durumu">
+          @for (o of releaseOptions; track o.value) {
+            <button type="button" role="radio" [class.is-active]="releaseView() === o.value"
+              [attr.aria-checked]="releaseView() === o.value" [title]="o.hint" (click)="setFilter(releaseView, o.value)">
+              {{ o.label }}
+            </button>
+          }
+        </div>
         <div class="dl-segment" role="radiogroup" aria-label="Teslim durumu">
           @for (o of deliveryOptions; track o.value) {
             <button type="button" role="radio" [class.is-active]="deliveryFilter() === o.value" [class.dl-seg-wide]="!!o.tone"
@@ -356,7 +364,6 @@
                 </td>
                 <td class="dl-col-date">
                   <span class="zl-date">
-                    <span class="material-symbols-outlined">calendar_today</span>
                     {{ item.documentDate ? (item.documentDate | date:'dd.MM.yyyy') : '—' }}
                   </span>
                 </td>
