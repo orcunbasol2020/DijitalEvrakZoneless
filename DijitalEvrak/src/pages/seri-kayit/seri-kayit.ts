@@ -66,7 +66,7 @@ interface PinnedValues {
   recipients: SerialRecipient[];
 }
 
-/** Taramaların hepsinde, evraklarda ise yalnızca dosya bağlıysa PDF vardır (sıra dosyasız ön kayıtları da verir) */
+/** Taramaların hepsinde, evraklarda ise yalnızca dosya bağlıysa PDF vardır (dosyasız evrak yalnızca numarayla açılır) */
 function hasFile(item: SerialQueueItem): boolean {
   return item.kind === 'scan' || !!item.documentName;
 }
