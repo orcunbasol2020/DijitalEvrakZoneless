@@ -498,7 +498,7 @@
     --sq-stripe: transparent;
     display: grid;
     /* Ana bilgi dışındaki sütunlar sabit: satırlar arasında hizayı korur */
-    grid-template-columns: minmax(0, 1fr) 32px 32px 270px;
+    grid-template-columns: minmax(0, 1fr) 32px 32px 174px;
     align-items: center;
     gap: 14px;
     padding: 12px 14px 12px 16px;
@@ -603,26 +603,26 @@
 .sq-publish { display: none; }
 
 .sq-list.has-publish .sq-row:not(.is-skeleton) {
-    grid-template-columns: minmax(0, 1fr) 32px 32px 118px 270px;
+    grid-template-columns: minmax(0, 1fr) 32px 32px 118px 174px;
 }
 
 /* İkon çubuğuna eklenen düğme başına +32px: evrak kayıt yetkilisinde Ön Kayda Döndür (extra-1), yöneticide
    ayrıca Sil (extra-2); dar ekranda sütun zaten auto */
 @media (min-width: 1281px) {
     .sq-list.extra-1 .sq-row {
-        grid-template-columns: minmax(0, 1fr) 32px 32px 302px;
+        grid-template-columns: minmax(0, 1fr) 32px 32px 206px;
     }
 
     .sq-list.extra-1.has-publish .sq-row:not(.is-skeleton) {
-        grid-template-columns: minmax(0, 1fr) 32px 32px 118px 302px;
+        grid-template-columns: minmax(0, 1fr) 32px 32px 118px 206px;
     }
 
     .sq-list.extra-2 .sq-row {
-        grid-template-columns: minmax(0, 1fr) 32px 32px 334px;
+        grid-template-columns: minmax(0, 1fr) 32px 32px 238px;
     }
 
     .sq-list.extra-2.has-publish .sq-row:not(.is-skeleton) {
-        grid-template-columns: minmax(0, 1fr) 32px 32px 118px 334px;
+        grid-template-columns: minmax(0, 1fr) 32px 32px 118px 238px;
     }
 }
 
@@ -1058,3 +1058,18 @@
 [data-theme="dark"] .sp-sub { background: #1c2431; border-color: #4a5568; color: #94a3b8; }
 [data-theme="dark"] .sp-sub-title,
 [data-theme="dark"] .sp-sub-by strong { color: #e2e8f0; }
+
+/* Satıra tıklayınca Evrak Bilgileri açılır */
+.sq-row.is-clickable {
+    cursor: pointer;
+}
+
+.sq-row.is-clickable:focus-visible {
+    outline: 2px solid var(--sq-info, #0284c7);
+    outline-offset: 2px;
+}
+
+/* Sağdaki düğmeler kendi imlecini korur; aralarındaki boşluk satır tıklaması sayılmaz */
+.sq-row.is-clickable .sq-actions {
+    cursor: default;
+}

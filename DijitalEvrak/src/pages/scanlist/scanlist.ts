@@ -677,11 +677,10 @@ export default class Scanlist {
     this.router.navigate(['/zimmet']);
   }
 
-  // ---- Süreç popup'ı ----
-  // Süreçler sayfasındaki işlem geçmişinin popup karşılığı: yalnızca süreç adımları gösterilir.
+  // ---- Evrak Bilgileri'nin Süreçler sekmesi ----
+  // Süreçler sayfasındaki işlem geçmişinin karşılığı: yalnızca süreç adımları gösterilir.
   // Adım gruplama, ikon ve renk kuralları Süreçler sayfasıyla ortaktır (models/process-step.ts).
 
-  readonly processVisible = signal(false);
   readonly processLoading = signal(false);
   readonly processFailed = signal(false);
   readonly processDoc = signal<IncomingDocumentModel | null>(null);
@@ -691,20 +690,23 @@ export default class Scanlist {
   readonly processMilestoneKind = processMilestoneKind;
   readonly processPersonLabel = processPersonLabel;
 
-  openProcess(item: IncomingDocumentModel): void {
+  #loadProcess(item: IncomingDocumentModel): void {
     if (!item.id) return;
+    const id = item.id;
     this.processDoc.set(item);
     this.processSteps.set([]);
     this.processFailed.set(false);
-    this.processVisible.set(true);
     this.processLoading.set(true);
 
-    this.transactionService.getTransactionsByDocumentId(item.id).subscribe({
+    this.transactionService.getTransactionsByDocumentId(id).subscribe({
       next: (res) => {
+        // Bu arada başka evrak açıldıysa eski cevap yazılmaz
+        if (this.processDoc()?.id !== id) return;
         this.processSteps.set(buildProcessSteps(sortProcessTransactions(res)));
         this.processLoading.set(false);
       },
       error: (err) => {
+        if (this.processDoc()?.id !== id) return;
         console.error('Süreç bilgileri alınamadı:', err);
         this.processFailed.set(true);
         this.processLoading.set(false);
@@ -712,24 +714,20 @@ export default class Scanlist {
     });
   }
 
-  closeProcess(): void {
-    this.processVisible.set(false);
-  }
-
-  // Popup'tan Süreçler sayfasına geçiş (evrak bilgileriyle birlikte tam görünüm)
-  openProcessPage(): void {
-    const id = this.processDoc()?.id;
-    this.closeProcess();
+  // Sekmeden Süreçler sayfasına geçiş (evrak bilgileriyle birlikte tam görünüm)
+  openInfoProcessPage(): void {
+    const id = this.infoDoc()?.id;
+    this.closeInfo();
     if (id) this.goToProcess(id);
   }
 
-  // ---- Zimmet Geçmişi popup (tüm roller) ----
+  // ---- Evrak Bilgileri'nin Zimmet Geçmişi sekmesi (tüm roller) ----
   // Giden Evraklar listesindeki popup'ın gelen evrak karşılığı: evrakın mevcut ve
-  // geçmiş zimmetleri salt okunur bir popup'ta gösterilir. Gelen evrak zimmet kaydında
+  // geçmiş zimmetleri salt okunur gösterilir. Gelen evrak zimmet kaydında
   // "teslim eden" (createdFullName) alanı bulunmadığından o satır burada yoktur.
 
-  readonly zimmetHistoryVisible = signal(false);
   readonly zimmetHistoryLoading = signal(false);
+  readonly zimmetHistoryFailed = signal(false);
   readonly zimmetHistoryDoc = signal<IncomingDocumentModel | null>(null);
   readonly zimmetHistory = signal<DocumentAllocationModel[]>([]);
   readonly activeZimmet = computed(() => this.zimmetHistory().find(h => h.isActive) ?? null);
@@ -891,17 +889,20 @@ export default class Scanlist {
     });
   }
 
-  openZimmetHistory(item: IncomingDocumentModel): void {
+  #loadZimmetHistory(item: IncomingDocumentModel): void {
     if (!item.id) return;
+    const id = item.id;
     this.allUsersRequested.set(true);
     this.zimmetHistoryDoc.set(item);
     this.zimmetHistory.set([]);
     this.zimmetHistoryExpanded.set(true);
-    this.zimmetHistoryVisible.set(true);
+    this.zimmetHistoryFailed.set(false);
     this.zimmetHistoryLoading.set(true);
 
-    this.allocationService.getByDocumentId(item.id).subscribe({
+    this.allocationService.getByDocumentId(id).subscribe({
       next: (history) => {
+        // Bu arada başka evrak açıldıysa eski cevap yazılmaz
+        if (this.zimmetHistoryDoc()?.id !== id) return;
         // Aktif zimmet en üstte, ardından en yeniden eskiye.
         const sorted = (history ?? [])
           .filter(h => !h.isDeleted)
@@ -913,7 +914,9 @@ export default class Scanlist {
         this.zimmetHistoryLoading.set(false);
       },
       error: (err) => {
+        if (this.zimmetHistoryDoc()?.id !== id) return;
         console.error('Zimmet geçmişi alınamadı:', err);
+        this.zimmetHistoryFailed.set(true);
         this.zimmetHistoryLoading.set(false);
         this.#toast.showToast('Hata', 'Zimmet geçmişi alınamadı', 'error');
       }
@@ -1040,9 +1043,26 @@ export default class Scanlist {
     };
   });
 
+  /** Evrak Bilgileri popup'ında açık sekme; her açılışta Evrak Bilgileri ile başlar */
+  readonly infoTab = signal<'info' | 'process' | 'zimmet'>('info');
+
+  // Süreçler ve Zimmet Geçmişi sekmeleri ilk seçildiklerinde yüklenir; aynı evrakta sekme değişince yeniden yüklenmez
+  setInfoTab(tab: 'info' | 'process' | 'zimmet'): void {
+    this.infoTab.set(tab);
+    const doc = this.infoDoc();
+    if (!doc?.id) return;
+    if (tab === 'process' && (this.processDoc()?.id !== doc.id || this.processFailed())) {
+      this.#loadProcess(doc);
+    }
+    if (tab === 'zimmet' && (this.zimmetHistoryDoc()?.id !== doc.id || this.zimmetHistoryFailed())) {
+      this.#loadZimmetHistory(doc);
+    }
+  }
+
   openInfo(item: ScanListRow): void {
     if (!item.id) return;
     this.infoDoc.set(item);
+    this.infoTab.set('info');
     this.infoVisible.set(true);
     this.infoLoading.set(true);
     this.loadLookupsOnce();
@@ -1080,10 +1100,6 @@ export default class Scanlist {
         .map(x => [idKey(x.id)!, { name: x.name, short: x.shortName?.trim() || x.name }]))),
       error: (err) => console.error('Birimler alınamadı:', err)
     });
-  }
-
-  closeZimmetHistory(): void {
-    this.zimmetHistoryVisible.set(false);
   }
 
   toggleZimmetHistoryExpanded(): void {
