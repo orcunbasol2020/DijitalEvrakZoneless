@@ -9,6 +9,7 @@ import { FlexiToastService } from 'flexi-toast';
 import GenericModel from '../../../components/generic-model/generic-model';
 import { Common } from '../../services/common';
 import { AtlasDocumentNumberService, AtlasNumberStock, atlasErrorMessage } from '../../services/atlas-document-number';
+import { normalizeDocumentNo } from '../../utils/document-number';
 import { Barcode128 } from '../../../components/barcode128/barcode128';
 import { code128Bars } from '../../utils/code128';
 import { create as createQr } from 'qrcode';
@@ -165,6 +166,8 @@ const SINGLE_QR_GROW = 1.1;
 const SINGLE_QR_TEXT_GAP_MM = 1.8;
 /** Tekli etiket yazıcısında tek seferde en fazla bu kadar etiket */
 const MAX_SINGLE = 100;
+/** Numara ile etiket basarken aynı numaradan en fazla bu kadar etiket */
+const MAX_MANUAL_COPIES = 10;
 /** Tekli etiket önizlemesinde yan yana gösterilen etiket (yalnızca ekranda) */
 const SINGLE_PREVIEW_COLUMNS = 4;
 
@@ -525,10 +528,61 @@ export default class Qrlist implements OnInit {
     });
   }
 
+  // ---- Numara ile etiket bas ----
+  // Elle girilen numaranın etiketi (ör. kaybolan / bozulan etiket): numara ayrılmaz, havuz değişmez, Numara Al
+  // listesine ve Son Liste'ye karışmaz. Numara denetlenmez; yazılan ne ise o basılır.
+  readonly manualNo = signal('');
+  readonly manualCopies = signal(1);
+  readonly manualMaxCopies = MAX_MANUAL_COPIES;
+  /** A4 kâğıtta ilk basılacak etiket yeri (1'den, soldan sağa satır satır); yarım kullanılmış kâğıt için */
+  readonly manualStart = signal(1);
+  readonly manualStartText = computed(() => {
+    const index = this.#manualStartIndex();
+    const cols = this.layout().columns;
+    return `${Math.floor(index / cols) + 1}. satır, ${index % cols + 1}. sütun`;
+  });
+
+  #manualStartIndex(): number {
+    const n = Math.round(Number(this.manualStart()) || 1);
+    return Math.min(Math.max(n, 1), this.labelsPerPage()) - 1;
+  }
+
+  // Okuyucunun '/' yerine gönderdiği '.' yine '/' olur (QR Okut ile aynı)
+  onManualInput(value: string) {
+    this.manualNo.set(normalizeDocumentNo(value));
+  }
+
+  stepManualCopies(delta: number) {
+    const next = Math.round(Number(this.manualCopies()) || 1) + delta;
+    this.manualCopies.set(Math.min(Math.max(next, 1), MAX_MANUAL_COPIES));
+  }
+
+  printManual() {
+    const no = this.manualNo().trim();
+    if (!no) return;
+    const copies = Math.min(Math.max(Math.round(Number(this.manualCopies()) || 1), 1), MAX_MANUAL_COPIES);
+    try {
+      this.#printLabels(Array(copies).fill(no), this.single() ? 0 : this.#manualStartIndex());
+    } catch (err) {
+      // Barkod (Code 128) yalnızca İngilizce harf, rakam ve işaretleri basabilir (ör. ş, ğ basılamaz)
+      this.#toast.showToast('Yazdırılamadı', err instanceof Error ? err.message : 'Etiket oluşturulamadı.', 'error');
+    }
+  }
+
   printQrList() {
     const documents = this.activeLabels().map(x => x.no);
     if (documents.length === 0) return;
 
+    this.#printLabels(documents, 0);
+    this.printed.set(true);
+    this.#saveLastList();
+  }
+
+  /**
+   * Numaraları seçili kâğıt ve biçimde basar. skip: A4 kâğıtta ilk kaç etiket yeri boş bırakılır (yarım kullanılmış
+   * kâğıt); tekli etiket yazıcısında yok sayılır.
+   */
+  #printLabels(documents: string[], skip: number) {
     const s = this.layout();
     if (s.single) {
       this.#printSingleLabels(documents, s);
@@ -594,8 +648,10 @@ export default class Qrlist implements OnInit {
 
     const cell = this.format() === 'barkod' ? barcodeCell : qrCell;
 
+    // Atlanan yerler boş hücre olur; satır / sütun kaydırmaları kâğıttaki gerçek yere göre uygulanır
+    const slots: (string | null)[] = [...Array<null>(Math.max(0, skip)).fill(null), ...documents];
     const rows: any[][] = [];
-    for (let i = 0; i < documents.length; i += s.columns) {
+    for (let i = 0; i < slots.length; i += s.columns) {
       // Sayfadaki satır sırası: her satırın içeriği bir üsttekinden ROW_STEP_MM daha aşağı (ilk satır yerinde).
       // relativePosition satır yüksekliğini değiştirmez; ızgara ve sayfa sonu yerinde kalır.
       const r = (i / s.columns) % s.rows;
@@ -604,8 +660,9 @@ export default class Qrlist implements OnInit {
         + mm(ROW_RAMP_STEP_MM) * Math.max(0, r - (ROW_RAMP_FROM - 2))
         - (r < ROW_TOP_COUNT ? mm(ROW_TOP_UP_MM) : 0)
         + mm(ROW_BOTTOM_STEP_MM) * Math.max(0, r - (s.rows - 1 - ROW_BOTTOM_COUNT));
-      const row: any[] = documents.slice(i, i + s.columns)
-        .map((no, col) => ({ stack: [cell(no, s.single ? 0 : COLUMN_SHIFT_PT[col] ?? 0)], relativePosition: { x: 0, y: dy } }));
+      const row: any[] = slots.slice(i, i + s.columns)
+        .map((no, col) => no === null ? { text: '' }
+          : { stack: [cell(no, s.single ? 0 : COLUMN_SHIFT_PT[col] ?? 0)], relativePosition: { x: 0, y: dy } });
       while (row.length < s.columns) row.push({ text: '' });
       rows.push(row);
     }
@@ -647,8 +704,6 @@ export default class Qrlist implements OnInit {
     };
 
     pdfMake.createPdf(docDefinition).print();
-    this.printed.set(true);
-    this.#saveLastList();
   }
 
   /**
@@ -755,9 +810,6 @@ export default class Qrlist implements OnInit {
       win.focus();
       win.print();
     }, 150);
-
-    this.printed.set(true);
-    this.#saveLastList();
   }
 
 }

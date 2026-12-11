@@ -118,6 +118,53 @@
     </div>
   </div>
 
+  <!-- Numara ile etiket bas: elle girilen numaranın etiketi (ör. kaybolan / bozulan etiket). Numara ayrılmaz, havuz
+       değişmez; numara denetlenmez. Biçim ve kâğıt yukarıdaki seçimden gelir. -->
+  <div class="et-manual">
+    <span class="et-manual-title">
+      <span class="material-symbols-outlined" aria-hidden="true">edit_note</span>
+      Numara ile Etiket Bas
+    </span>
+
+    <div class="et-manual-field">
+      <label class="et-manual-label" for="et-manual-no">Evrak no</label>
+      <input id="et-manual-no" type="text" class="et-manual-input" placeholder="2026/12345678" autocomplete="off"
+             [value]="manualNo()" (input)="onManualInput($any($event.target).value)" (keydown.enter)="printManual()">
+    </div>
+
+    <div class="et-manual-field">
+      <span class="et-manual-label" id="et-manual-copies">Adet</span>
+      <div class="et-manual-stepper" role="group" aria-labelledby="et-manual-copies">
+        <button type="button" (click)="stepManualCopies(-1)" [disabled]="manualCopies() <= 1" aria-label="Bir etiket azalt">
+          <span class="material-symbols-outlined" aria-hidden="true">remove</span>
+        </button>
+        <span class="et-manual-count">{{ manualCopies() }}</span>
+        <button type="button" (click)="stepManualCopies(1)" [disabled]="manualCopies() >= manualMaxCopies" aria-label="Bir etiket artır">
+          <span class="material-symbols-outlined" aria-hidden="true">add</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- A4 kâğıtta ilk etiketin yeri; tekli etiket yazıcısında gerekmez -->
+    @if (!single()) {
+      <div class="et-manual-field">
+        <label class="et-manual-label" for="et-manual-start">Kâğıtta başlangıç</label>
+        <div class="et-manual-start">
+          <input id="et-manual-start" type="number" class="et-manual-input is-short" [min]="1" [max]="labelsPerPage()"
+                 [ngModel]="manualStart()" (ngModelChange)="manualStart.set($event)"
+                 [title]="'Kâğıttaki etiket yeri (1–' + labelsPerPage() + ', soldan sağa satır satır)'">
+          <span class="et-manual-hint">{{ manualStartText() }}</span>
+        </div>
+      </div>
+    }
+
+    <button type="button" class="et-btn et-btn-primary et-manual-print" (click)="printManual()" [disabled]="!manualNo()"
+            [title]="'Girilen numaranın etiketini ' + (format() === 'barkod' ? 'barkod' : 'QR kod') + ' olarak yazdırır'">
+      <span class="material-symbols-outlined" aria-hidden="true">print</span>
+      Etiketi Yazdır
+    </button>
+  </div>
+
   <div class="et-body">
 
     @if (notice(); as n) {

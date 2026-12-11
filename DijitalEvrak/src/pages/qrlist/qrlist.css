@@ -853,3 +853,148 @@
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
+
+/* ---- Numara ile etiket bas: araç çubuğunun altında açık şerit ---- */
+.et-manual {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 10px 22px;
+    padding: 12px 22px;
+    border-bottom: 1px solid var(--et-border);
+    background: var(--et-surface-2);
+}
+
+.et-manual-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    align-self: center;
+    color: var(--et-text);
+    font-size: 0.9rem;
+    font-weight: 700;
+}
+
+.et-manual-title .material-symbols-outlined {
+    color: var(--et-accent);
+    font-size: 20px;
+}
+
+.et-manual-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.et-manual-label {
+    color: var(--et-text-2);
+    font-size: 0.72rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+}
+
+.et-manual-start {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.et-manual-input {
+    width: 170px;
+    height: 38px;
+    padding: 0 10px;
+    border: 1px solid var(--et-border-strong);
+    border-radius: 8px;
+    background: var(--et-surface);
+    color: var(--et-text);
+    font-size: 0.9rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.et-manual-input.is-short {
+    width: 72px;
+    text-align: center;
+}
+
+.et-manual-input:focus {
+    outline: none;
+    border-color: var(--et-accent);
+    box-shadow: 0 0 0 3px var(--et-accent-soft);
+}
+
+.et-manual-hint {
+    color: var(--et-text-3);
+    font-size: 0.78rem;
+    white-space: nowrap;
+}
+
+.et-manual-stepper {
+    display: inline-flex;
+    align-items: center;
+    height: 38px;
+    border: 1px solid var(--et-border-strong);
+    border-radius: 8px;
+    background: var(--et-surface);
+    overflow: hidden;
+}
+
+.et-manual-stepper button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 100%;
+    border: 0;
+    background: transparent;
+    color: var(--et-text-2);
+    cursor: pointer;
+}
+
+.et-manual-stepper button:not(:disabled):hover {
+    background: var(--et-accent-soft);
+    color: var(--et-accent);
+}
+
+.et-manual-stepper button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+}
+
+.et-manual-stepper .material-symbols-outlined {
+    font-size: 18px;
+}
+
+.et-manual-count {
+    min-width: 28px;
+    color: var(--et-text);
+    font-weight: 700;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+}
+
+.et-manual-print {
+    margin-left: auto;
+}
+
+@media (max-width: 767.98px) {
+    .et-manual {
+        padding: 12px 16px;
+    }
+
+    .et-manual-field {
+        width: 100%;
+    }
+
+    .et-manual-input:not(.is-short) {
+        flex: 1 1 auto;
+        width: auto;
+        min-width: 0;
+    }
+
+    .et-manual-print {
+        width: 100%;
+        margin-left: 0;
+        justify-content: center;
+    }
+}
