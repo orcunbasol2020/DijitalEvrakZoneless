@@ -313,7 +313,7 @@ export default class Evrakkayit implements OnInit {
   readonly showSecurityStamp = computed(() => !this.hasDocument() && !!this.securityStamp());
 
   // ---- Belge Yükle (Evrak Kayıt içinden) ----
-  // Akış Evrak Kabul / QR Okut ile aynı: yükle -> evrak Kayıt Tamamlandı ->
+  // Akış Ön Kayıtlar / QR Okut ile aynı: yükle -> evrak Kayıt Tamamlandı ->
   // zimmet yükleyene Devir (DocumentUploadFlow). Sonuç ekrana yansıtılır.
   private readonly roleService = inject(RoleService);
   private readonly uploadFlow = inject(DocumentUploadFlow);

@@ -44,7 +44,7 @@ export const navigations: NavigationModel[] = [
         roles: ["Ön Kayıt"]
     },
     {
-        title: "Evrak Kabul",
+        title: "Ön Kayıtlar",
         url: "/onkayitlar",
         icon: "pending_actions",
         roles: ["Gelen Evrak", "Ön Kayıt", "Yönetici"]

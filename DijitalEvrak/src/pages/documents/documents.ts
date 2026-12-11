@@ -52,7 +52,7 @@ export default class Documents {
       category: 'Gelen Evrak'
     },
     {
-      title: 'Evrak Kabul',
+      title: 'Ön Kayıtlar',
       description: 'Ön kaydı yapılmış, evrak kaydı bekleyen gelen evrakları listeleyin ve işleme alın.',
       icon: 'pending_actions',
       url: '/onkayitlar',

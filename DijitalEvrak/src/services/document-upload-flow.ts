@@ -14,7 +14,7 @@ export interface DocumentUploadResult {
 }
 
 /**
- * "Belge Yükle" akışı (Evrak Kabul, QR Okut ve Evrak Kayıt ortak):
+ * "Belge Yükle" akışı (Ön Kayıtlar, QR Okut ve Evrak Kayıt ortak):
  *   1. Dosya UploadFile ile yüklenir. Backend bu adımda dosya alanlarını
  *      (ElectronicCopy, DocumentName) yazar, durumu Kayıt Tamamlandı (2) yapar
  *      ve hareket (transaction) kaydını kendisi düşer; bu yüzden frontend
