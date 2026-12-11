@@ -144,6 +144,12 @@ export class Currentdocument {
   /** Evrak Bilgileri popup'ında kayıt ekranına götüren düğme yalnızca Gelen Evrak rolüne gösterilir */
   readonly canRegister = inject(RoleService).has('Gelen Evrak');
 
+  /**
+   * Yalnızca Atlas'ta yayınlanmış evraklar: Yönetici panelinde yayınlanmamış evrak henüz belge niteliği
+   * kazanmadığı için yüksek öncelik istatistiğine girmez
+   */
+  readonly publishedOnly = input<boolean>(false);
+
   /** Evrak hücresinde Nereden (gönderen kurum) / Nereye (birim) satırı; evrak kayıt panelinde açık */
   readonly showRoute = input<boolean>(false);
 
@@ -179,8 +185,9 @@ export class Currentdocument {
 
   private readonly allRows = computed<DocRow[]>(() => {
     const now = Date.now();
+    const publishedOnly = this.publishedOnly();
     return this.documents()
-      .filter(doc => !doc.isDeleted && doc.id)
+      .filter(doc => !doc.isDeleted && doc.id && (!publishedOnly || isPublished(doc)))
       .map(doc => this.toRow(doc, now));
   });
 

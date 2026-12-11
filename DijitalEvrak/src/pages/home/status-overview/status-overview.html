@@ -29,7 +29,7 @@
             </div>
         } @else {
             <!-- Yatay çubuklar: Kullanıcı Profili "Yetki Kapsamı" ile aynı görsel dil.
-                 Çubuklar açık evrak sayısına oranlanır; bir evrak birden çok çubukta olabilir. -->
+                 Gelende günlük sayılar birbirine, teslim bekleyen yayınlanan evraka oranlanır; gidende açık evraka. -->
             <div class="ad-status">
                 <div class="ad-status-top">
                     <div class="ad-status-num">{{ statusView().total }}<small>{{ statusView().totalLabel }}</small></div>
@@ -43,7 +43,7 @@
                                     <span class="material-symbols-outlined">{{ bar.icon }}</span>
                                     {{ bar.label }}
                                 </span>
-                                <span class="ad-status-val">{{ bar.value }}<small>/ {{ bar.total }}</small></span>
+                                <span class="ad-status-val">{{ bar.value ?? '–' }}@if (bar.showTotal) {<small>/ {{ bar.total }}</small>}</span>
                             </div>
                             <div class="ad-bar">
                                 <div class="ad-bar-fill" [style.width.%]="pct(bar.value, bar.total)" [style.background]="barColor(bar)"></div>

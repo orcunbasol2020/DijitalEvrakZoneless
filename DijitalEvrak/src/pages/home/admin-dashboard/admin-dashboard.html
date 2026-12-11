@@ -61,8 +61,10 @@
 <!-- ===================== Son evraklar / anlık durum / AI ===================== -->
 <div class="row g-3 mb-4">
     <div class="col-lg-6">
-        <!-- Yüksek Öncelikli Evraklar: Gelen Evrak panelindeki Son Gelen Evraklar ile ortak bileşen -->
-        <app-currentdocument mode="attention" allLink="/documentlist" [showSubtitle]="false" class="d-block h-100"></app-currentdocument>
+        <!-- Yüksek Öncelikli Evraklar: Gelen Evrak panelindeki Son Gelen Evraklar ile ortak bileşen; yalnızca
+             yayınlanmış evrak (yayınlanmamış evrak henüz belge niteliği kazanmadı) -->
+        <app-currentdocument mode="attention" allLink="/documentlist" [showSubtitle]="false" [publishedOnly]="true"
+            class="d-block h-100"></app-currentdocument>
     </div>
 
     <div class="col-lg-3">
@@ -72,7 +74,7 @@
 
     <div class="col-lg-3">
         <!-- Günün Özeti: Gelen Evrak paneliyle ortak bileşen -->
-        <daily-summary class="d-block h-100"></daily-summary>
+        <daily-summary [publishedIncomingOnly]="true" class="d-block h-100"></daily-summary>
     </div>
 </div>
 
