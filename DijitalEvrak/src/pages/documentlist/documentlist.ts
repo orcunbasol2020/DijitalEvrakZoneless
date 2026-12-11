@@ -8,7 +8,6 @@ import {
   DestroyRef,
   computed,
   inject,
-  HostListener,
   viewChild,
   ElementRef
 } from '@angular/core';
@@ -555,36 +554,7 @@ export default class Documentlist {
     return d.status === STATUS_PRE_RECORD ? 0 : 1;
   }
 
-  // ---- Satır menüsü (Süreç, Zimmet Geçmişi, Zimmetleme; yöneticiye yayınlanmamış evrakta Sil) ----
-  readonly menu = signal<{ id: string; item: DocumentRow; top: number; left: number; canDelete: boolean } | null>(null);
-
-  toggleMenu(item: DocumentRow, event: MouseEvent): void {
-    event.stopPropagation();
-    if (!item.id || this.menu()?.id === item.id) {
-      this.menu.set(null);
-      return;
-    }
-    const canDelete = this.canDelete(item);
-    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-    const width = 200;
-    const height = canDelete ? 230 : 176;
-    const top = rect.bottom + 4 + height > window.innerHeight ? rect.top - height - 4 : rect.bottom + 4;
-    this.menu.set({ id: item.id, item, top, left: Math.max(8, rect.right - width), canDelete });
-  }
-
-  runMenu(action: 'process' | 'history' | 'zimmet' | 'delete'): void {
-    const item = this.menu()?.item;
-    this.menu.set(null);
-    if (!item?.id) return;
-    switch (action) {
-      case 'process': this.openProcess(item); break;
-      case 'history': this.openZimmetHistory(item); break;
-      case 'zimmet': this.goToZimmet(item.id); break;
-      case 'delete': this.confirmDelete(item); break;
-    }
-  }
-
-  // ---- Evrak silme (yalnızca yönetici, yayına gönderilmemiş evrak) ----
+  // ---- Evrak silme (yalnızca yönetici, yayına gönderilmemiş evrak; Evrak Bilgileri'nin alt satırından) ----
   // Ön kayıt ya da kayıt aşamasındaki, Atlas'a gönderilmemiş evrak onaydan sonra silinir
   // (POST DeleteUnpublished). Teslim edilmiş evrakı ve zimmet / numara gibi ayrıntıları backend
   // denetler; reddederse nedeni Message ile gösterilir.
@@ -593,6 +563,11 @@ export default class Documentlist {
 
   canDelete(d: IncomingDocumentModel): boolean {
     return this.#isAdmin && !!d.id && !isSentToPublish(d) && !this.isDelivered(d);
+  }
+
+  deleteFromInfo(): void {
+    const item = this.infoDoc();
+    if (item) this.confirmDelete(item);
   }
 
   private confirmDelete(item: DocumentRow): void {
@@ -604,6 +579,7 @@ export default class Documentlist {
       this.incomingDocumentService.deleteUnpublished(id).subscribe({
         next: res => {
           this.deletingId.set(null);
+          if (this.infoDoc()?.id === id) this.closeInfo();
           // Liste yenilenene kadar satır hemen kalkar
           this.documents.update(list => list.filter(d => d.id !== id));
           this.#toast.showToast('Silindi', res?.message || 'Evrak silindi.', 'success');
@@ -620,15 +596,6 @@ export default class Documentlist {
         }
       });
     });
-  }
-
-  // Menü dışına tıklanınca, kaydırınca ya da Esc ile kapanır
-  @HostListener('document:click')
-  @HostListener('window:scroll')
-  @HostListener('window:resize')
-  @HostListener('document:keydown.escape')
-  closeMenu(): void {
-    if (this.menu()) this.menu.set(null);
   }
 
   // Süzgeç değişince ilk sayfaya dönülür
@@ -766,7 +733,6 @@ export default class Documentlist {
   /** PDF yetkili istekle blob olarak indirilir; gerçekten PDF değilse görüntüleyici açılmaz, hata gösterilir. */
   async openPdf(item: DocumentRow): Promise<void> {
     this.closePdf();
-    this.menu.set(null);
     this.pdfDialog()?.nativeElement.showModal();
     if (!item.documentName) {
       this.pdfPreview.set({ item, url: null, error: 'Bu evraka henüz dosya (taranmış ya da yüklenmiş PDF) bağlanmamış.' });
@@ -913,9 +879,32 @@ export default class Documentlist {
     };
   });
 
+  /** Evrak Bilgileri popup'ında açık sekme; her açılışta Evrak Bilgileri ile başlar */
+  readonly infoTab = signal<'info' | 'process' | 'zimmet'>('info');
+
+  // Süreçler ve Zimmet Geçmişi sekmeleri ilk seçildiklerinde yüklenir; aynı evrakta sekme değişince yeniden yüklenmez
+  setInfoTab(tab: 'info' | 'process' | 'zimmet'): void {
+    this.infoTab.set(tab);
+    const doc = this.infoDoc();
+    if (!doc?.id) return;
+    if (tab === 'process' && (this.processDoc()?.id !== doc.id || this.processFailed())) {
+      this.#loadProcess(doc);
+    }
+    if (tab === 'zimmet' && (this.zimmetHistoryDoc()?.id !== doc.id || this.zimmetHistoryFailed())) {
+      this.#loadZimmetHistory(doc);
+    }
+  }
+
+  openInfoProcessPage(): void {
+    const id = this.infoDoc()?.id;
+    this.closeInfo();
+    if (id) this.goToProcess(id);
+  }
+
   openInfo(item: DocumentRow): void {
     if (!item.id) return;
     this.infoDoc.set(item);
+    this.infoTab.set('info');
     this.infoVisible.set(true);
     this.infoLoading.set(true);
 
@@ -950,9 +939,8 @@ export default class Documentlist {
     if (id) this.goToDetail(id);
   }
 
-  // ---- Süreç popup'ı ----
+  // ---- Süreçler sekmesi ----
   // Adım gruplama, ikon ve renk kuralları Süreçler sayfasıyla ortaktır (models/process-step.ts).
-  readonly processVisible = signal(false);
   readonly processLoading = signal(false);
   readonly processFailed = signal(false);
   readonly processDoc = signal<IncomingDocumentModel | null>(null);
@@ -961,21 +949,24 @@ export default class Documentlist {
   readonly processTypeTone = processTypeTone;
   readonly processMilestoneKind = processMilestoneKind;
 
-  openProcess(item: IncomingDocumentModel): void {
+  #loadProcess(item: IncomingDocumentModel): void {
     if (!item.id) return;
+    const id = item.id;
     this.usersRequested.set(true);
     this.processDoc.set(item);
     this.processSteps.set([]);
     this.processFailed.set(false);
-    this.processVisible.set(true);
     this.processLoading.set(true);
 
-    this.transactionService.getTransactionsByDocumentId(item.id).subscribe({
+    this.transactionService.getTransactionsByDocumentId(id).subscribe({
       next: (res) => {
+        // Bu arada başka evrak açıldıysa eski cevap yazılmaz
+        if (this.processDoc()?.id !== id) return;
         this.processSteps.set(buildProcessSteps(sortProcessTransactions(res)));
         this.processLoading.set(false);
       },
       error: (err) => {
+        if (this.processDoc()?.id !== id) return;
         console.error('Süreç bilgileri alınamadı:', err);
         this.processFailed.set(true);
         this.processLoading.set(false);
@@ -983,21 +974,11 @@ export default class Documentlist {
     });
   }
 
-  closeProcess(): void {
-    this.processVisible.set(false);
-  }
-
-  openProcessPage(): void {
-    const id = this.processDoc()?.id;
-    this.closeProcess();
-    if (id) this.goToProcess(id);
-  }
-
-  // ---- Zimmet Geçmişi popup ----
-  // Gelen Evraklar (scanlist) listesindeki popup'ın aynısı: evrakın mevcut ve geçmiş
+  // ---- Zimmet Geçmişi sekmesi ----
+  // Gelen Evraklar (scanlist) listesindeki Zimmet Geçmişi popup'ının içeriği: evrakın mevcut ve geçmiş
   // zimmetleri salt okunur gösterilir.
-  readonly zimmetHistoryVisible = signal(false);
   readonly zimmetHistoryLoading = signal(false);
+  readonly zimmetHistoryFailed = signal(false);
   readonly zimmetHistoryDoc = signal<IncomingDocumentModel | null>(null);
   readonly zimmetHistory = signal<DocumentAllocationModel[]>([]);
   readonly activeZimmet = computed(() => this.zimmetHistory().find(h => h.isActive) ?? null);
@@ -1087,17 +1068,20 @@ export default class Documentlist {
     return actors;
   });
 
-  openZimmetHistory(item: IncomingDocumentModel): void {
+  #loadZimmetHistory(item: IncomingDocumentModel): void {
     if (!item.id) return;
+    const id = item.id;
     this.usersRequested.set(true);
     this.zimmetHistoryDoc.set(item);
     this.zimmetHistory.set([]);
     this.zimmetHistoryExpanded.set(true);
-    this.zimmetHistoryVisible.set(true);
+    this.zimmetHistoryFailed.set(false);
     this.zimmetHistoryLoading.set(true);
 
-    this.allocationService.getByDocumentId(item.id).subscribe({
+    this.allocationService.getByDocumentId(id).subscribe({
       next: (history) => {
+        // Bu arada başka evrak açıldıysa eski cevap yazılmaz
+        if (this.zimmetHistoryDoc()?.id !== id) return;
         // Aktif zimmet en üstte, ardından en yeniden eskiye.
         const sorted = (history ?? [])
           .filter(h => !h.isDeleted)
@@ -1109,15 +1093,13 @@ export default class Documentlist {
         this.zimmetHistoryLoading.set(false);
       },
       error: (err) => {
+        if (this.zimmetHistoryDoc()?.id !== id) return;
         console.error('Zimmet geçmişi alınamadı:', err);
+        this.zimmetHistoryFailed.set(true);
         this.zimmetHistoryLoading.set(false);
         this.#toast.showToast('Hata', 'Zimmet geçmişi alınamadı', 'error');
       }
     });
-  }
-
-  closeZimmetHistory(): void {
-    this.zimmetHistoryVisible.set(false);
   }
 
   toggleZimmetHistoryExpanded(): void {

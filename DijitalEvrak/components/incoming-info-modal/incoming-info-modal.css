@@ -31,7 +31,7 @@
     display: flex;
     align-items: center;
     gap: 16px;
-    padding: 20px 56px 20px 24px;
+    padding: 14px 56px 14px 24px;
     background: linear-gradient(120deg, #0f2744 0%, #123a5a 45%, #0e5a6b 100%);
     color: #fff;
 }
@@ -143,7 +143,7 @@ app-incoming-info-modal .ei-subject {
     flex-direction: column;
     gap: 3px;
     min-width: 104px;
-    padding: 8px 12px;
+    padding: 6px 12px;
     border-radius: 12px;
     background: rgba(255, 255, 255, 0.08);
     border: 1px solid rgba(255, 255, 255, 0.14);
