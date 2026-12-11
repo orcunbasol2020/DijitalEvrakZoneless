@@ -16,7 +16,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import GenericModel from '../../../components/generic-model/generic-model';
 import { CommonModule } from '@angular/common';
 import { FlexiToastService } from 'flexi-toast';
-import { IncomingDocumentService } from '../../services/incomingdocument';
+import { IncomingDocumentService, incomingErrorMessage } from '../../services/incomingdocument';
 import { IncomingDocumentModel, incomingRecipientNames } from '../../models/incoming-document/incoming-document.model';
 import { DocumentAssignmentService } from '../../services/documentassignment';
 import { Common } from '../../services/common';
@@ -31,7 +31,7 @@ import { UserRoleService } from '../../services/user-role';
 import { normalizeRoleName } from '../../services/role-service';
 import { UserModel } from '../users/users';
 import { forkJoin, map, of, catchError, switchMap, Observable } from 'rxjs';
-import { httpResource } from '@angular/common/http';
+import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { UPLOAD_DOCUMENT_ROLES, UploadDocumentModal } from '../../../components/upload-document-modal/upload-document-modal';
 import { DocumentNumberUploadError, DocumentUploadFlow } from '../../services/document-upload-flow';
 import { ScanPoolPullModal } from '../../../components/scan-pool-pull-modal/scan-pool-pull-modal';
@@ -74,6 +74,10 @@ const ASSIGNABLE_ROLE = 'Gelen Evrak';
 // Liste satırları backend'den gelen evrak alanlarına ek olarak atanan personelin
 // adını (currentAssignmentUser) taşır; atama popup'ının başlığında gösterilir.
 type ScanListRow = IncomingDocumentModel & { currentAssignmentUser?: string | null };
+
+// Silinebilir aşamalar (backend DeleteUnpublished ile aynı): Ön Kayıt, Kayıt (güncelleme)
+const STATUS_PRE_RECORD = 1;
+const STATUS_REGISTERING = 2;
 
 // Sayfa evrakları iş kuyruklarına ayırır. Bir evrak yalnızca bir kuyruktadır:
 //  - waiting   Kayıt Bekleyen: kimse işleme almamış, yayına gönderilmemiş
@@ -1084,5 +1088,104 @@ export default class Scanlist {
 
   toggleZimmetHistoryExpanded(): void {
     this.zimmetHistoryExpanded.update(v => !v);
+  }
+
+  // ---- Ön kayda döndürme (evrak kayıt yetkilisi) ve silme (yalnızca yönetici) ----
+  // Yalnızca ön kayıt ya da kayıt aşamasındaki, yayına gönderilmemiş evrakta. Ön kayda döndürme evrakı silmez:
+  // kayıt bilgileri temizlenir, tarama havuza döner, zimmet ön kaydı yapana geçer (POST RevertToPreRegistration).
+  // Silme Evrak Listesi'ndekiyle aynıdır (POST DeleteUnpublished). Backend reddederse nedeni gösterilir.
+  readonly canDeleteDocuments = computed(() => this.#roleService.hasAny(['Yönetici']));
+  // İşlemdeki evrak; sürerken satırlardaki düğmeler pasiftir
+  readonly rowActionId = signal<string | null>(null);
+
+  private isEditableStage(d: ScanListRow): boolean {
+    return !!d.id && !isSentToPublish(d) && (d.status === STATUS_PRE_RECORD || d.status === STATUS_REGISTERING);
+  }
+
+  private stageBlockReason(d: ScanListRow, action: string): string {
+    return isSentToPublish(d)
+      ? `Yayına gönderilmiş evrak ${action}`
+      : `Teslim edilmiş ya da işlemi ilerlemiş evrak ${action}`;
+  }
+
+  // Henüz hiçbir bilgisi girilmemiş, dosyasız ön kayıt zaten ön kayıttır
+  private isBarePreRecord(d: ScanListRow): boolean {
+    return d.status === STATUS_PRE_RECORD && !d.documentName && !d.subject
+      && d.externalInstitutionId == null && !d.documentDate;
+  }
+
+  canRevert(d: ScanListRow): boolean {
+    return this.canUploadDocument() && this.isEditableStage(d) && !this.isBarePreRecord(d);
+  }
+
+  revertTitle(d: ScanListRow): string {
+    if (this.canRevert(d)) return 'Ön Kayda Döndür';
+    return this.isEditableStage(d) ? 'Evrak zaten ön kayıt durumunda' : this.stageBlockReason(d, 'ön kayda döndürülemez');
+  }
+
+  confirmRevert(item: ScanListRow): void {
+    const id = item.id;
+    if (!id || !this.canRevert(item) || this.rowActionId()) return;
+    const no = item.qrCode ? `"${item.qrCode}" numaralı evrak` : 'Bu evrak';
+    this.#toast.showSwal(
+      'Ön Kayda Döndür',
+      `${no} ön kayda döndürülsün mü? Evrak silinmez; girilen kayıt bilgileri, alıcılar ve ekler temizlenir, `
+        + 'taranmış belge havuza döner ve zimmet ön kaydı yapana geçer.',
+      'Ön Kayda Döndür',
+      () => {
+        this.rowActionId.set(id);
+        this.incomingDocumentService.revertToPreRegistration(id).subscribe({
+          next: res => {
+            this.rowActionId.set(null);
+            this.#toast.showToast('Ön kayda döndürüldü', res?.message || 'Evrak ön kayda döndürüldü.', 'success');
+            this.loadDocuments(true);
+          },
+          error: (err: HttpErrorResponse) => {
+            this.rowActionId.set(null);
+            const fallback = err?.status === 404 || err?.status === 405
+              ? 'Sunucuda ön kayda döndürme özelliği henüz yok.'
+              : err?.status === 401 || err?.status === 403
+                ? 'Evrakı ön kayda döndürme yetkiniz yok.'
+                : 'Evrak ön kayda döndürülemedi.';
+            this.#toast.showToast('Döndürülemedi', incomingErrorMessage(err, fallback), 'error');
+          }
+        });
+      }
+    );
+  }
+
+  canDelete(d: ScanListRow): boolean {
+    return this.canDeleteDocuments() && this.isEditableStage(d);
+  }
+
+  deleteTitle(d: ScanListRow): string {
+    return this.canDelete(d) ? 'Evrakı Sil' : this.stageBlockReason(d, 'silinemez');
+  }
+
+  confirmDelete(item: ScanListRow): void {
+    const id = item.id;
+    if (!id || !this.canDelete(item) || this.rowActionId()) return;
+    const no = item.qrCode ? `"${item.qrCode}" numaralı evrak` : 'Bu evrak';
+    this.#toast.showSwal('Evrakı Sil', `${no} silinsin mi? Bu işlem geri alınamaz.`, 'Sil', () => {
+      this.rowActionId.set(id);
+      this.incomingDocumentService.deleteUnpublished(id).subscribe({
+        next: res => {
+          this.rowActionId.set(null);
+          // Liste yenilenene kadar satır hemen kalkar
+          this.scanListData.update(list => list.filter(d => d.id !== id));
+          this.#toast.showToast('Silindi', res?.message || 'Evrak silindi.', 'success');
+          this.loadDocuments(true);
+        },
+        error: (err: HttpErrorResponse) => {
+          this.rowActionId.set(null);
+          const fallback = err?.status === 404 || err?.status === 405
+            ? 'Sunucuda evrak silme özelliği henüz yok.'
+            : err?.status === 401 || err?.status === 403
+              ? 'Evrak silme yetkiniz yok.'
+              : 'Evrak silinemedi.';
+          this.#toast.showToast('Silinemedi', incomingErrorMessage(err, fallback), 'error');
+        }
+      });
+    });
   }
 }

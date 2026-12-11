@@ -18,7 +18,7 @@ export interface ProcessStep {
 // 1 Ön Kayıt, 6 Zimmet, 7 Teslim, 8 OCR, 9 Birim Arşivi, 17 Şerhli Kabul,
 // 19 Atlas Aktarımı Hatalı, 20 Ek Yükleme, 21 Ek Silme, 22 Evrak Biriminde Yerinde Teslim Alındı,
 // 23 Ön Kayıt Silindi, 24 Evrak Silindi (yönetici, yayınlanmamış evrak), 25 Otomatik Zimmet Yapılamadı (birimde
-// Birim Evrak Sorumlusu yok); diğerleri varsayılan. Adlar backend'den (transactionTypeName) gelir.
+// Birim Evrak Sorumlusu yok), 26 Ön Kayda Döndürüldü; diğerleri varsayılan. Adlar backend'den (transactionTypeName) gelir.
 const TYPE_STYLE: Record<number, { icon: string; tone: ProcessTone }> = {
   1: { icon: 'app_registration', tone: 'info' },
   6: { icon: 'contract_edit', tone: 'info' },
@@ -33,6 +33,7 @@ const TYPE_STYLE: Record<number, { icon: string; tone: ProcessTone }> = {
   23: { icon: 'delete', tone: 'danger' },
   24: { icon: 'delete_forever', tone: 'danger' },
   25: { icon: 'person_off', tone: 'warning' },
+  26: { icon: 'settings_backup_restore', tone: 'warning' },
 };
 
 // Kilometre taşları hem bilinen tür numarasından hem de backend'in gönderdiği işlem

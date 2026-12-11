@@ -154,7 +154,8 @@
 
     <!-- Liste -->
     <!-- Yayın etiketi sütunu yalnızca yayınlanan evrak içerebilen kuyruklarda açılır -->
-    <div class="sq-list" [class.is-busy]="loading() && scanListData().length"
+    <div class="sq-list" [class.is-busy]="loading() && scanListData().length" [class.extra-1]="canUploadDocument() && !canDeleteDocuments()"
+      [class.extra-2]="canUploadDocument() && canDeleteDocuments()"
       [class.has-publish]="activeQueue() === 'published' || activeQueue() === 'all'">
       @if (loading() && !scanListData().length) {
         @for (s of [1, 2, 3, 4, 5]; track s) {
@@ -289,6 +290,20 @@
         <button type="button" title="Zimmet Geçmişi" (click)="openZimmetHistory(item)">
           <span class="material-symbols-outlined">history</span>
         </button>
+        <!-- Evrak kayıt yetkilisine Ön Kayda Döndür, yöneticiye ayrıca Sil; uygun olmayan evrakta da pasif dururlar
+             ki ikon çubuğu her satırda aynı genişlikte kalsın -->
+        @if (canUploadDocument()) {
+          <button type="button" [disabled]="!canRevert(item) || rowActionId() !== null"
+            [title]="revertTitle(item)" (click)="confirmRevert(item)">
+            <span class="material-symbols-outlined">settings_backup_restore</span>
+          </button>
+        }
+        @if (canDeleteDocuments()) {
+          <button type="button" class="is-danger" [disabled]="!canDelete(item) || rowActionId() !== null"
+            [title]="deleteTitle(item)" (click)="confirmDelete(item)">
+            <span class="material-symbols-outlined">delete</span>
+          </button>
+        }
       </div>
       <!-- Birincil düğme (İşleme Al, Detay...) en sağda; Evrak Bilgileri yazılı düğme olarak çıkmaz, ikon çubuğundaki "i" ile açılır -->
       @if (act.kind !== 'info') {

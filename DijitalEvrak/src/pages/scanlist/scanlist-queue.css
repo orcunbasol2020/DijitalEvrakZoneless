@@ -498,7 +498,7 @@
     --sq-stripe: transparent;
     display: grid;
     /* Ana bilgi dışındaki sütunlar sabit: satırlar arasında hizayı korur */
-    grid-template-columns: minmax(0, 1fr) 32px 32px 312px;
+    grid-template-columns: minmax(0, 1fr) 32px 32px 270px;
     align-items: center;
     gap: 14px;
     padding: 12px 14px 12px 16px;
@@ -603,7 +603,27 @@
 .sq-publish { display: none; }
 
 .sq-list.has-publish .sq-row:not(.is-skeleton) {
-    grid-template-columns: minmax(0, 1fr) 32px 32px 118px 312px;
+    grid-template-columns: minmax(0, 1fr) 32px 32px 118px 270px;
+}
+
+/* İkon çubuğuna eklenen düğme başına +32px: evrak kayıt yetkilisinde Ön Kayda Döndür (extra-1), yöneticide
+   ayrıca Sil (extra-2); dar ekranda sütun zaten auto */
+@media (min-width: 1281px) {
+    .sq-list.extra-1 .sq-row {
+        grid-template-columns: minmax(0, 1fr) 32px 32px 302px;
+    }
+
+    .sq-list.extra-1.has-publish .sq-row:not(.is-skeleton) {
+        grid-template-columns: minmax(0, 1fr) 32px 32px 118px 302px;
+    }
+
+    .sq-list.extra-2 .sq-row {
+        grid-template-columns: minmax(0, 1fr) 32px 32px 334px;
+    }
+
+    .sq-list.extra-2.has-publish .sq-row:not(.is-skeleton) {
+        grid-template-columns: minmax(0, 1fr) 32px 32px 118px 334px;
+    }
 }
 
 .sq-list.has-publish .sq-publish {
