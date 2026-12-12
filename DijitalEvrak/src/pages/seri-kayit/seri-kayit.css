@@ -611,16 +611,18 @@
    Halka kalan süreyle boşalır; son 15 sn turuncu, dolunca kilit açık simgesi ve "Süre doldu" */
 .sk-bar-actions { align-items: center; }
 
+/* Mavi üst çubukta: diğer kutular gibi açık yazı, yarı saydam zemin; halka açık turkuaz */
 .sk-timer {
-    --sk-timer: #0891b2;
+    --sk-timer: #67e8f9;
     display: inline-flex;
     align-items: center;
     gap: 6px;
     height: 34px;
     padding: 0 10px 0 4px;
-    border: 1px solid var(--sk-border);
+    border: 1px solid var(--sk-accent-border);
     border-radius: 999px;
-    color: var(--sk-timer);
+    background: var(--sk-accent-soft);
+    color: var(--sk-text);
     font-size: 13px;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
@@ -628,8 +630,21 @@
     cursor: help;
 }
 
-.sk-timer[data-tone="warn"] { --sk-timer: #d97706; border-color: #fcd34d; background: #fffbeb; }
-.sk-timer[data-tone="done"] { --sk-timer: #94a3b8; }
+/* Son 15 sn: sarı halka ve yazı */
+.sk-timer[data-tone="warn"] {
+    --sk-timer: #fcd34d;
+    border-color: rgba(252, 211, 77, 0.6);
+    background: rgba(245, 158, 11, 0.22);
+    color: #fef3c7;
+}
+
+/* Süre doldu: mavi çubukta gözden kaçmasın diye dolu açık sarı zemin, koyu yazı */
+.sk-timer[data-tone="done"] {
+    --sk-timer: #b45309;
+    border-color: #fcd34d;
+    background: #fef3c7;
+    color: #92400e;
+}
 
 .sk-timer-ring {
     position: relative;
@@ -661,8 +676,128 @@
 .sk-timer-ring .material-symbols-outlined { position: relative; font-size: 14px; }
 .sk-timer-text { min-width: 32px; }
 
-[data-theme="dark"] .sk-timer[data-tone="warn"] { border-color: rgba(245, 158, 11, 0.4); background: rgba(245, 158, 11, 0.1); --sk-timer: #fbbf24; }
 
 @media (prefers-reduced-motion: reduce) {
     .sk-timer-fill { transition: none; }
+}
+
+/* ---- Kilit sayacının bilgi kartı (üzerine gelince / odakta, sayacın altında) ----
+   Gelen Evraklar'daki ivedilik kartıyla aynı görünüm. Mavi çubuğun içinde olduğundan renkler açıkça verilir. */
+.sk-timer { position: relative; }
+.sk-timer:focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }
+
+.sk-timer-tip {
+    position: absolute;
+    top: calc(100% + 10px);
+    right: -8px;
+    z-index: 1080;
+    display: flex;
+    flex-direction: column;
+    width: 300px;
+    padding: 10px 12px;
+    border: 1px solid #e5e9f0;
+    border-radius: 10px;
+    background: #ffffff;
+    box-shadow: 0 12px 28px -8px rgba(15, 23, 42, 0.28), 0 2px 6px rgba(15, 23, 42, 0.06);
+    color: #475569;
+    font-size: 12px;
+    font-weight: 400;
+    white-space: normal;
+    text-align: left;
+    cursor: default;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-4px);
+    transition: opacity 0.14s ease, transform 0.14s ease, visibility 0.14s;
+    pointer-events: none;
+}
+
+.sk-timer:hover .sk-timer-tip,
+.sk-timer:focus-visible .sk-timer-tip {
+    opacity: 1;
+    visibility: visible;
+    transform: none;
+}
+
+/* Sayacı gösteren küçük ok */
+.sk-timer-tip::before {
+    content: '';
+    position: absolute;
+    top: -6px;
+    right: 40px;
+    width: 10px;
+    height: 10px;
+    border-left: 1px solid #e5e9f0;
+    border-top: 1px solid #e5e9f0;
+    background: #ffffff;
+    transform: rotate(45deg);
+}
+
+.sk-timer-tip-head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-bottom: 8px;
+    border-bottom: 1px solid #e5e9f0;
+}
+
+.sk-timer-tip-icon {
+    display: grid;
+    flex-shrink: 0;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
+    background: #ecfeff;
+    color: #0891b2;
+}
+
+.sk-timer[data-tone="warn"] .sk-timer-tip-icon { background: #fef3c7; color: #b45309; }
+.sk-timer[data-tone="done"] .sk-timer-tip-icon { background: #fef3c7; color: #b45309; }
+
+.sk-timer-tip-icon .material-symbols-outlined { font-size: 16px; }
+
+.sk-timer-tip-text { display: flex; flex-direction: column; line-height: 1.25; }
+
+.sk-timer-tip-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: #64748b;
+}
+
+.sk-timer-tip-title {
+    font-size: 13px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    color: #1e293b;
+}
+
+.sk-timer-tip-list {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 8px;
+    line-height: 1.4;
+}
+
+.sk-timer-tip-list > span { display: flex; align-items: flex-start; gap: 7px; }
+
+.sk-timer-tip-list .material-symbols-outlined {
+    flex-shrink: 0;
+    margin-top: 1px;
+    font-size: 15px;
+    color: #94a3b8;
+}
+
+[data-theme="dark"] .sk-timer-tip,
+[data-theme="dark"] .sk-timer-tip::before { border-color: #364152; background: #232c3b; }
+[data-theme="dark"] .sk-timer-tip { color: #cbd5e1; }
+[data-theme="dark"] .sk-timer-tip-head { border-bottom-color: #364152; }
+[data-theme="dark"] .sk-timer-tip-title { color: #e2e8f0; }
+[data-theme="dark"] .sk-timer-tip-label { color: #94a3b8; }
+
+@media (prefers-reduced-motion: reduce) {
+    .sk-timer-tip { transition: none; }
 }

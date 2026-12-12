@@ -79,11 +79,10 @@
       <div class="sk-bar-actions">
         <!-- Kilit sayacı: belge 1 dk yalnızca bu personele ayrılı; dolunca başkası Kilidi Aç ile alabilir -->
         @if (countdown(); as c) {
-          <span class="sk-timer" [attr.data-tone]="c.tone" role="timer"
+          <!-- Üzerine gelince (ya da odakta) altında bilgi kartı açılır -->
+          <span class="sk-timer" [attr.data-tone]="c.tone" role="timer" tabindex="0"
             [attr.aria-label]="c.left ? 'Kilit için kalan süre ' + c.text : 'Kilit süresi doldu'"
-            [title]="c.left
-              ? 'Belge ' + c.text + ' daha yalnızca size ayrılı; süre dolunca başkası Kilidi Aç ile alabilir'
-              : 'Kilit süresi doldu: kaydedebilirsiniz, ancak başkası da Kilidi Aç ile alabilir'">
+            aria-describedby="sk-timer-tip">
             <span class="sk-timer-ring">
               <svg viewBox="0 0 36 36" aria-hidden="true">
                 <circle class="sk-timer-track" cx="18" cy="18" r="15" />
@@ -93,6 +92,26 @@
               <span class="material-symbols-outlined">{{ c.left ? (c.left > 30 ? 'hourglass_top' : 'hourglass_bottom') : 'lock_open' }}</span>
             </span>
             <span class="sk-timer-text">{{ c.left ? c.text : 'Süre doldu' }}</span>
+
+            <span id="sk-timer-tip" class="sk-timer-tip" role="tooltip">
+              <span class="sk-timer-tip-head">
+                <span class="sk-timer-tip-icon"><span class="material-symbols-outlined">{{ c.left ? 'lock' : 'lock_open' }}</span></span>
+                <span class="sk-timer-tip-text">
+                  <span class="sk-timer-tip-label">Belge kilidi</span>
+                  <span class="sk-timer-tip-title">{{ c.left ? 'Belge size ayrılı · ' + c.text : 'Kilit süresi doldu' }}</span>
+                </span>
+              </span>
+              <span class="sk-timer-tip-list">
+                @if (c.left) {
+                  <span><span class="material-symbols-outlined">visibility_off</span>Süre bitene kadar başka personele gösterilmez.</span>
+                  <span><span class="material-symbols-outlined">lock_open</span>Süre dolunca başkası "Kilidi Aç" ile alabilir.</span>
+                } @else {
+                  <span><span class="material-symbols-outlined">edit_note</span>Kaydetmeye devam edebilirsiniz.</span>
+                  <span><span class="material-symbols-outlined">group</span>Belge artık başka personele "Kilidi Aç" ile gösteriliyor; biri açarsa kaydınız alınmaz.</span>
+                }
+                <span><span class="material-symbols-outlined">schedule</span>Kayıt yapılmazsa 15 dk sonra kilit kendiliğinden düşer.</span>
+              </span>
+            </span>
           </span>
         }
         <button type="button" class="sk-btn sk-btn-next" [disabled]="busy()" (click)="skip()"

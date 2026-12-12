@@ -1,7 +1,8 @@
 import { ChangeDetectionStrategy, Component, computed, DestroyRef, effect, ElementRef, HostListener, inject, signal, viewChild, ViewEncapsulation } from '@angular/core';
 import { DatePipe, NgClass } from '@angular/common';
 import Breadcrumb from './breadcrumb/breadcrumb';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { navigations } from '../../navigation';
 import { SearchMenuPipe } from '../../pipes/search-menu-pipe';
 import { FormsModule } from '@angular/forms';
@@ -21,7 +22,7 @@ import { NotificationService } from '../../services/notification';
 import { NotificationModel, NotificationTypeEnum, NotificationTypeIcons, NotificationTypeTones } from '../../models/notification.model';
 import { isSentToPublish } from '../../models/publishstatus.model';
 import { AtlasTransferService } from '../../services/atlas-transfer';
-import { catchError, EMPTY, of, switchMap } from 'rxjs';
+import { catchError, EMPTY, filter, of, switchMap } from 'rxjs';
 import { DepartmentScopeService } from '../../services/department-scope';
 
 import { DocumentSearchResult, DocumentSearchService } from '../../services/document-search';
@@ -348,6 +349,10 @@ export default class Layouts {
 
   constructor() {
     this.restoreSidebarMode();
+    // Seri Kayıt gibi belge ile formun yan yana durduğu ekranlarda sol menü kendiliğinden küçük moda geçer
+    this.router.events.pipe(filter(e => e instanceof NavigationEnd), takeUntilDestroyed())
+      .subscribe(() => this.applyRouteSidebarMode());
+    this.applyRouteSidebarMode();
     // Yeni oturumda önceki kullanıcının arama listesi kullanılmasın
     this.#documentSearch.clear();
 
@@ -403,12 +408,33 @@ toggleSidebar(): void {
   }
 
   document.body.classList.toggle('sb-mini', this.sidebarCollapsed());
+  // Otomatik küçük moddaki ekranda (Seri Kayıt) elle açıp kapamak kalıcı tercihi değiştirmez
+  if (this.autoMini) return;
   try {
     localStorage.setItem(Layouts.SIDEBAR_MINI_KEY, this.sidebarCollapsed() ? '1' : '0');
   } catch { /* localStorage kapalıysa tercih kaydedilmez */ }
 }
 
 private static readonly SIDEBAR_MINI_KEY = 'sidebar-mini';
+
+/** Girilince sol menünün kendiliğinden küçük moda geçtiği ekranlar (belge ile form yan yana; geniş alan gerekir) */
+private static readonly AUTO_MINI_ROUTES = ['/seri-kayit'];
+/** Şu an otomatik küçük moddayız: ekrandan çıkınca kullanıcının kendi tercihine dönülür */
+private autoMini = false;
+
+private applyRouteSidebarMode(): void {
+  if (Layouts.isMobileViewport()) return;
+  const path = this.router.url.split(/[?#]/)[0];
+  const auto = Layouts.AUTO_MINI_ROUTES.some(r => path === r || path.startsWith(r + '/'));
+  if (auto && !this.autoMini) {
+    this.autoMini = true;
+    this.sidebarCollapsed.set(true);
+    document.body.classList.add('sb-mini');
+  } else if (!auto && this.autoMini) {
+    this.autoMini = false;
+    this.restoreSidebarMode();
+  }
+}
 
 private static isMobileViewport(): boolean {
   return window.matchMedia('(max-width: 768px)').matches;

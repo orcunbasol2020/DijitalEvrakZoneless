@@ -1735,7 +1735,9 @@ h6 {
     margin-right: 0.5rem;
 }
 
-#sidebarToggle:hover {
+/* Menü küçük (yalnız ikon) moddayken düğme hover görünümünde kalır: menünün daraltılmış olduğu belli olsun */
+#sidebarToggle:hover,
+body.sb-mini #sidebarToggle {
     background: linear-gradient(120deg, #0f172a 0%, #0c4a6e 55%, #0369a1 100%);
     border-color: rgba(125, 211, 252, 0.35);
     color: #7dd3fc;
@@ -1760,7 +1762,8 @@ h6 {
     box-shadow: none;
 }
 
-[data-theme="dark"] #sidebarToggle:hover {
+[data-theme="dark"] #sidebarToggle:hover,
+[data-theme="dark"] body.sb-mini #sidebarToggle {
     background: linear-gradient(120deg, #0b1220 0%, #0c3a57 55%, #075985 100%);
     border-color: rgba(125, 211, 252, 0.28);
     color: #7dd3fc;
