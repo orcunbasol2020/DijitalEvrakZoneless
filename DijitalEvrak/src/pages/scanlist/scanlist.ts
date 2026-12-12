@@ -10,8 +10,11 @@ import {
   inject,
   effect,
   untracked,
-  DestroyRef
+  DestroyRef,
+  ElementRef,
+  viewChild
 } from '@angular/core';
+import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { ActivatedRoute, Router } from '@angular/router';
 import GenericModel from '../../../components/generic-model/generic-model';
 import { CommonModule } from '@angular/common';
@@ -30,7 +33,7 @@ import { HttpService } from '../../services/http';
 import { UserRoleService } from '../../services/user-role';
 import { normalizeRoleName } from '../../services/role-service';
 import { UserModel } from '../users/users';
-import { forkJoin, map, of, catchError, switchMap, Observable } from 'rxjs';
+import { forkJoin, map, of, catchError, switchMap, Observable, firstValueFrom } from 'rxjs';
 import { HttpErrorResponse, httpResource } from '@angular/common/http';
 import { UPLOAD_DOCUMENT_ROLES, UploadDocumentModal } from '../../../components/upload-document-modal/upload-document-modal';
 import { DocumentNumberUploadError, DocumentUploadFlow } from '../../services/document-upload-flow';
@@ -47,6 +50,7 @@ import {
   sortProcessTransactions
 } from '../../models/process-step';
 import { ExternalInstitution } from '../../services/external-institution';
+import { isPdfBlob, pdfObjectUrl } from '../../services/pdf-blob';
 
 // İşleme Al yalnızca dosyası olan ve Ön Kayıt / Kayıt Tamamlandı / Eşleştirme durumundaki evrakta yapılır
 const PROCESSABLE_STATUSES: ReadonlySet<number> = new Set([1, 2, 4]);
@@ -123,9 +127,20 @@ const ATTENTION_URGENCIES: ReadonlySet<number> = new Set([
   UrgencyDegreeEnum.Lightning, UrgencyDegreeEnum.Dated, UrgencyDegreeEnum.VeryUrgent, UrgencyDegreeEnum.Urgent
 ]);
 
-const PAGE_SIZE = 20;
+// Sayfa başına evrak sayısı ve sıkı görünüm kullanıcı tercihidir; tarayıcıda hatırlanır
+const PAGE_SIZES = [20, 50, 100] as const;
+const PAGE_SIZE_STORAGE_KEY = 'scanlist.pageSize';
+const COMPACT_STORAGE_KEY = 'scanlist.compact';
 // Seçili kuyruk sekme oturumu boyunca hatırlanır (Evrak Kayıt'tan dönüşte aynı sekme açılır)
 const QUEUE_STORAGE_KEY = 'scanlist.queue';
+
+function readStored(key: string): string | null {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+
+function writeStored(key: string, value: string): void {
+  try { localStorage.setItem(key, value); } catch { /* depolama kapalı olabilir */ }
+}
 
 @Component({
   imports: [
@@ -142,7 +157,11 @@ const QUEUE_STORAGE_KEY = 'scanlist.queue';
   // kuyruk görünümünün stilleri (sq-) yalnızca bu sayfaya aittir.
   styleUrls: ['./scanlist.css', './scanlist-queue.css', '../../../components/incoming-info-modal/incoming-info-modal.css'],
   encapsulation: ViewEncapsulation.None,
-  changeDetection: ChangeDetectionStrategy.OnPush
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '(window:scroll)': 'hideDegreeTip()',
+    '(document:keydown.escape)': 'hideDegreeTip()'
+  }
 })
 export default class Scanlist {
   private assignmentService = inject(DocumentAssignmentService);
@@ -195,6 +214,26 @@ export default class Scanlist {
   readonly publishFilter = signal<PublishView>('all');
   readonly sortBy = signal<SortView>('priority');
   readonly page = signal(1);
+  readonly pageSizes = PAGE_SIZES;
+  readonly pageSize = signal<number>(this.readStoredPageSize());
+  // Sıkı görünüm: satırlar daha alçak, yoğun günlerde bir ekrana daha çok evrak sığar
+  readonly compact = signal(readStored(COMPACT_STORAGE_KEY) === '1');
+
+  private readStoredPageSize(): number {
+    const v = Number(readStored(PAGE_SIZE_STORAGE_KEY));
+    return (PAGE_SIZES as readonly number[]).includes(v) ? v : PAGE_SIZES[0];
+  }
+
+  setPageSize(size: number): void {
+    this.pageSize.set(size);
+    this.page.set(1);
+    writeStored(PAGE_SIZE_STORAGE_KEY, String(size));
+  }
+
+  toggleCompact(): void {
+    this.compact.update(v => !v);
+    writeStored(COMPACT_STORAGE_KEY, this.compact() ? '1' : '0');
+  }
 
   // Personel adıyla eşleşme GUID büyük/küçük harf farkından etkilenmesin
   private readonly myId = computed(() => (this.user()?.id ?? '').toLowerCase());
@@ -210,9 +249,60 @@ export default class Scanlist {
     return this.isMine(item) ? 'mine' : 'others';
   }
 
+  // ---- Otomatik yenileme listeyi elin altından kaydırmasın ----
+  // Fare listenin üzerindeyken ya da odak bir satırdayken gelen otomatik yenileme listeye hemen
+  // yazılmaz, pendingData'da bekler: satırlar yerinde kalır, üstte "yeni evrak" şeridi çıkar.
+  // Fare listeden çıkınca (ya da şeride tıklanınca) bekleyen liste uygulanır. Kuyruk kartlarındaki
+  // sayılar her zaman en güncel listeden hesaplanır.
+  readonly pendingData = signal<ScanListRow[] | null>(null);
+  private listHovered = false;
+  private listFocused = false;
+  private readonly liveData = computed(() => this.pendingData() ?? this.scanListData());
+
+  // Satırı görünür biçimde değiştiren alanlar; bekleyen listede fark var mı diye karşılaştırılır
+  private rowSignature(d: ScanListRow): string {
+    return [d.id, d.status, d.currentAssignmentUserId ?? '', d.documentName ?? '', d.urgencyDegree ?? '',
+      d.securityDegree ?? '', d.documentTypeId ?? '', d.documentDate ?? '', d.externalInstitutionName ?? '',
+      isSentToPublish(d), isPublished(d), isPublishFailed(d)].join('|');
+  }
+
+  /** Bekleyen yenilemenin özeti: kaç yeni evrak geldi; görünür bir fark yoksa null */
+  readonly pendingSummary = computed(() => {
+    const pending = this.pendingData();
+    if (!pending) return null;
+    const current = new Map(this.scanListData().map(d => [d.id, this.rowSignature(d)]));
+    let added = 0;
+    let changed = current.size !== pending.length;
+    for (const d of pending) {
+      const sig = current.get(d.id);
+      if (sig === undefined) added++;
+      else if (sig !== this.rowSignature(d)) changed = true;
+    }
+    return added || changed ? { added } : null;
+  });
+
+  applyPending(): void {
+    const pending = this.pendingData();
+    if (!pending) return;
+    this.scanListData.set(pending);
+    this.pendingData.set(null);
+  }
+
+  onListPointer(inside: boolean): void {
+    this.listHovered = inside;
+    if (!inside && !this.listFocused) this.applyPending();
+  }
+
+  onListFocus(inside: boolean, event?: FocusEvent): void {
+    // Odak liste içinde bir satırdan diğerine geçiyorsa çıkış sayılmaz
+    if (!inside && event?.relatedTarget instanceof Node && (event.currentTarget as HTMLElement).contains(event.relatedTarget)) return;
+    this.listFocused = inside;
+    if (!inside && !this.listHovered) this.applyPending();
+  }
+
   readonly queueCounts = computed(() => {
     const counts: Record<QueueView, number> = { waiting: 0, mine: 0, others: 0, published: 0, all: 0 };
-    for (const d of this.scanListData()) {
+    for (const d of this.liveData()) {
       counts[this.queueOf(d)]++;
       counts.all++;
     }
@@ -223,7 +313,7 @@ export default class Scanlist {
   // kuyruk kartında küçük bir sinyal olarak gösterilir.
   readonly queueUrgentCounts = computed(() => {
     const counts: Record<QueueView, number> = { waiting: 0, mine: 0, others: 0, published: 0, all: 0 };
-    for (const d of this.scanListData()) {
+    for (const d of this.liveData()) {
       if (d.urgencyDegree == null || !ATTENTION_URGENCIES.has(d.urgencyDegree)) continue;
       const q = this.queueOf(d);
       // Yayına gönderilmiş evrak artık kayıt işi beklemez; sinyal yalnızca açık kuyruklarda
@@ -296,17 +386,17 @@ export default class Scanlist {
     || (this.showPersonFilter() && !!this.personFilter()) || this.fileFilter() !== 'all'
     || this.ocrReadyOnly() || this.todayOnly() || (this.activeQueue() === 'published' && this.publishFilter() !== 'all'));
 
-  readonly pageCount = computed(() => Math.max(1, Math.ceil(this.filteredRows().length / PAGE_SIZE)));
+  readonly pageCount = computed(() => Math.max(1, Math.ceil(this.filteredRows().length / this.pageSize())));
   readonly currentPage = computed(() => Math.min(this.page(), this.pageCount()));
   readonly pagedRows = computed(() => {
-    const start = (this.currentPage() - 1) * PAGE_SIZE;
-    return this.filteredRows().slice(start, start + PAGE_SIZE);
+    const start = (this.currentPage() - 1) * this.pageSize();
+    return this.filteredRows().slice(start, start + this.pageSize());
   });
   readonly rangeLabel = computed(() => {
     const total = this.filteredRows().length;
     if (!total) return '0';
-    const start = (this.currentPage() - 1) * PAGE_SIZE + 1;
-    return `${start}–${Math.min(start + PAGE_SIZE - 1, total)} / ${total}`;
+    const start = (this.currentPage() - 1) * this.pageSize() + 1;
+    return `${start}–${Math.min(start + this.pageSize() - 1, total)} / ${total}`;
   });
 
   // OCR zorunlu değildir; OCR hataları listeyi kalabalıklaştırmaz, ayrı bir pencerede
@@ -322,11 +412,12 @@ export default class Scanlist {
       case 'newest': return sorted.sort((a, b) => time(b) - time(a));
       case 'oldest': return sorted.sort((a, b) => time(a) - time(b));
       case 'number': return sorted.sort((a, b) => (a.qrCode ?? '').localeCompare(b.qrCode ?? '', 'tr', { numeric: true }));
+      // Aynı ivedilik ve gizlilikte önce gelen önce: eski evrak yenilerin altında kalmasın
       default:
         return sorted.sort((a, b) =>
           this.urgencyRank(a) - this.urgencyRank(b)
           || (b.securityDegree ?? 0) - (a.securityDegree ?? 0)
-          || time(b) - time(a));
+          || time(a) - time(b));
     }
   }
 
@@ -469,7 +560,9 @@ export default class Scanlist {
     // Nereden (dış kurum) adı satırda ve aramada kullanıldığından listeler baştan çekilir
     this.loadLookupsOnce();
 
-    const refreshTimer = setInterval(() => this.loadDocuments(true), this.autoRefreshMs);
+    const refreshTimer = setInterval(() => {
+      this.loadDocuments(true, true);
+    }, this.autoRefreshMs);
     inject(DestroyRef).onDestroy(() => {
       clearInterval(refreshTimer);
       clearTimeout(this.refreshEndTimer);
@@ -517,7 +610,8 @@ export default class Scanlist {
     this.refreshEndTimer = setTimeout(() => this.refreshingActive.set(false), remaining);
   }
 
-  loadDocuments(silent = false): void {
+  /** fromTimer: otomatik yenileme; kullanıcı listeyle meşgulse sonuç bekletilir (pendingData) */
+  loadDocuments(silent = false, fromTimer = false): void {
     if (silent && (this.refreshing || this.loading())) return;
     this.refreshing = true;
     const startedAt = Date.now();
@@ -531,7 +625,13 @@ export default class Scanlist {
       switchMap(f => this.incomingDocumentService.getAllIncomingDocuments(f?.departmentId, f?.includeSubDepartments ?? false))
     ).subscribe({
       next: (docs) => {
-        this.scanListData.set((docs ?? []).filter(d => !d.isDeleted));
+        const rows = (docs ?? []).filter(d => !d.isDeleted);
+        if (fromTimer && (this.listHovered || this.listFocused) && this.scanListData().length) {
+          this.pendingData.set(rows);
+        } else {
+          this.scanListData.set(rows);
+          this.pendingData.set(null);
+        }
         this.loading.set(false);
         this.loadFailed.set(false);
         this.endRefresh(startedAt);
@@ -675,6 +775,99 @@ export default class Scanlist {
   goToZimmet(id: string) {
     this.incomingDocumentService.setZimmetIncomingDocument(id);
     this.router.navigate(['/zimmet']);
+  }
+
+  // ---- Önizle: taranmış / yüklenmiş belgenin PDF'i pencerede ----
+  // Evrak Listesi'ndeki Görüntüle ile aynı: PDF yetkili istekle blob olarak indirilir, gerçekten PDF
+  // değilse görüntüleyici açılmaz. Dosyası olmayan evrakta düğme pasiftir.
+  /** url: gösterilen PDF; error: neden gösterilemediği; ikisi de boşken yükleniyor */
+  readonly pdfPreview = signal<{ item: ScanListRow; url: SafeResourceUrl | null; error?: string } | null>(null);
+  /** showModal() ile üst katmanda açılır; sol menü ve sayfa katmanları üstüne binemez */
+  readonly pdfDialog = viewChild<ElementRef<HTMLDialogElement>>('pdfDialog');
+  readonly #sanitizer = inject(DomSanitizer);
+  #pdfObjectUrl: string | null = null;
+  // Sayfadan çıkılınca açık PDF'in belleği bırakılır
+  readonly #pdfCleanup = inject(DestroyRef).onDestroy(() => { if (this.#pdfObjectUrl) URL.revokeObjectURL(this.#pdfObjectUrl); });
+
+  async openPdf(item: ScanListRow): Promise<void> {
+    if (!item.documentName) return;
+    // Pencere açıkken (önceki/sonraki) kapatılıp yeniden açılmaz; yalnızca belge değişir
+    this.#releasePdfUrl();
+    this.pdfPreview.set({ item, url: null });
+    const dialog = this.pdfDialog()?.nativeElement;
+    if (dialog && !dialog.open) dialog.showModal();
+
+    let status = 0;
+    try {
+      const res = await firstValueFrom(this.incomingDocumentService.getPdfFile(item.documentName));
+      status = res.status;
+      if (res.body && await isPdfBlob(res.body)) {
+        // Bu arada pencere kapandıysa ya da başka evrak açıldıysa sonuç yazılmaz
+        if (this.pdfPreview()?.item !== item) return;
+        this.#pdfObjectUrl = pdfObjectUrl(res.body);
+        this.pdfPreview.set({ item, url: this.#sanitizer.bypassSecurityTrustResourceUrl(this.#pdfObjectUrl + '#zoom=100') });
+        return;
+      }
+    } catch (err: any) {
+      status = err?.status ?? 0;
+    }
+    if (this.pdfPreview()?.item !== item) return;
+    this.pdfPreview.set({
+      item, url: null,
+      error: status === 404 ? 'Evrakın dosyası sunucuda bulunamadı.'
+        : status === 401 ? 'Oturum süresi dolmuş olabilir, sayfayı yenileyin.'
+        : `Belge açılamadı${status ? ' (' + status + ')' : ''}.`
+    });
+  }
+
+  #releasePdfUrl(): void {
+    if (this.#pdfObjectUrl) {
+      URL.revokeObjectURL(this.#pdfObjectUrl);
+      this.#pdfObjectUrl = null;
+    }
+  }
+
+  // Önceki / sonraki: listede (süzgeç ve sıralamayla, tüm sayfalar) dosyası olan evraklar arasında gezinir
+  readonly pdfNav = computed(() => {
+    const id = this.pdfPreview()?.item.id;
+    if (!id) return null;
+    const list = this.filteredRows().filter(d => !!d.documentName);
+    const i = list.findIndex(d => d.id === id);
+    if (i < 0) return null;
+    return { position: i + 1, total: list.length, prev: list[i - 1] ?? null, next: list[i + 1] ?? null };
+  });
+
+  pdfStep(dir: -1 | 1): void {
+    const nav = this.pdfNav();
+    const target = dir < 0 ? nav?.prev : nav?.next;
+    if (target) this.openPdf(target);
+  }
+
+  /** Pencerede ← → ile önceki / sonraki belge (odak PDF görüntüleyicideyken tuşlar ona gider) */
+  onPdfKeydown(event: KeyboardEvent): void {
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      event.preventDefault();
+      this.pdfStep(event.key === 'ArrowLeft' ? -1 : 1);
+    }
+  }
+
+  closePdf(): void {
+    this.#releasePdfUrl();
+    this.pdfPreview.set(null);
+    const dialog = this.pdfDialog()?.nativeElement;
+    if (dialog?.open) dialog.close();
+  }
+
+  /** Pencere içeriği dialog'u tamamen doldurur; dialog'un kendisine düşen tıklama arka plana yapılmıştır */
+  onPdfDialogClick(event: MouseEvent): void {
+    if (event.target === this.pdfDialog()?.nativeElement) this.closePdf();
+  }
+
+  /** Pencereden satırın ana eylemine (İşleme Al, Devam Et, Detay...) geçiş */
+  runPrimaryFromPdf(): void {
+    const item = this.pdfPreview()?.item;
+    this.closePdf();
+    if (item) this.runPrimary(item);
   }
 
   // ---- Evrak Bilgileri'nin Süreçler sekmesi ----
@@ -969,8 +1162,119 @@ export default class Scanlist {
         if (isSentToPublish(item)) { this.openDetailWithoutAssignment(item.id); break; }
         this.goToDetail(item.id);
         break;
+      case 'take': this.#takeIfFree(item); break;
       default: this.goToDetail(item.id);
     }
+  }
+
+  // ---- İşleme Al / Sıradakini Al ----
+  // Liste 30 sn'de bir yenilendiğinden satır eski olabilir: işleme almadan önce evrak GetById ile
+  // tazelenir; bu arada başka personele geçtiyse işleme alınmaz, uyarılır ve liste yenilenir.
+  // Tazelenemezse (ağ hatası) eski davranışla devam edilir.
+  readonly takeBusy = signal(false);
+
+  #takeIfFree(item: ScanListRow): void {
+    const id = item.id;
+    if (!id || this.takeBusy()) return;
+    this.takeBusy.set(true);
+    this.incomingDocumentService.getIncomingDocumentByDocumentId(id).pipe(catchError(() => of(null))).subscribe(fresh => {
+      this.takeBusy.set(false);
+      const owner = (fresh?.currentAssignmentUserId ?? '').toLowerCase();
+      if (fresh && ((owner && owner !== this.myId()) || isSentToPublish(fresh))) {
+        const no = item.qrCode ? `"${item.qrCode}" numaralı evrak` : 'Evrak';
+        this.#toast.showToast('Evrak artık boşta değil', `${no} az önce başka bir personel tarafından işleme alındı.`, 'warning');
+        this.loadDocuments(true);
+        return;
+      }
+      this.goToDetail(id);
+    });
+  }
+
+  // Kayıt Bekleyen kuyruğunda, süzgeçlere uyan ve işleme alınabilen en öncelikli evrak
+  // (seçili sıralamadan bağımsız olarak önceliğe göre: ivedilik, gizlilik, önce gelen)
+  readonly nextTakeRow = computed(() => {
+    if (this.activeQueue() !== 'waiting') return null;
+    const rows = this.filteredRows().filter(d => this.primaryAction(d).kind === 'take');
+    return this.sortRows(rows, 'priority')[0] ?? null;
+  });
+
+  takeNext(): void {
+    const row = this.nextTakeRow();
+    if (row) this.#takeIfFree(row);
+  }
+
+  // ---- İvedilik / gizlilik bilgi kartı ----
+  // Dijitalleştirme Takip'teki süreç kartıyla aynı yaklaşım: rozetin üzerine gelince sabit konumlu tek kart
+  // açılır (liste kaydırılabilir alanda kesilmesin diye). Kartta derecenin adı ve tüm derecelerin sıralı
+  // listesi bulunur, evrakın derecesi vurgulanır; acil ivedilikte listede öne alındığı belirtilir.
+  readonly degreeTip = signal<{ x: number; y: number; below: boolean; kind: 'urgency' | 'security'; value: number } | null>(null);
+
+  showDegreeTip(event: Event, kind: 'urgency' | 'security', value: number): void {
+    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+    // Kart rozetin üstünde açılır; üstte yer yoksa (kart ~230px) altında
+    const below = rect.top < 250;
+    this.degreeTip.set({ x: rect.left + rect.width / 2, y: below ? rect.bottom + 10 : rect.top - 10, below, kind, value });
+  }
+
+  hideDegreeTip(): void {
+    if (this.degreeTip()) this.degreeTip.set(null);
+  }
+
+  readonly degreeTipView = computed(() => {
+    const tip = this.degreeTip();
+    if (!tip) return null;
+    if (tip.kind === 'urgency') {
+      const attention = ATTENTION_URGENCIES.has(tip.value);
+      return {
+        ...tip,
+        label: 'İvedilik',
+        title: this.urgencyDegreeMap[tip.value] ?? '-',
+        chip: attention ? 'Acil' : null,
+        note: attention ? 'Önceliğe göre sıralamada öne alınır; satırda renkli şeritle işaretlenir.' : null,
+        // Dikkat sırasıyla: Yıldırım, Günlüdür, Çok Acele, Acele, İvedi Süreli, Normal
+        scale: this.urgencyOptions.map(o => ({
+          value: o.value, label: o.label, current: o.value === tip.value,
+          tier: this.urgencyDegreeBadgeClassMap[o.value] || 'degree-tier-1',
+          initial: this.urgencyDegreeInitialMap[o.value] || '-', icon: null as string | null
+        }))
+      };
+    }
+    return {
+      ...tip,
+      label: 'Gizlilik',
+      title: this.securityDegreeMap[tip.value] ?? '-',
+      chip: null,
+      note: null,
+      // Yüksekten düşüğe: Kripto ... Tasnif Dışı
+      scale: this.securityOptions.map(o => ({
+        value: o.value, label: o.label, current: o.value === tip.value,
+        tier: this.securityDegreeBadgeClassMap[o.value] || 'degree-tier-1',
+        initial: '', icon: this.securityDegreeIconMap[o.value] || 'help'
+      }))
+    };
+  });
+
+  // ---- Satır klavye kısayolları ----
+  // ↑ ↓ satırlar arasında gezinir, Enter evrak bilgileri, Boşluk önizleme, İ satırın ana eylemi
+  // (İşleme Al, Devam Et, Detay...). Yalnızca odak satırın kendisindeyken çalışır.
+  onRowKey(event: KeyboardEvent, item: ScanListRow): void {
+    if (event.target !== event.currentTarget || event.altKey || event.ctrlKey || event.metaKey) return;
+    const row = event.currentTarget as HTMLElement;
+    const key = event.key;
+    if (key === 'Enter') {
+      this.openInfo(item);
+    } else if (key === ' ') {
+      if (item.documentName) this.openPdf(item);
+    } else if (key === 'ArrowDown' || key === 'ArrowUp') {
+      const rows = Array.from(row.parentElement?.querySelectorAll<HTMLElement>(':scope > .sq-row.is-clickable') ?? []);
+      rows[rows.indexOf(row) + (key === 'ArrowDown' ? 1 : -1)]?.focus();
+    } else if (key.toLocaleLowerCase('tr') === 'i') {
+      if (this.primaryAction(item).kind === 'info') return;
+      this.runPrimary(item);
+    } else {
+      return;
+    }
+    event.preventDefault();
   }
 
   // Popup içeriği: başlıkta evrak no + konu ve durum çipleri, altında sınıflandırma
@@ -1139,35 +1443,83 @@ export default class Scanlist {
     return this.isEditableStage(d) ? 'Evrak zaten ön kayıt durumunda' : this.stageBlockReason(d, 'ön kayda döndürülemez');
   }
 
+  // Onay penceresi (Ön Kayda Döndür ve Sil ortak): evrak kartı ve ne olacağı maddeler halinde. İstek
+  // sürerken pencere açık kalır (düğmede bekleme), hata pencerede gösterilir; başarıda pencere kapanır.
+  readonly rowConfirm = signal<{ kind: 'revert' | 'delete'; item: ScanListRow; saving: boolean; error?: string } | null>(null);
+  readonly rowConfirmDialog = viewChild<ElementRef<HTMLDialogElement>>('rowConfirmDialog');
+
   confirmRevert(item: ScanListRow): void {
-    const id = item.id;
-    if (!id || !this.canRevert(item) || this.rowActionId()) return;
-    const no = item.qrCode ? `"${item.qrCode}" numaralı evrak` : 'Bu evrak';
-    this.#toast.showSwal(
-      'Ön Kayda Döndür',
-      `${no} ön kayda döndürülsün mü? Evrak silinmez; girilen kayıt bilgileri, alıcılar ve ekler temizlenir, `
-        + 'taranmış belge havuza döner ve zimmet ön kaydı yapana geçer.',
-      'Ön Kayda Döndür',
-      () => {
-        this.rowActionId.set(id);
-        this.incomingDocumentService.revertToPreRegistration(id).subscribe({
-          next: res => {
-            this.rowActionId.set(null);
-            this.#toast.showToast('Ön kayda döndürüldü', res?.message || 'Evrak ön kayda döndürüldü.', 'success');
-            this.loadDocuments(true);
-          },
-          error: (err: HttpErrorResponse) => {
-            this.rowActionId.set(null);
-            const fallback = err?.status === 404 || err?.status === 405
-              ? 'Sunucuda ön kayda döndürme özelliği henüz yok.'
-              : err?.status === 401 || err?.status === 403
-                ? 'Evrakı ön kayda döndürme yetkiniz yok.'
-                : 'Evrak ön kayda döndürülemedi.';
-            this.#toast.showToast('Döndürülemedi', incomingErrorMessage(err, fallback), 'error');
-          }
-        });
+    if (!item.id || !this.canRevert(item) || this.rowActionId()) return;
+    this.#openRowConfirm('revert', item);
+  }
+
+  confirmDelete(item: ScanListRow): void {
+    if (!item.id || !this.canDelete(item) || this.rowActionId()) return;
+    this.#openRowConfirm('delete', item);
+  }
+
+  #openRowConfirm(kind: 'revert' | 'delete', item: ScanListRow): void {
+    this.rowConfirm.set({ kind, item, saving: false });
+    this.rowConfirmDialog()?.nativeElement.showModal();
+  }
+
+  closeRowConfirm(): void {
+    if (this.rowConfirm()?.saving) return;
+    const dialog = this.rowConfirmDialog()?.nativeElement;
+    if (dialog?.open) dialog.close();
+    this.rowConfirm.set(null);
+  }
+
+  /** Esc ile kapanma istek sürerken engellenir */
+  onRowConfirmCancel(event: Event): void {
+    if (this.rowConfirm()?.saving) event.preventDefault();
+  }
+
+  /** Arka plana tıklamak kapatır (dialog'un kendisine düşen tıklama) */
+  onRowConfirmBackdrop(event: MouseEvent): void {
+    if (event.target === this.rowConfirmDialog()?.nativeElement) this.closeRowConfirm();
+  }
+
+  applyRowConfirm(): void {
+    const state = this.rowConfirm();
+    const id = state?.item.id;
+    if (!state || !id || state.saving) return;
+    const isDelete = state.kind === 'delete';
+    this.rowConfirm.set({ ...state, saving: true, error: undefined });
+    this.rowActionId.set(id);
+    const request$ = isDelete
+      ? this.incomingDocumentService.deleteUnpublished(id)
+      : this.incomingDocumentService.revertToPreRegistration(id);
+    request$.subscribe({
+      next: res => {
+        this.rowActionId.set(null);
+        this.rowConfirm.set(null);
+        const dialog = this.rowConfirmDialog()?.nativeElement;
+        if (dialog?.open) dialog.close();
+        if (isDelete) {
+          // Liste yenilenene kadar satır hemen kalkar
+          this.scanListData.update(list => list.filter(d => d.id !== id));
+          this.#toast.showToast('Silindi', res?.message || 'Evrak silindi.', 'success');
+        } else {
+          this.#toast.showToast('Ön kayda döndürüldü', res?.message || 'Evrak ön kayda döndürüldü.', 'success');
+        }
+        this.loadDocuments(true);
+      },
+      error: (err: HttpErrorResponse) => {
+        this.rowActionId.set(null);
+        const fallback = err?.status === 404 || err?.status === 405
+          ? (isDelete ? 'Sunucuda evrak silme özelliği henüz yok.' : 'Sunucuda ön kayda döndürme özelliği henüz yok.')
+          : err?.status === 401 || err?.status === 403
+            ? (isDelete ? 'Evrak silme yetkiniz yok.' : 'Evrakı ön kayda döndürme yetkiniz yok.')
+            : (isDelete ? 'Evrak silinemedi.' : 'Evrak ön kayda döndürülemedi.');
+        this.rowConfirm.set({ ...state, saving: false, error: incomingErrorMessage(err, fallback) });
       }
-    );
+    });
+  }
+
+  /** Penceredeki durum çipi: evrakın şu anki akış durumu */
+  statusLabel(d: ScanListRow): string {
+    return DOCUMENT_STATUS_LABELS[d.status] ?? '-';
   }
 
   canDelete(d: ScanListRow): boolean {
@@ -1176,32 +1528,5 @@ export default class Scanlist {
 
   deleteTitle(d: ScanListRow): string {
     return this.canDelete(d) ? 'Evrakı Sil' : this.stageBlockReason(d, 'silinemez');
-  }
-
-  confirmDelete(item: ScanListRow): void {
-    const id = item.id;
-    if (!id || !this.canDelete(item) || this.rowActionId()) return;
-    const no = item.qrCode ? `"${item.qrCode}" numaralı evrak` : 'Bu evrak';
-    this.#toast.showSwal('Evrakı Sil', `${no} silinsin mi? Bu işlem geri alınamaz.`, 'Sil', () => {
-      this.rowActionId.set(id);
-      this.incomingDocumentService.deleteUnpublished(id).subscribe({
-        next: res => {
-          this.rowActionId.set(null);
-          // Liste yenilenene kadar satır hemen kalkar
-          this.scanListData.update(list => list.filter(d => d.id !== id));
-          this.#toast.showToast('Silindi', res?.message || 'Evrak silindi.', 'success');
-          this.loadDocuments(true);
-        },
-        error: (err: HttpErrorResponse) => {
-          this.rowActionId.set(null);
-          const fallback = err?.status === 404 || err?.status === 405
-            ? 'Sunucuda evrak silme özelliği henüz yok.'
-            : err?.status === 401 || err?.status === 403
-              ? 'Evrak silme yetkiniz yok.'
-              : 'Evrak silinemedi.';
-          this.#toast.showToast('Silinemedi', incomingErrorMessage(err, fallback), 'error');
-        }
-      });
-    });
   }
 }

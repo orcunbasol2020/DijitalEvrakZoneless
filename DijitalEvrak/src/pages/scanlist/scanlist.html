@@ -118,6 +118,19 @@
           [disabled]="!filteredRows().length" (click)="exportCsv()">
           <span class="material-symbols-outlined">download</span>
         </button>
+        <!-- Sıradakini Al: Kayıt Bekleyen'de süzgeçlere uyan en öncelikli evrakı tek tıkla işleme alır -->
+        @if (nextTakeRow(); as next) {
+          <button type="button" class="sq-tool sq-tool-next" [disabled]="takeBusy()"
+            [title]="'Sıradaki evrakı işleme al: ' + (next.qrCode || 'Evrak') + ' (önceliğe göre, önce gelen önce)'"
+            (click)="takeNext()">
+            @if (takeBusy()) {
+              <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+            } @else {
+              <span class="material-symbols-outlined">skip_next</span>
+            }
+            Sıradakini Al
+          </button>
+        }
         @if (canUploadDocument()) {
           @if (scanPullVisible) {
             <button type="button" class="sq-tool" title="Evrak numarasıyla taranmış belgeyi bulup evraka bağla"
@@ -152,11 +165,27 @@
       </div>
     }
 
+    <!-- Otomatik yenileme, fare listedeyken satırları kaydırmaz: güncel liste bekletilir, buradan uygulanır -->
+    @if (pendingSummary(); as ps) {
+      <button type="button" class="sq-pending" (click)="applyPending()">
+        <span class="material-symbols-outlined">{{ ps.added ? 'mark_email_unread' : 'sync' }}</span>
+        @if (ps.added) {
+          <span><strong>{{ ps.added }} yeni evrak</strong> geldi</span>
+        } @else {
+          <span>Listede değişiklik var</span>
+        }
+        <span class="sq-pending-cta">Listeyi güncelle</span>
+      </button>
+    }
+
     <!-- Liste -->
     <!-- Yayın etiketi sütunu yalnızca yayınlanan evrak içerebilen kuyruklarda açılır -->
-    <div class="sq-list" [class.is-busy]="loading() && scanListData().length" [class.extra-1]="canUploadDocument() && !canDeleteDocuments()"
+    <div class="sq-list is-table" [class.is-busy]="loading() && scanListData().length" [class.extra-1]="canUploadDocument() && !canDeleteDocuments()"
       [class.extra-2]="canUploadDocument() && canDeleteDocuments()"
-      [class.has-publish]="activeQueue() === 'published' || activeQueue() === 'all'">
+      [class.has-publish]="activeQueue() === 'published' || activeQueue() === 'all'"
+      [class.is-compact]="compact()"
+      (pointerenter)="onListPointer(true)" (pointerleave)="onListPointer(false)"
+      (focusin)="onListFocus(true)" (focusout)="onListFocus(false, $event)">
       @if (loading() && !scanListData().length) {
         @for (s of [1, 2, 3, 4, 5]; track s) {
           <div class="sq-row is-skeleton"><span></span><span></span><span></span></div>
@@ -182,6 +211,16 @@
           }
         </div>
       } @else {
+        <!-- Sütun başlıkları: satırla aynı ızgara, aynı hücre sırası -->
+        <div class="sq-row sq-colhead" aria-hidden="true">
+          <span>Evrak No · Nereden</span>
+          <span class="sq-type-cell">Tür</span>
+          <span class="sq-colhead-center" title="İvedilik">İv.</span>
+          <span class="sq-colhead-center" title="Gizlilik">Giz.</span>
+          <span class="sq-date">Belge Tarihi</span>
+          <span class="sq-publish">Yayın</span>
+          <span class="sq-colhead-actions">İşlemler</span>
+        </div>
         @for (item of pagedRows(); track item.id) {
           <ng-container *ngTemplateOutlet="docRow; context: { $implicit: item }" />
         }
@@ -199,7 +238,23 @@
           <strong>{{ filteredRows().length }}</strong> evrak
         }
       </span>
+      <!-- Klavye kısayolları: odak bir satırdayken -->
+      <span class="sq-keys" title="Odak bir satırdayken">
+        <kbd>↑</kbd><kbd>↓</kbd> gezin · <kbd>Boşluk</kbd> önizle · <kbd>Enter</kbd> bilgiler · <kbd>İ</kbd> işleme al
+      </span>
       <div class="sq-pager-tools">
+        <button type="button" class="sq-density" [class.is-on]="compact()" [attr.aria-pressed]="compact()"
+          [title]="compact() ? 'Normal görünüme dön' : 'Sıkı görünüm: bir ekrana daha çok evrak'" (click)="toggleCompact()">
+          <span class="material-symbols-outlined">{{ compact() ? 'density_medium' : 'density_small' }}</span>
+        </button>
+        <label class="sq-sort">
+          <span>Sayfada</span>
+          <select [ngModel]="pageSize()" (ngModelChange)="setPageSize($event)" aria-label="Sayfa başına evrak">
+            @for (n of pageSizes; track n) {
+              <option [ngValue]="n">{{ n }}</option>
+            }
+          </select>
+        </label>
         @if (pageCount() > 1) {
           <div class="sq-pager-btns">
             <button type="button" title="Önceki sayfa" [disabled]="currentPage() === 1" (click)="goToPage(currentPage() - 1)">
@@ -223,6 +278,42 @@
       </div>
     </div>
   </section>
+
+  <!-- İvedilik / gizlilik bilgi kartı: sabit konumlu tek kart (Dijitalleştirme Takip'teki süreç kartı gibi);
+       derecenin adı ve tüm derecelerin sıralı listesi, evrakın derecesi vurgulu -->
+  @if (degreeTipView(); as t) {
+    <div class="sq-tip" [class.is-below]="t.below" [style.left.px]="t.x" [style.top.px]="t.y" role="tooltip">
+      <div class="sq-tip-head">
+        <span class="sq-tip-text">
+          <span class="sq-tip-label">{{ t.label }}</span>
+          <span class="sq-tip-title">{{ t.title }}</span>
+        </span>
+        @if (t.chip) {
+          <span class="sq-tip-chip"><span class="material-symbols-outlined">bolt</span>{{ t.chip }}</span>
+        }
+      </div>
+      <ol class="sq-tip-scale">
+        @for (s of t.scale; track s.value) {
+          <li [class.is-current]="s.current">
+            <span class="degree-badge-circle sq-tip-badge {{ t.kind === 'urgency' ? 'urgency-badge' : 'security-badge' }} {{ s.tier }}">
+              @if (s.icon) {
+                <span class="material-symbols-outlined">{{ s.icon }}</span>
+              } @else {
+                {{ s.initial }}
+              }
+            </span>
+            <span class="sq-tip-step">{{ s.label }}</span>
+            @if (s.current) {
+              <span class="material-symbols-outlined sq-tip-check">check</span>
+            }
+          </li>
+        }
+      </ol>
+      @if (t.note) {
+        <div class="sq-tip-note">{{ t.note }}</div>
+      }
+    </div>
+  }
 </div>
 
 <!-- Evrak satırı: ana liste ve OCR Hataları penceresi aynı satırı kullanır -->
@@ -230,39 +321,64 @@
   @let act = primaryAction(item);
   @let mine = isMine(item);
   @let from = institutionName(item);
-  <!-- Satıra tıklayınca (ya da odaklıyken Enter) Evrak Bilgileri açılır; sağdaki düğmeler satırı tetiklemez -->
+  <!-- Satıra tıklayınca (ya da odaklıyken Enter) Evrak Bilgileri açılır; sağdaki düğmeler satırı tetiklemez.
+       Odaklıyken kısayollar: ↑ ↓ gezinme, Boşluk önizleme, İ ana eylem -->
   <article class="sq-row is-clickable" [class.is-attention]="isAttention(item)" [class.is-mine]="mine"
     [attr.data-tier]="urgencyDegreeBadgeClassMap[item.urgencyDegree] || 'degree-tier-1'"
     tabindex="0" [attr.aria-label]="(item.qrCode || 'Evrak') + ' evrak bilgilerini aç'"
-    (click)="openInfo(item)" (keydown.enter)="$event.target === $event.currentTarget && openInfo(item)">
-    <!-- Sol: üstte evrak no + tür, altta tek satır künye (kurum · belge tarihi) -->
+    (click)="openInfo(item)" (keydown)="onRowKey($event, item)">
+    <!-- Sol: üstte evrak no, altta gönderen kurum; başka personeldeki evrakta kimde olduğu -->
     <div class="sq-main">
       <div class="sq-head">
         <span class="sq-no">{{ item.qrCode || '-' }}</span>
-        @if (item.documentTypeId && documentTypeLabels[item.documentTypeId]) {
-          <span class="sq-type">{{ documentTypeLabels[item.documentTypeId] }}</span>
-        }
       </div>
       <div class="sq-sub">
         <span class="sq-from" [class.is-empty]="!from" [title]="from ? 'Nereden: ' + from : 'Gönderen kurum girilmemiş'">{{ from || 'Kurum belirtilmemiş' }}</span>
-        @if (item.documentDate) {
-          <span title="Belge tarihi">{{ item.documentDate | date:'dd.MM.yyyy' }}</span>
+        @if (queueOf(item) === 'others' && item.currentAssignmentUser) {
+          <span class="sq-owner" [title]="'Evrak şu an ' + item.currentAssignmentUser + ' üzerinde'">Kimde: <strong>{{ item.currentAssignmentUser }}</strong></span>
         }
       </div>
     </div>
 
-    <!-- 2. ve 3. sütun: ivedilik ve gizlilik rozetleri -->
+    <!-- Evrak türü, ivedilik, gizlilik ve belge tarihi: ayrı, sabit genişlikli sütunlar ki satırlar arasında hizalı dursun -->
+    @let typeLabel = item.documentTypeId ? documentTypeLabels[item.documentTypeId] : '';
+    <div class="sq-type-cell">
+      @if (typeLabel) {
+        <span class="sq-type" [title]="'Evrak türü: ' + typeLabel">{{ typeLabel }}</span>
+      } @else {
+        <span class="sq-none" title="Evrak türü girilmemiş">–</span>
+      }
+    </div>
+
+    <!-- İvedilik ve gizlilik rozetleri; üzerine gelince bilgi kartı (showDegreeTip). Girilmemişse boş rozet
+         yerine tür ve tarihteki gibi soluk çizgi -->
     <div class="sq-degree">
-      <span class="degree-badge-circle urgency-badge {{ urgencyDegreeBadgeClassMap[item.urgencyDegree] || 'degree-tier-1' }}"
-        [title]="'İvedilik: ' + (urgencyDegreeMap[item.urgencyDegree] || '-')">
-        {{ urgencyDegreeInitialMap[item.urgencyDegree] || '-' }}
-      </span>
+      @if (urgencyDegreeMap[item.urgencyDegree]) {
+        <span class="degree-badge-circle urgency-badge {{ urgencyDegreeBadgeClassMap[item.urgencyDegree] || 'degree-tier-1' }}"
+          [attr.aria-label]="'İvedilik: ' + urgencyDegreeMap[item.urgencyDegree]"
+          (mouseenter)="showDegreeTip($event, 'urgency', item.urgencyDegree)" (mouseleave)="hideDegreeTip()">
+          {{ urgencyDegreeInitialMap[item.urgencyDegree] || '-' }}
+        </span>
+      } @else {
+        <span class="sq-none" title="İvedilik girilmemiş">–</span>
+      }
     </div>
     <div class="sq-degree">
-      <span class="degree-badge-circle security-badge {{ securityDegreeBadgeClassMap[item.securityDegree] || 'degree-tier-1' }}"
-        [title]="'Gizlilik: ' + (securityDegreeMap[item.securityDegree] || '-')">
-        <span class="material-symbols-outlined">{{ securityDegreeIconMap[item.securityDegree] || 'help' }}</span>
-      </span>
+      @if (securityDegreeMap[item.securityDegree]) {
+        <span class="degree-badge-circle security-badge {{ securityDegreeBadgeClassMap[item.securityDegree] || 'degree-tier-1' }}"
+          [attr.aria-label]="'Gizlilik: ' + securityDegreeMap[item.securityDegree]"
+          (mouseenter)="showDegreeTip($event, 'security', item.securityDegree)" (mouseleave)="hideDegreeTip()">
+          <span class="material-symbols-outlined">{{ securityDegreeIconMap[item.securityDegree] || 'help' }}</span>
+        </span>
+      } @else {
+        <span class="sq-none" title="Gizlilik girilmemiş">–</span>
+      }
+    </div>
+
+    <!-- Belge tarihi: gizlilik rozetinin sağında -->
+    <div class="sq-date" [class.is-empty]="!item.documentDate"
+      [title]="item.documentDate ? 'Belge tarihi' : 'Belge tarihi girilmemiş'">
+      {{ item.documentDate ? (item.documentDate | date:'dd.MM.yyyy') : '–' }}
     </div>
 
     <!-- Yayın etiketi: düğmelerin solunda, sabit genişlikli yuvada -->
@@ -282,6 +398,12 @@
     <div class="sq-actions" (click)="$event.stopPropagation()" (keydown.enter)="$event.stopPropagation()">
       <!-- Süreçler ve Zimmet Geçmişi satıra tıklayınca açılan Evrak Bilgileri'nde sekme -->
       <div class="sq-iconbar">
+        <!-- Önizle dosyası olmayan evrakta da pasif durur ki ikon çubuğu her satırda aynı genişlikte kalsın -->
+        <button type="button" [disabled]="!item.documentName"
+          [title]="item.documentName ? 'Taranmış belgeyi önizle' : 'Belge dosyası henüz yüklenmedi'"
+          (click)="openPdf(item)">
+          <span class="material-symbols-outlined">visibility</span>
+        </button>
         <button type="button" title="Zimmetleme" (click)="goToZimmet(item.id)">
           <span class="material-symbols-outlined">article_person</span>
         </button>
@@ -306,6 +428,9 @@
           <span class="material-symbols-outlined">{{ act.icon }}</span>
           <span>{{ act.label }}</span>
         </button>
+      } @else {
+        <!-- Düğmesiz satırda boş yuva: ikon çubukları sağa yaslı listede hizalı kalsın -->
+        <span class="sq-primary-slot" aria-hidden="true"></span>
       }
     </div>
 
@@ -664,6 +789,148 @@
     </div>
   </div>
 }
+
+<!-- Önizle: evrakın PDF'i. showModal() ile tarayıcının üst katmanında açılır; Esc ve arka plana
+     tıklama kapatır. Satırın ana eylemine (İşleme Al, Devam Et, Detay...) buradan geçilebilir. -->
+<dialog #pdfDialog class="sq-pdf-dialog" aria-labelledby="sq-pdf-title"
+  (close)="closePdf()" (click)="onPdfDialogClick($event)" (keydown)="onPdfKeydown($event)">
+  @if (pdfPreview(); as pv) {
+    @let pvFrom = institutionName(pv.item);
+    @let pvAct = primaryAction(pv.item);
+    <div class="sq-pdf">
+      <div class="sq-pdf-head">
+        <span class="sq-pdf-icon" aria-hidden="true">
+          <span class="material-symbols-outlined">picture_as_pdf</span>
+        </span>
+        <div class="sq-pdf-title-wrap">
+          <div id="sq-pdf-title" class="sq-pdf-title">{{ pv.item.qrCode || 'Evrak' }}</div>
+          @if (pvFrom || pv.item.subject) {
+            <div class="sq-pdf-sub" [title]="(pvFrom || '') + (pv.item.subject ? ' · ' + pv.item.subject : '')">
+              {{ pvFrom }}{{ pvFrom && pv.item.subject ? ' · ' : '' }}{{ pv.item.subject }}
+            </div>
+          }
+        </div>
+        <!-- Önceki / sonraki: listedeki dosyalı evraklar arasında (← → tuşları da) -->
+        @if (pdfNav(); as nav) {
+          @if (nav.total > 1) {
+            <div class="sq-pdf-nav">
+              <button type="button" title="Önceki belge (←)" aria-label="Önceki belge" [disabled]="!nav.prev" (click)="pdfStep(-1)">
+                <span class="material-symbols-outlined">chevron_left</span>
+              </button>
+              <span class="sq-pdf-nav-pos">{{ nav.position }} / {{ nav.total }}</span>
+              <button type="button" title="Sonraki belge (→)" aria-label="Sonraki belge" [disabled]="!nav.next" (click)="pdfStep(1)">
+                <span class="material-symbols-outlined">chevron_right</span>
+              </button>
+            </div>
+          }
+        }
+        @if (pvAct.kind !== 'info') {
+          <button type="button" class="sq-primary is-{{ pvAct.kind }} sq-pdf-action" [title]="pvAct.title" (click)="runPrimaryFromPdf()">
+            <span class="material-symbols-outlined">{{ pvAct.icon }}</span>
+            <span>{{ pvAct.label }}</span>
+          </button>
+        }
+        <button type="button" class="sq-pdf-close" title="Kapat" aria-label="Kapat" (click)="closePdf()">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+      <div class="sq-pdf-body">
+        @if (pv.url) {
+          <iframe [src]="pv.url" title="Evrak önizlemesi"></iframe>
+        } @else if (pv.error) {
+          <div class="sq-pdf-state" role="alert">
+            <span class="material-symbols-outlined">description</span>
+            <div class="sq-pdf-state-title">Belge gösterilemiyor</div>
+            <div class="sq-pdf-state-sub">{{ pv.error }}</div>
+          </div>
+        } @else {
+          <div class="sq-pdf-state">
+            <div class="spinner-border sq-pdf-spinner" role="status"></div>
+            <div class="sq-pdf-state-sub">Belge yükleniyor…</div>
+          </div>
+        }
+      </div>
+    </div>
+  }
+</dialog>
+
+<!-- Ön Kayda Döndür / Sil onayı: evrak kartı ve ne olacağı maddeler halinde; arka plan ya da Esc kapatır
+     (istek sürerken kapanmaz), hata pencerede gösterilir. Döndürme kehribar, silme kırmızı vurgulu. -->
+<dialog #rowConfirmDialog class="sq-confirm-dialog" [class.is-delete]="rowConfirm()?.kind === 'delete'"
+  aria-labelledby="sq-confirm-title" aria-describedby="sq-confirm-desc"
+  (close)="rowConfirm.set(null)" (cancel)="onRowConfirmCancel($event)" (click)="onRowConfirmBackdrop($event)">
+  @if (rowConfirm(); as r) {
+    @let rFrom = institutionName(r.item);
+    @let isDelete = r.kind === 'delete';
+    @let icon = isDelete ? 'delete' : 'settings_backup_restore';
+    <div class="sq-confirm">
+      <div class="sq-confirm-head">
+        <span class="sq-confirm-badge" aria-hidden="true">
+          <span class="material-symbols-outlined">{{ icon }}</span>
+        </span>
+        <div class="sq-confirm-head-text">
+          <h3 id="sq-confirm-title" class="sq-confirm-title">{{ isDelete ? 'Evrakı Sil' : 'Ön Kayda Döndür' }}</h3>
+          <div id="sq-confirm-desc" class="sq-confirm-sub">
+            {{ isDelete ? 'Evrak kalıcı olarak silinir; bu işlem geri alınamaz.' : 'Evrak silinmez; kayıt bilgileri temizlenip yeniden kayda hazırlanır.' }}
+          </div>
+        </div>
+        <button type="button" class="sq-confirm-close" title="Kapat" aria-label="Kapat" [disabled]="r.saving" (click)="closeRowConfirm()">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+
+      <!-- Hangi evrak: no, kurum · konu; şu anki durumdan sonuca -->
+      <div class="sq-confirm-doc">
+        <span class="sq-confirm-doc-icon" aria-hidden="true"><span class="material-symbols-outlined">description</span></span>
+        <span class="sq-confirm-doc-text">
+          <span class="sq-confirm-doc-no">{{ r.item.qrCode || 'Numarasız evrak' }}</span>
+          <span class="sq-confirm-doc-meta" [title]="(rFrom || '') + (r.item.subject ? ' · ' + r.item.subject : '')">
+            {{ rFrom || 'Kurum belirtilmemiş' }}{{ r.item.subject ? ' · ' + r.item.subject : '' }}
+          </span>
+        </span>
+        <span class="sq-confirm-flow">
+          <span class="sq-confirm-chip">{{ statusLabel(r.item) }}</span>
+          <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+          <span class="sq-confirm-chip is-target">{{ isDelete ? 'Silinecek' : 'Ön Kayıt' }}</span>
+        </span>
+      </div>
+
+      <!-- Ne olacak -->
+      <ul class="sq-confirm-list">
+        @if (isDelete) {
+          <li><span class="material-symbols-outlined">delete_sweep</span>Evrak; kayıt bilgileri, alıcı birimleri ve ekleriyle birlikte silinir ve listelerden kalkar.</li>
+          <li class="is-warn"><span class="material-symbols-outlined">warning</span><span>Bu işlem geri alınamaz. Yalnızca girilen kayıt bilgileri geri alınmak isteniyorsa <strong>Ön Kayda Döndür</strong>'ü kullanın.</span></li>
+        } @else {
+          <li><span class="material-symbols-outlined">ink_eraser</span>Girilen kayıt bilgileri (konu, kurum, tarih vb.), alıcı birimler ve ekler temizlenir.</li>
+          @if (r.item.documentName) {
+            <li><span class="material-symbols-outlined">document_scanner</span>Taranmış belge evraktan ayrılır ve tarama havuzuna döner.</li>
+          }
+          <li><span class="material-symbols-outlined">person</span>Zimmet, evrakın ön kaydını yapan personele geçer.</li>
+          <li class="is-warn"><span class="material-symbols-outlined">warning</span>Bu işlem geri alınamaz; temizlenen bilgilerin yeniden girilmesi gerekir.</li>
+        }
+      </ul>
+
+      @if (r.error) {
+        <div class="sq-confirm-error" role="alert">
+          <span class="material-symbols-outlined">error</span>{{ r.error }}
+        </div>
+      }
+
+      <div class="sq-confirm-actions">
+        <button type="button" class="sq-confirm-btn is-ghost" [disabled]="r.saving" (click)="closeRowConfirm()">Vazgeç</button>
+        <button type="button" class="sq-confirm-btn is-ok" [disabled]="r.saving" (click)="applyRowConfirm()">
+          @if (r.saving) {
+            <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+            {{ isDelete ? 'Siliniyor…' : 'Döndürülüyor…' }}
+          } @else {
+            <span class="material-symbols-outlined">{{ icon }}</span>
+            {{ r.error ? 'Yeniden Dene' : (isDelete ? 'Evrakı Sil' : 'Ön Kayda Döndür') }}
+          }
+        </button>
+      </div>
+    </div>
+  }
+</dialog>
 
 <app-upload-document-modal
   [newDocument]="newUploadOpen()"
