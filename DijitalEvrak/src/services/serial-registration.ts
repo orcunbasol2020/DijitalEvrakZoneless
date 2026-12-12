@@ -35,6 +35,12 @@ export interface SerialQueueItem {
   /** Numaraya ait evrak varsa (ön kayıt) bilgileri; form bunlarla dolar */
   document?: IncomingDocumentModel | null;
   recipients?: IncomingDocumentDistributionModel[] | null;
+  /**
+   * Belge başka bir memurda açık ve kilit süresi (1 dk) dolmuşsa kimde ve ne zamandan beri. Bu durumda iş
+   * ayrılmadan gösterilir; form kilitli durur, memur bilinçli olarak Kilidi Aç (unlock) derse devam eder.
+   */
+  lockedBy?: string | null;
+  lockedAtUtc?: string | null;
 }
 
 export interface SerialRemaining {
@@ -102,6 +108,15 @@ export class SerialRegistrationService {
       })));
   }
 
+  /**
+   * "Sırada N": bu kullanıcıya gelebilecek belgeler (ClaimNext'in seçim kuralıyla aynı); exclude: ekrandaki,
+   * bu oturumda kaydedilen ve İleri ile geçilen belgelerin anahtarları. Ekrandaki sayının tek kaynağı budur.
+   */
+  countRemaining(userId: string, exclude: string[]): Observable<SerialRemaining> {
+    return this.httpService.post<SerialRemaining>(`${this.baseUrl}Remaining`, { userId, exclude }, this.skipToast())
+      .pipe(map(r => ({ scans: r?.scans ?? 0, documents: r?.documents ?? 0 })));
+  }
+
   register(request: SerialRegisterRequest): Observable<SerialRegisterResult> {
     return this.httpService.post<SerialRegisterResult>(`${this.baseUrl}Register`, request, this.skipToast());
   }
@@ -110,7 +125,15 @@ export class SerialRegistrationService {
     return this.httpService.post<unknown>(`${this.baseUrl}Release`, { userId, key }, this.skipToast());
   }
 
-  /** Kullanıcının açık ayırmalarının süresini uzatır (5 dk); form açıkken dakikada bir çağrılır */
+  /**
+   * Kilidi Aç: başka memurda açık, kilit süresi dolmuş belgeyi devralır. Az önce başka biri açtıysa ya da belge
+   * kaydedildiyse 409 + Message.
+   */
+  unlock(userId: string, key: string) {
+    return this.httpService.post<unknown>(`${this.baseUrl}Unlock`, { userId, key }, this.skipToast());
+  }
+
+  /** Kullanıcının açık ayırmalarının süresini uzatır. Seri Kayıt artık çağırmıyor: kilit 1 dk sonra kendiliğinden düşer */
   renew(userId: string) {
     return this.httpService.post<unknown>(`${this.baseUrl}Renew`, { userId }, this.skipToast());
   }

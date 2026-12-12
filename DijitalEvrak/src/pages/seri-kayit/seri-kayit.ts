@@ -37,8 +37,15 @@ const DOCUMENT_NO_PATTERN = /^\d{4}\/\d+$/;
 const RECENT_MAX = 8;
 /** Sabitlenen alanlar tarayıcıda hatırlanır */
 const PINS_STORAGE_KEY = 'seriKayit.pins';
-/** Ayırma 5 dk; form açıkken bu aralıkla uzatılır (Renew) */
-const RENEW_INTERVAL_MS = 60_000;
+/**
+ * Kilit: açılan belge 1 dk boyunca başkasına gösterilmez ve uzatılmaz; süre dolunca başkalarının sırasına "kimde"
+ * bilgisiyle döner (Kilidi Aç). Önceden alınan sıradaki belge bu süreden eskiyse kullanılmaz, yeniden alınır.
+ */
+const PREFETCH_MAX_AGE_MS = 50_000;
+/** Kilit süresi (sn): ekrandaki geri sayım; backend SerialRegistrationLeaseMinutes = 1 ile aynı */
+const LOCK_SECONDS = 60;
+/** "Sırada N" yenileme aralığı */
+const REMAINING_REFRESH_MS = 15_000;
 /** Önceden alma başarısız oldu; sıra boş anlamına gelmez */
 const PREFETCH_FAILED = 'prefetch-failed' as const;
 
@@ -172,15 +179,26 @@ export default class SeriKayit implements OnInit, OnDestroy {
   // ---- Sıra durumu ----
   readonly phase = signal<Phase>('loading');
   readonly current = signal<LoadedItem | null>(null);
-  readonly remaining = signal<SerialRemaining>({ scans: 0, documents: 0 });
-  readonly remainingTotal = computed(() => this.remaining().scans + this.remaining().documents);
+  /**
+   * "Sırada N belge": tek kaynak backend'in Remaining ucu (Seri Kayıt'ın sıradaki belgeyi seçme kuralıyla aynı).
+   * Ekrandaki, bu oturumda kaydedilen ve İleri ile geçilen belgeler hariç; burada hiçbir ekleme / çıkarma yapılmaz.
+   * Belge açılınca, sıra bitince ve REMAINING_REFRESH_MS aralıkla yenilenir.
+   */
+  // İlk sayı gelene kadar null: ekranda "–" (0 yazıp yanıltmasın); alınamazsa son bilinen sayı kalır
+  readonly remaining = signal<SerialRemaining | null>(null);
+  readonly remainingTotal = computed(() => {
+    const r = this.remaining();
+    return r ? r.scans + r.documents : null;
+  });
+  /** Yalnızca son isteğin cevabı yazılır (eski cevap yenisinin üstüne yazmasın) */
+  private remainingRequest = 0;
   readonly completed = signal(0);
   readonly recent = signal<RecentEntry[]>([]);
   readonly errorText = signal<string | null>(null);
   readonly loadError = signal<string | null>(null);
   readonly saving = signal<'save' | 'publish' | null>(null);
   readonly skipping = signal(false);
-  readonly busy = computed(() => !!this.saving() || this.skipping() || this.uploading());
+  readonly busy = computed(() => !!this.saving() || this.skipping() || this.uploading() || this.unlocking());
 
   /** Bu oturumda kaydedilen (ya da başkasına geçmiş) işler; backend bunları tekrar vermez */
   private readonly excluded = new Set<string>();
@@ -193,6 +211,8 @@ export default class SeriKayit implements OnInit, OnDestroy {
   /** Bir sonraki iş: arka planda alınır, PDF'i yüklenir; Kaydet sonrası beklemeden gösterilir */
   private next$: Observable<LoadedItem | null | typeof PREFETCH_FAILED> | null = null;
   private nextKey: string | null = null;
+  /** Önceden alınan işin geldiği an; PREFETCH_MAX_AGE_MS'den eskiyse kullanılmaz */
+  private nextAt = 0;
 
   readonly item = computed(() => this.current()?.item ?? null);
   readonly pdfUrl = computed<SafeResourceUrl | null>(() => {
@@ -205,6 +225,63 @@ export default class SeriKayit implements OnInit, OnDestroy {
     return item?.kind === 'scan' && (item.qrCodes?.length ?? 0) > 1 ? item.qrCodes! : [];
   });
   readonly numberLocked = computed(() => this.item()?.kind === 'document');
+
+  // ---- Kilit: belge başka memurda açık (kilit süresi dolmuş) ----
+  // Form kilitli durur; memur bilinçli olarak Kilidi Aç derse belge ona geçer ve işleme devam eder.
+  readonly unlocking = signal(false);
+  readonly lock = computed(() => {
+    const item = this.item();
+    if (!item?.lockedBy) return null;
+    const at = item.lockedAtUtc ? new Date(item.lockedAtUtc).getTime() : NaN;
+    const minutes = Number.isFinite(at) ? Math.max(1, Math.round((Date.now() - at) / 60_000)) : null;
+    return { by: item.lockedBy, since: minutes ? `${minutes} dk önce` : 'az önce' };
+  });
+
+  // ---- Kilit sayacı: kendi açtığı belgede 1:00'dan geriye ----
+  // Süre içinde belge yalnızca bu personele ayrılı; dolunca başkası Kilidi Aç ile alabilir (kayıt yine yapılabilir).
+  // Süre backend ayarı SerialRegistrationLeaseMinutes ile aynı varsayılır (1 dk).
+  readonly lockSeconds = LOCK_SECONDS;
+  readonly lockStartedAt = signal(0);
+  readonly #now = signal(Date.now());
+  readonly #clock = setInterval(() => this.#now.set(Date.now()), 1000);
+  readonly #clockCleanup = this.#destroyRef.onDestroy(() => clearInterval(this.#clock));
+
+  readonly countdown = computed(() => {
+    if (!this.item() || this.lock() || !this.lockStartedAt()) return null;
+    const left = Math.max(0, LOCK_SECONDS - Math.floor((this.#now() - this.lockStartedAt()) / 1000));
+    return {
+      left,
+      text: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`,
+      // Halka: kalan oran (1 → 0)
+      ratio: left / LOCK_SECONDS,
+      tone: left === 0 ? 'done' : left <= 15 ? 'warn' : 'ok'
+    };
+  });
+
+  unlock(): void {
+    const loaded = this.current();
+    const userId = this.common.user()?.id;
+    if (!loaded?.item.lockedBy || !userId || this.unlocking()) return;
+
+    this.unlocking.set(true);
+    this.service.unlock(userId, loaded.item.key).subscribe({
+      next: () => {
+        this.unlocking.set(false);
+        if (this.current()?.item.key !== loaded.item.key) return;
+        this.lockStartedAt.set(Date.now());
+        this.current.set({ ...loaded, item: { ...loaded.item, lockedBy: null, lockedAtUtc: null } });
+        this.focusFirstEmpty();
+      },
+      error: err => {
+        this.unlocking.set(false);
+        // Az önce başka biri açtı ya da kaydetti: bu belge için yapılacak bir şey yok, sıradakine geçilir
+        this.toast.showToast('Kilit açılamadı',
+          serialErrorMessage(err, 'Belge başka bir kullanıcıya geçti; sıradaki belgeye geçiliyor.'), 'warning');
+        this.excluded.add(loaded.item.key);
+        this.advance();
+      }
+    });
+  }
   /** Açık evrakın dosyası yok (gizli ya da henüz taranmamış ön kayıt): belge yerine damgalı boş kâğıt gösterilir */
   readonly noFile = computed(() => {
     const item = this.item();
@@ -257,18 +334,15 @@ export default class SeriKayit implements OnInit, OnDestroy {
     window.addEventListener('keydown', this.keydownHandler);
     window.addEventListener('pagehide', this.pagehideHandler);
     document.addEventListener('click', this.clickHandler);
-    // Form açıkken ayırmalar dakikada bir uzatılır; başarısızsa sessiz geçilir (ClaimNext de uzatır)
-    const renewTimer = setInterval(() => {
-      const userId = this.common.user()?.id;
-      if (userId && this.phase() === 'working') {
-        this.service.renew(userId).pipe(catchError(() => of(null))).subscribe();
-      }
-    }, RENEW_INTERVAL_MS);
+    // "Sırada N" aralıkla yenilenir: başkalarının kaydettiği, yeni taranan ya da kilidi dolan belgeler yansısın
+    const remainingTimer = setInterval(() => {
+      if (this.phase() === 'working' || this.phase() === 'empty') this.refreshRemaining();
+    }, REMAINING_REFRESH_MS);
     this.#destroyRef.onDestroy(() => {
+      clearInterval(remainingTimer);
       window.removeEventListener('keydown', this.keydownHandler);
       window.removeEventListener('pagehide', this.pagehideHandler);
       document.removeEventListener('click', this.clickHandler);
-      clearInterval(renewTimer);
     });
 
     this.start();
@@ -309,9 +383,12 @@ export default class SeriKayit implements OnInit, OnDestroy {
 
   /** Sıradaki iş gösterilir: önceden alınmışsa beklemeden, değilse şimdi alınır */
   private advance(): void {
+    // Önceden alınan belgenin kilidi dolmak üzereyse (başkası açmış olabilir) kullanılmaz, yeniden alınır
+    if (this.next$ && this.nextAt && Date.now() - this.nextAt > PREFETCH_MAX_AGE_MS) this.next$ = null;
     const source = this.next$ ?? this.claimLoaded();
     this.next$ = null;
     this.nextKey = null;
+    this.nextAt = 0;
     // Önceden alınan iş hazırsa abonelik aynı anda döner; hazır değilse yükleniyor görünür
     let resolved = false;
     source.subscribe({
@@ -326,6 +403,7 @@ export default class SeriKayit implements OnInit, OnDestroy {
         if (!loaded) {
           this.current.set(null);
           this.phase.set('empty');
+          this.refreshRemaining();
           return;
         }
         this.show(loaded);
@@ -342,9 +420,12 @@ export default class SeriKayit implements OnInit, OnDestroy {
   }
 
   private show(loaded: LoadedItem): void {
+    // Kilit sayacı belgenin ekrana geldiği an başlar (ClaimNext açık belgenin kilidini de bu an tazeler)
+    this.lockStartedAt.set(Date.now());
     this.current.set(loaded);
     this.applyItem(loaded.item);
     this.phase.set('working');
+    this.refreshRemaining();
     this.focusFirstEmpty();
     this.prefetchNext();
   }
@@ -362,6 +443,23 @@ export default class SeriKayit implements OnInit, OnDestroy {
     this.next$ = shared;
     shared.subscribe(loaded => {
       this.nextKey = loaded && loaded !== PREFETCH_FAILED ? loaded.item.key : null;
+      this.nextAt = Date.now();
+    });
+  }
+
+  /**
+   * "Sırada N" yeniden sorulur: ekrandaki, bu oturumda kaydedilen ve İleri ile geçilen belgeler hariç. Hata olursa
+   * eski sayı kalır. Yalnızca son isteğin cevabı yazılır.
+   */
+  private refreshRemaining(): void {
+    const userId = this.common.user()?.id;
+    if (!userId) return;
+    const exclude = [...this.excluded, ...this.skipped];
+    const currentKey = this.current()?.item.key;
+    if (currentKey) exclude.push(currentKey);
+    const request = ++this.remainingRequest;
+    this.service.countRemaining(userId, exclude).pipe(catchError(() => of(null))).subscribe(result => {
+      if (result && request === this.remainingRequest) this.remaining.set(result);
     });
   }
 
@@ -374,10 +472,7 @@ export default class SeriKayit implements OnInit, OnDestroy {
     if (currentKey) exclude.push(currentKey);
 
     return this.service.claimNext(userId, exclude).pipe(
-      switchMap(result => {
-        this.remaining.set(result.remaining);
-        return result.item ? this.withPdf(result.item) : of(null);
-      })
+      switchMap(result => result.item ? this.withPdf(result.item) : of(null))
     );
   }
 
@@ -471,10 +566,7 @@ export default class SeriKayit implements OnInit, OnDestroy {
     this.phase.set('loading');
 
     this.service.claimByNumber(userId, no).pipe(
-      switchMap(result => {
-        this.remaining.set(result.remaining);
-        return result.item ? this.withPdf(result.item) : of(null);
-      })
+      switchMap(result => result.item ? this.withPdf(result.item) : of(null))
     ).subscribe({
       next: loaded => {
         this.openingByNumber.set(false);
@@ -681,6 +773,8 @@ export default class SeriKayit implements OnInit, OnDestroy {
     const loaded = this.current();
     const userId = this.common.user()?.id;
     if (!loaded || !userId || this.busy() || this.phase() !== 'working') return;
+    // Başkasında açık belge: önce Kilidi Aç
+    if (this.lock()) return;
 
     const problem = this.validate(publish);
     if (problem) {
@@ -778,6 +872,11 @@ export default class SeriKayit implements OnInit, OnDestroy {
   private focusFirstEmpty(): void {
     setTimeout(() => {
       const root = this.host.nativeElement as HTMLElement;
+      // Kilitli belgede form pasif: odak Kilidi Aç düğmesine
+      if (this.lock()) {
+        (root.querySelector('#sk-unlock') as HTMLElement | null)?.focus();
+        return;
+      }
       const v = this.form.getRawValue();
       const target =
         (!this.numberLocked() && !v.documentNumber) ? '#sk-number'

@@ -122,6 +122,10 @@ const DEFS: SettingDef[] = [
     note: 'Sunucudaki klasörün yolu, kendi bilgisayarınızdaki değil. Klasör yoksa aktarım uyarı vermeden durur.',
   },
   { key: 'ScanImportIntervalSeconds', group: 'scan', label: 'Kontrol aralığı', kind: 'int', min: 10, unit: 'sn' },
+  {
+    key: 'SerialRegistrationLeaseMinutes', group: 'other', label: 'Seri Kayıt kilit süresi', kind: 'int', min: 1, max: 60, unit: 'dk',
+    hint: 'Seri Kayıt\'ta açılan belge bu süre boyunca diğer personele gösterilmez; süre dolunca "Kilidi Aç" ile devralınabilir.',
+  },
 
   {
     key: AUTO_ALLOCATE_KEY, group: 'zimmet', label: 'Yayında otomatik zimmet', kind: 'bool',

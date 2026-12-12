@@ -5,7 +5,7 @@
   <header class="sk-bar">
     <span class="sk-stat" title="Kayıt bekleyen evrak sayısı">
       <span class="material-symbols-outlined">inbox</span>
-      Sırada <strong>{{ remainingTotal() }}</strong>
+      Sırada <strong>{{ remainingTotal() ?? '–' }}</strong>
     </span>
 
     <!-- Numara ile aç: taranmayacak (gizli) evrakın zarfındaki QR okutulur (F2 ile odak) -->
@@ -77,6 +77,24 @@
 
     @if (phase() === 'working') {
       <div class="sk-bar-actions">
+        <!-- Kilit sayacı: belge 1 dk yalnızca bu personele ayrılı; dolunca başkası Kilidi Aç ile alabilir -->
+        @if (countdown(); as c) {
+          <span class="sk-timer" [attr.data-tone]="c.tone" role="timer"
+            [attr.aria-label]="c.left ? 'Kilit için kalan süre ' + c.text : 'Kilit süresi doldu'"
+            [title]="c.left
+              ? 'Belge ' + c.text + ' daha yalnızca size ayrılı; süre dolunca başkası Kilidi Aç ile alabilir'
+              : 'Kilit süresi doldu: kaydedebilirsiniz, ancak başkası da Kilidi Aç ile alabilir'">
+            <span class="sk-timer-ring">
+              <svg viewBox="0 0 36 36" aria-hidden="true">
+                <circle class="sk-timer-track" cx="18" cy="18" r="15" />
+                <circle class="sk-timer-fill" cx="18" cy="18" r="15"
+                  [attr.stroke-dashoffset]="94.25 * (1 - c.ratio)" />
+              </svg>
+              <span class="material-symbols-outlined">{{ c.left ? (c.left > 30 ? 'hourglass_top' : 'hourglass_bottom') : 'lock_open' }}</span>
+            </span>
+            <span class="sk-timer-text">{{ c.left ? c.text : 'Süre doldu' }}</span>
+          </span>
+        }
         <button type="button" class="sk-btn sk-btn-next" [disabled]="busy()" (click)="skip()"
           title="Bu belgeyi sıraya geri bırak, sıradakini aç (Alt+→)">
           <span class="material-symbols-outlined" [class.sk-spin]="skipping()">{{ skipping() ? 'progress_activity' : 'skip_next' }}</span>
@@ -177,6 +195,25 @@
 
           <!-- SAĞ: kayıt formu -->
           <form class="sk-form card zm-card" [formGroup]="form" autocomplete="off">
+            <!-- Kilit: belge başka memurda açık (1 dk dolmuş). Form pasif; bilinçli olarak Kilidi Aç denince devam edilir -->
+            @if (lock(); as l) {
+              <div class="sk-lock" role="alert">
+                <span class="sk-lock-icon"><span class="material-symbols-outlined">lock</span></span>
+                <div class="sk-lock-text">
+                  <div class="sk-lock-title">Bu belge <strong>{{ l.by }}</strong> tarafından {{ l.since }} açıldı.</div>
+                  <div class="sk-lock-sub">Devam etmek için kilidi açın.</div>
+                </div>
+                <button id="sk-unlock" type="button" class="btn sk-lock-btn" [disabled]="unlocking()" (click)="unlock()">
+                  @if (unlocking()) {
+                    <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+                  } @else {
+                    <span class="material-symbols-outlined">lock_open</span>
+                  }
+                  Kilidi Aç
+                </button>
+              </div>
+            }
+            <fieldset class="sk-lock-fieldset" [disabled]="!!lock()">
             <div class="sk-form-body">
               <!-- Sıra Evrak Kayıt ekranıyla aynı: Evrak no + Gizlilik, Tür, Tarih, İvedilik, Orjinal no,
                    Konusu, Nereden, Nereye -->
@@ -346,6 +383,7 @@
               </div>
 
             </div>
+            </fieldset>
           </form>
         </div>
       }
