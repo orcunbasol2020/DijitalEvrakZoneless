@@ -1,8 +1,9 @@
-<app-generic pageTitle="Gelen Evraklar"
-  [breadcrumbs]="[{title: 'Gelen Evraklar', url: 'documentlist', icon: ''}]">
+<app-generic pageTitle="Tüm Gelen Evraklar"
+  [breadcrumbs]="[{title: 'Tüm Gelen Evraklar', url: 'documentlist', icon: ''}]">
 </app-generic>
 
-<div class="sq-page dl-page">
+<!-- in-page: bu sayfaya özel stiller (documentlist.css Giden Evraklar ve Zarflar ile ortak) -->
+<div class="sq-page dl-page in-page">
   <!-- Üst kart: solda sayfa kimliği, sağda evrak sayısı ve yenile (Birim Gelen Evrakları ile aynı düzen) -->
   <section class="sp-hero zl-hero zl-hero-split zl-hero-slim dl-hero">
     <div class="sp-hero-top">
@@ -10,16 +11,18 @@
         <span class="material-symbols-outlined">folder</span>
       </span>
       <div>
-        <h4 class="sp-hero-title">Gelen Evraklar</h4>
+        <h4 class="sp-hero-title">Tüm Gelen Evraklar</h4>
       </div>
     </div>
 
     <div class="zl-hero-side">
+      <!-- Tıklanınca liste yalnızca aktarımı hatalı evraklara süzülür -->
       @if (failedCount()) {
-        <span class="st-chip dl-hero-failed" [title]="failedCount() + ' evrakın Atlas aktarımı hatalı'">
+        <button type="button" class="st-chip dl-hero-failed" [title]="failedCount() + ' evrakın Atlas aktarımı hatalı · yalnızca bunları göster'"
+          (click)="showFailedOnly()">
           <span class="material-symbols-outlined">cloud_off</span>
           {{ failedCount() }} hatalı
-        </span>
+        </button>
       }
       <!-- Excel'e Aktar ve Yenile yarı saydam; Evrak Yükle beyaz, Yenile en sağda -->
       <button type="button" class="st-hero-btn dl-hero-ghost dl-hero-export" title="Listeyi Excel'e aktar"
@@ -66,6 +69,14 @@
             <span class="sq-filter-count">{{ selectFilterCount() }}</span>
           }
         </button>
+        <!-- "N hatalı" uyarısından gelinen durum süzgeci: görünür ve tek tıkla kaldırılır -->
+        @if (publishFilter() === 'failed') {
+          <button type="button" class="sq-toggle is-on dl-active-chip" title="Durum süzgecini kaldır" (click)="clearPublishFilter()">
+            <span class="material-symbols-outlined">cloud_off</span>
+            Yalnızca aktarımı hatalı
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        }
         @if (hasActiveFilters()) {
           <button type="button" class="sq-link" (click)="clearFilters()">
             <span class="material-symbols-outlined">filter_alt_off</span>
@@ -81,6 +92,7 @@
             <button type="button" role="radio" [class.is-active]="releaseView() === o.value"
               [attr.aria-checked]="releaseView() === o.value" [title]="o.hint" (click)="setFilter(releaseView, o.value)">
               {{ o.label }}
+              <span class="dl-seg-count">{{ releaseCounts()[o.value] }}</span>
             </button>
           }
         </div>
@@ -92,6 +104,7 @@
                 <i class="dl-delivery-dot" [attr.data-tone]="o.tone"></i>
               }
               {{ o.label }}
+              <span class="dl-seg-count">{{ deliveryCounts()[o.value] }}</span>
             </button>
           }
         </div>
@@ -356,44 +369,67 @@
                 <td class="dl-col-no">
                   <div class="dl-no">{{ item.qrCode || '—' }}</div>
                 </td>
+                <!-- Nereden; altında soluk konu (yönetici evrakı çoğunlukla konusundan tanır). Uzun metin CSS ile kısalır -->
                 <td class="dl-col-main">
-                  <div class="dl-from" [class.is-empty]="!from" [title]="from">{{ clip(from) || 'Kurum belirtilmemiş' }}</div>
+                  <div class="dl-from" [class.is-empty]="!from" [title]="from">{{ from || 'Kurum belirtilmemiş' }}</div>
+                  @if (item.subject?.trim()) {
+                    <div class="dl-subject" [title]="item.subject">{{ item.subject }}</div>
+                  }
                 </td>
                 <td class="dl-col-unit">
-                  <span class="dl-text dl-to" [class.is-empty]="!toCell(item)" [title]="toTitle(item)">{{ clip(toCell(item)) || '—' }}</span>
+                  <span class="dl-text dl-to" [class.is-empty]="!toCell(item)" [title]="toTitle(item)">{{ toCell(item) || '—' }}</span>
                 </td>
                 <td class="dl-col-date">
                   <span class="zl-date">
                     {{ item.documentDate ? (item.documentDate | date:'dd.MM.yyyy') : '—' }}
                   </span>
                 </td>
+                <!-- İvedilik ve gizlilik: baş harfli rozet; üzerine gelince bilgi kartı (ortak DegreeTip).
+                     Girilmemişse boş rozet yerine soluk çizgi -->
                 <td class="dl-col-urgency">
-                  <!-- İvedilik: baş harfli renkli rozet (Gelen Evraklar listesindekiyle aynı);
-                       adı üzerine gelince görünür -->
-                  <span class="degree-badge-circle urgency-badge dl-urgency-badge {{ urgencyTier }}"
-                    [title]="urgencyDegreeMap[item.urgencyDegree!] || 'İvedilik belirtilmemiş'">
-                    {{ urgencyDegreeInitialMap[item.urgencyDegree!] || '-' }}
-                  </span>
+                  @if (urgencyDegreeMap[item.urgencyDegree!]) {
+                    <span class="degree-badge-circle urgency-badge dl-urgency-badge {{ urgencyTier }}"
+                      [attr.aria-label]="'İvedilik: ' + urgencyDegreeMap[item.urgencyDegree!]"
+                      (mouseenter)="showDegreeTip($event, 'urgency', item.urgencyDegree!)" (mouseleave)="hideDegreeTip()">
+                      {{ urgencyDegreeInitialMap[item.urgencyDegree!] || '-' }}
+                    </span>
+                  } @else {
+                    <span class="dl-none" title="İvedilik girilmemiş">–</span>
+                  }
                 </td>
                 <td class="dl-col-urgency">
-                  <!-- Gizlilik: baş harfli renkli rozet (Gelen Evraklar listesindekiyle aynı);
-                       adı üzerine gelince görünür -->
-                  <span class="degree-badge-circle security-badge dl-security-badge {{ securityDegreeBadgeClassMap[item.securityDegree] || 'degree-tier-1' }}"
-                    [title]="securityDegreeMap[item.securityDegree] || 'Gizlilik belirtilmemiş'">
-                    {{ securityDegreeInitialMap[item.securityDegree] || '-' }}
-                  </span>
+                  @if (securityDegreeMap[item.securityDegree]) {
+                    <span class="degree-badge-circle security-badge dl-security-badge {{ securityDegreeBadgeClassMap[item.securityDegree] || 'degree-tier-1' }}"
+                      [attr.aria-label]="'Gizlilik: ' + securityDegreeMap[item.securityDegree]"
+                      (mouseenter)="showDegreeTip($event, 'security', item.securityDegree)" (mouseleave)="hideDegreeTip()">
+                      {{ securityDegreeInitialMap[item.securityDegree] || '-' }}
+                    </span>
+                  } @else {
+                    <span class="dl-none" title="Gizlilik girilmemiş">–</span>
+                  }
                 </td>
                 <td class="dl-col-delivery">
                   @let dv = deliveryView(item);
-                  <span class="dl-delivery" [attr.data-tone]="dv.tone" [title]="dv.hint">
-                    <i class="dl-delivery-mark" aria-hidden="true"></i>{{ dv.label }}
-                  </span>
+                  <!-- Aktarılmadı: tıklanınca Dijitalleştirme Takip'te hata detayı ve Yeniden Dene -->
+                  @if (dv.tone === 'fail') {
+                    <button type="button" class="dl-delivery is-link" [attr.data-tone]="dv.tone" [title]="dv.hint"
+                      (click)="openTransferError(item, $event)">
+                      <i class="dl-delivery-mark" aria-hidden="true"></i>{{ dv.label }}
+                      <span class="material-symbols-outlined">arrow_outward</span>
+                    </button>
+                  } @else {
+                    <span class="dl-delivery" [attr.data-tone]="dv.tone" [title]="dv.hint">
+                      <i class="dl-delivery-mark" aria-hidden="true"></i>{{ dv.label }}
+                    </span>
+                  }
                 </td>
                 <td class="dl-col-actions" (click)="$event.stopPropagation()">
                   <div class="dl-actions">
-                    <button type="button" class="dl-btn dl-btn-icon" title="Evrakın PDF'ini görüntüle"
-                      aria-label="Evrakın PDF'ini görüntüle" (click)="openPdf(item)">
-                      <span class="material-symbols-outlined">folder_open</span>
+                    <!-- Önizle: dosyası olmayan evrakta pasif (yerini korur) -->
+                    <button type="button" class="dl-btn dl-btn-icon" [disabled]="!item.documentName"
+                      [title]="item.documentName ? 'Evrakın PDF dosyasını önizle' : 'Belge dosyası henüz yüklenmedi'"
+                      aria-label="Evrakın PDF dosyasını önizle" (click)="openPdf(item)">
+                      <span class="material-symbols-outlined">visibility</span>
                     </button>
                     <!-- Süreç ve Zimmet Geçmişi satıra tıklayınca açılan Evrak Bilgileri'nde sekme; Sil de orada -->
                     <button type="button" class="dl-btn dl-btn-icon" title="Zimmetle" aria-label="Zimmetle"
@@ -418,12 +454,20 @@
       </button>
     </ng-template>
 
-    <!-- Sayfalama: sayfa başına 10 evrak; tek sayfada da kayıt aralığı görünür -->
+    <!-- Sayfalama: sayfa başına evrak seçilir (hatırlanır); tek sayfada da kayıt aralığı görünür -->
     @if (filteredRows().length) {
       <nav class="dl-pager" aria-label="Sayfalama">
         <span class="dl-pager-range">
           Toplam <b>{{ filteredRows().length }}</b> evraktan <b>{{ rangeStart() }}–{{ rangeEnd() }}</b> arası gösteriliyor
         </span>
+        <label class="sq-sort dl-page-size">
+          <span>Sayfada</span>
+          <select [ngModel]="pageSize()" (ngModelChange)="setPageSize($event)" aria-label="Sayfa başına evrak">
+            @for (n of pageSizes; track n) {
+              <option [ngValue]="n">{{ n }}</option>
+            }
+          </select>
+        </label>
         @if (pageCount() > 1) {
           <div class="dl-pager-btns">
             <button type="button" class="dl-pg" title="İlk sayfa" [disabled]="currentPage() === 1" (click)="goToPage(1)">
@@ -453,7 +497,72 @@
       </nav>
     }
   </section>
+
+  <!-- İvedilik / gizlilik bilgi kartı (ortak bileşen): rozetin üzerine gelince açılır -->
+  <app-degree-tip [tip]="degreeTip()" />
 </div>
+
+<!-- Sil onayı (Gelen Evraklar'daki Sil penceresiyle aynı görünüm, sq-confirm-): evrak kartı ve ne olacağı;
+     arka plan ya da Esc kapatır (istek sürerken kapanmaz), hata pencerede gösterilir -->
+<dialog #deleteDialog class="sq-confirm-dialog is-delete" aria-labelledby="dl-delete-title" aria-describedby="dl-delete-desc"
+  (close)="deleteState.set(null)" (cancel)="onDeleteCancel($event)" (click)="onDeleteBackdrop($event)">
+  @if (deleteState(); as r) {
+    @let rFrom = fromName(r.item);
+    <div class="sq-confirm">
+      <div class="sq-confirm-head">
+        <span class="sq-confirm-badge" aria-hidden="true">
+          <span class="material-symbols-outlined">delete</span>
+        </span>
+        <div class="sq-confirm-head-text">
+          <h3 id="dl-delete-title" class="sq-confirm-title">Evrakı Sil</h3>
+          <div id="dl-delete-desc" class="sq-confirm-sub">Evrak kalıcı olarak silinir; bu işlem geri alınamaz.</div>
+        </div>
+        <button type="button" class="sq-confirm-close" title="Kapat" aria-label="Kapat" [disabled]="r.saving" (click)="closeDelete()">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+
+      <div class="sq-confirm-doc">
+        <span class="sq-confirm-doc-icon" aria-hidden="true"><span class="material-symbols-outlined">description</span></span>
+        <span class="sq-confirm-doc-text">
+          <span class="sq-confirm-doc-no">{{ r.item.qrCode || 'Numarasız evrak' }}</span>
+          <span class="sq-confirm-doc-meta" [title]="(rFrom || '') + (r.item.subject ? ' · ' + r.item.subject : '')">
+            {{ rFrom || 'Kurum belirtilmemiş' }}{{ r.item.subject ? ' · ' + r.item.subject : '' }}
+          </span>
+        </span>
+        <span class="sq-confirm-flow">
+          <span class="sq-confirm-chip">{{ deliveryView(r.item).label }}</span>
+          <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+          <span class="sq-confirm-chip is-target">Silinecek</span>
+        </span>
+      </div>
+
+      <ul class="sq-confirm-list">
+        <li><span class="material-symbols-outlined">delete_sweep</span>Evrak; kayıt bilgileri, alıcı birimleri ve ekleriyle birlikte silinir ve listelerden kalkar.</li>
+        <li class="is-warn"><span class="material-symbols-outlined">warning</span><span>Bu işlem geri alınamaz. Yalnızca girilen kayıt bilgileri geri alınmak isteniyorsa Gelen Evraklar'daki <strong>Ön Kayda Döndür</strong>'ü kullanın.</span></li>
+      </ul>
+
+      @if (r.error) {
+        <div class="sq-confirm-error" role="alert">
+          <span class="material-symbols-outlined">error</span>{{ r.error }}
+        </div>
+      }
+
+      <div class="sq-confirm-actions">
+        <button type="button" class="sq-confirm-btn is-ghost" [disabled]="r.saving" (click)="closeDelete()">Vazgeç</button>
+        <button type="button" class="sq-confirm-btn is-ok" [disabled]="r.saving" (click)="applyDelete()">
+          @if (r.saving) {
+            <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+            Siliniyor…
+          } @else {
+            <span class="material-symbols-outlined">delete</span>
+            {{ r.error ? 'Yeniden Dene' : 'Evrakı Sil' }}
+          }
+        </button>
+      </div>
+    </div>
+  }
+</dialog>
 
 <!-- Evrak Bilgileri Popup: işleme alınamayan evrakın tüm bilgileri (salt okunur) -->
 @if (infoVisible()) {

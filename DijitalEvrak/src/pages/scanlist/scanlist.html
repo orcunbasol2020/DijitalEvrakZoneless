@@ -279,41 +279,8 @@
     </div>
   </section>
 
-  <!-- İvedilik / gizlilik bilgi kartı: sabit konumlu tek kart (Dijitalleştirme Takip'teki süreç kartı gibi);
-       derecenin adı ve tüm derecelerin sıralı listesi, evrakın derecesi vurgulu -->
-  @if (degreeTipView(); as t) {
-    <div class="sq-tip" [class.is-below]="t.below" [style.left.px]="t.x" [style.top.px]="t.y" role="tooltip">
-      <div class="sq-tip-head">
-        <span class="sq-tip-text">
-          <span class="sq-tip-label">{{ t.label }}</span>
-          <span class="sq-tip-title">{{ t.title }}</span>
-        </span>
-        @if (t.chip) {
-          <span class="sq-tip-chip"><span class="material-symbols-outlined">bolt</span>{{ t.chip }}</span>
-        }
-      </div>
-      <ol class="sq-tip-scale">
-        @for (s of t.scale; track s.value) {
-          <li [class.is-current]="s.current">
-            <span class="degree-badge-circle sq-tip-badge {{ t.kind === 'urgency' ? 'urgency-badge' : 'security-badge' }} {{ s.tier }}">
-              @if (s.icon) {
-                <span class="material-symbols-outlined">{{ s.icon }}</span>
-              } @else {
-                {{ s.initial }}
-              }
-            </span>
-            <span class="sq-tip-step">{{ s.label }}</span>
-            @if (s.current) {
-              <span class="material-symbols-outlined sq-tip-check">check</span>
-            }
-          </li>
-        }
-      </ol>
-      @if (t.note) {
-        <div class="sq-tip-note">{{ t.note }}</div>
-      }
-    </div>
-  }
+  <!-- İvedilik / gizlilik bilgi kartı (ortak bileşen): rozetin üzerine gelince açılır -->
+  <app-degree-tip [tip]="degreeTip()" />
 </div>
 
 <!-- Evrak satırı: ana liste ve OCR Hataları penceresi aynı satırı kullanır -->

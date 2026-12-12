@@ -78,7 +78,7 @@ export const navigations: NavigationModel[] = [
         excludeRoles: ["Gelen Evrak", "Ön Kayıt"]
     },
     {
-        title: "Gelen Evraklar",
+        title: "Tüm Gelen Evraklar",
         url: "/documentlist",
         icon: "add_notes",
         roles: ["Yönetici"]

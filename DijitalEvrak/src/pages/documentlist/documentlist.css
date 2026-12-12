@@ -1284,3 +1284,94 @@ dialog.dl-pdf-dialog::backdrop {
     background: rgba(220, 38, 38, 0.15);
     color: #fca5a5;
 }
+
+/* =====================================================================================
+   Tüm Gelen Evraklar'a (yönetici) özel düzen. Bu dosya Giden Evraklar ve Zarflar ile ortak
+   olduğundan aşağıdaki kurallar sayfanın kök sınıfına (.in-page) bağlıdır.
+   ===================================================================================== */
+
+/* Zebra: bir açık bir koyu satır; geniş satırda göz satırı kaybetmez */
+.in-page .dl-table tbody tr:nth-child(even) td { background: var(--sq-surface-2); }
+
+/* Üzerine gelinen satır açık turkuaz, solunda turkuaz çizgi (Gelen Evraklar'la aynı); acil evrakta
+   sol çizgi kendi renginde kalır */
+.in-page .dl-table tbody tr:hover td { background: #e6f7fb; }
+.in-page .dl-table tbody tr:not(.is-attention):hover td:first-child { box-shadow: inset 3px 0 0 #0891b2; }
+
+[data-theme="dark"] .in-page .dl-table tbody tr:nth-child(even) td { background: rgba(148, 163, 184, 0.05); }
+[data-theme="dark"] .in-page .dl-table tbody tr:hover td { background: rgba(34, 211, 238, 0.12); }
+[data-theme="dark"] .in-page .dl-table tbody tr:not(.is-attention):hover td:first-child { box-shadow: inset 3px 0 0 #22d3ee; }
+
+/* Nereden altında konu: ikincil, soluk, tek satır */
+.in-page .dl-subject {
+    margin-top: 2px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--sq-muted);
+}
+
+/* Girilmemiş ivedilik / gizlilik: boş rozet yerine soluk çizgi */
+.in-page .dl-none { font-size: 13px; color: var(--sq-muted); opacity: 0.7; }
+
+/* Ayrım düğmelerindeki sayılar */
+.in-page .dl-seg-count {
+    margin-left: 5px;
+    padding: 0 6px;
+    border-radius: 999px;
+    background: var(--sq-hover);
+    color: var(--sq-muted);
+    font-size: 11px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    line-height: 17px;
+}
+
+.in-page .dl-segment button.is-active .dl-seg-count {
+    background: rgba(255, 255, 255, 0.22);
+    color: inherit;
+}
+
+/* "N hatalı" uyarısı tıklanabilir: listeyi aktarımı hatalılara süzer */
+.in-page .zl-hero-side button.st-chip.dl-hero-failed { cursor: pointer; font: inherit; font-size: 12px; font-weight: 600; }
+.in-page .zl-hero-side button.st-chip.dl-hero-failed:hover { background: #dc2626; }
+
+/* Durum süzgeci etiketi (yalnızca aktarımı hatalı): tıklanınca kalkar */
+.in-page .dl-active-chip { color: var(--sq-err); border-color: color-mix(in srgb, var(--sq-err) 35%, transparent); background: var(--sq-err-bg); }
+.in-page .dl-active-chip .material-symbols-outlined:last-child { margin-left: 2px; font-size: 16px; }
+
+/* Aktarılmadı: Dijitalleştirme Takip'e giden bağlantı */
+.in-page .dl-delivery.is-link {
+    border: 1px solid transparent;
+    cursor: pointer;
+    color: #b91c1c;
+    background: #fef2f2;
+}
+
+.in-page .dl-delivery.is-link .material-symbols-outlined { font-size: 14px; margin-left: -2px; }
+.in-page .dl-delivery.is-link:hover { border-color: #fecaca; text-decoration: underline; text-underline-offset: 2px; }
+
+[data-theme="dark"] .in-page .dl-delivery.is-link { color: #fca5a5; background: rgba(239, 68, 68, 0.12); }
+
+/* Teslim gecikti: yayınlanmış ama birime teslim edilmemiş (DELIVERY_LATE_DAYS) */
+.in-page .dl-delivery[data-tone="late"] { color: #9a3412; background: #fff7ed; }
+
+.in-page .dl-delivery[data-tone="late"] .dl-delivery-mark {
+    background: #ea580c;
+    box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.16);
+}
+
+[data-theme="dark"] .in-page .dl-delivery[data-tone="late"] { color: #fdba74; background: rgba(234, 88, 12, 0.12); }
+[data-theme="dark"] .in-page .dl-delivery[data-tone="late"] .dl-delivery-mark { background: #fb923c; }
+
+/* Durum sütunu "Teslim gecikti" etiketine yer açsın */
+.in-page .dl-col-delivery { width: 128px; }
+
+/* Önizle düğmesi: dosyası olmayan evrakta pasif, yerini korur */
+.in-page .dl-btn-icon:disabled { opacity: 0.3; cursor: not-allowed; }
+
+/* Sayfa başına evrak seçimi (liste altı) */
+.in-page .dl-page-size { margin-left: auto; font-size: 12px; color: var(--sq-muted); }
+.in-page .dl-page-size + .dl-pager-btns { margin-left: 0; }

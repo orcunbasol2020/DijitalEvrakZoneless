@@ -39,6 +39,7 @@ import { UPLOAD_DOCUMENT_ROLES, UploadDocumentModal } from '../../../components/
 import { DocumentNumberUploadError, DocumentUploadFlow } from '../../services/document-upload-flow';
 import { ScanPoolPullModal } from '../../../components/scan-pool-pull-modal/scan-pool-pull-modal';
 import { DocNoCopyButton } from '../../../components/doc-no-copy-button/doc-no-copy-button';
+import { DegreeTip, DegreeTipState, degreeTipAt } from '../../../components/degree-tip/degree-tip';
 import { isPublished, isPublishFailed, isPublishing, isSentToPublish, publishStatusLabel } from '../../models/publishstatus.model';
 import { FormsModule } from '@angular/forms';
 import { DocumentTypeLabels } from '../../models/documenttype.model';
@@ -150,7 +151,8 @@ function writeStored(key: string, value: string): void {
     FormsModule,
     UploadDocumentModal,
     ScanPoolPullModal,
-    DocNoCopyButton
+    DocNoCopyButton,
+    DegreeTip
   ],
   templateUrl: './scanlist.html',
   // scanlist.css popup stilleri (pa-, zh-, ei-) Yönetici ve Birim listeleriyle ortaktır;
@@ -1203,56 +1205,16 @@ export default class Scanlist {
     if (row) this.#takeIfFree(row);
   }
 
-  // ---- İvedilik / gizlilik bilgi kartı ----
-  // Dijitalleştirme Takip'teki süreç kartıyla aynı yaklaşım: rozetin üzerine gelince sabit konumlu tek kart
-  // açılır (liste kaydırılabilir alanda kesilmesin diye). Kartta derecenin adı ve tüm derecelerin sıralı
-  // listesi bulunur, evrakın derecesi vurgulanır; acil ivedilikte listede öne alındığı belirtilir.
-  readonly degreeTip = signal<{ x: number; y: number; below: boolean; kind: 'urgency' | 'security'; value: number } | null>(null);
+  // ---- İvedilik / gizlilik bilgi kartı (ortak DegreeTip bileşeni) ----
+  readonly degreeTip = signal<DegreeTipState | null>(null);
 
-  showDegreeTip(event: Event, kind: 'urgency' | 'security', value: number): void {
-    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-    // Kart rozetin üstünde açılır; üstte yer yoksa (kart ~230px) altında
-    const below = rect.top < 250;
-    this.degreeTip.set({ x: rect.left + rect.width / 2, y: below ? rect.bottom + 10 : rect.top - 10, below, kind, value });
+  showDegreeTip(event: Event, kind: DegreeTipState['kind'], value: number): void {
+    this.degreeTip.set(degreeTipAt(event, kind, value));
   }
 
   hideDegreeTip(): void {
     if (this.degreeTip()) this.degreeTip.set(null);
   }
-
-  readonly degreeTipView = computed(() => {
-    const tip = this.degreeTip();
-    if (!tip) return null;
-    if (tip.kind === 'urgency') {
-      const attention = ATTENTION_URGENCIES.has(tip.value);
-      return {
-        ...tip,
-        label: 'İvedilik',
-        title: this.urgencyDegreeMap[tip.value] ?? '-',
-        chip: attention ? 'Acil' : null,
-        note: attention ? 'Önceliğe göre sıralamada öne alınır; satırda renkli şeritle işaretlenir.' : null,
-        // Dikkat sırasıyla: Yıldırım, Günlüdür, Çok Acele, Acele, İvedi Süreli, Normal
-        scale: this.urgencyOptions.map(o => ({
-          value: o.value, label: o.label, current: o.value === tip.value,
-          tier: this.urgencyDegreeBadgeClassMap[o.value] || 'degree-tier-1',
-          initial: this.urgencyDegreeInitialMap[o.value] || '-', icon: null as string | null
-        }))
-      };
-    }
-    return {
-      ...tip,
-      label: 'Gizlilik',
-      title: this.securityDegreeMap[tip.value] ?? '-',
-      chip: null,
-      note: null,
-      // Yüksekten düşüğe: Kripto ... Tasnif Dışı
-      scale: this.securityOptions.map(o => ({
-        value: o.value, label: o.label, current: o.value === tip.value,
-        tier: this.securityDegreeBadgeClassMap[o.value] || 'degree-tier-1',
-        initial: '', icon: this.securityDegreeIconMap[o.value] || 'help'
-      }))
-    };
-  });
 
   // ---- Satır klavye kısayolları ----
   // ↑ ↓ satırlar arasında gezinir, Enter evrak bilgileri, Boşluk önizleme, İ satırın ana eylemi
