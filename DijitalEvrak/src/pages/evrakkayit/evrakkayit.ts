@@ -8,6 +8,7 @@ import GenericModel from '../../../components/generic-model/generic-model';
 import { CommonModule } from '@angular/common';
 import { BreadcrumbModel } from '../layouts/breadcrumb/breadcrumb';
 import { IncomingDocumentService } from '../../services/incomingdocument';
+import { isPdfBlob, pdfObjectUrl } from '../../services/pdf-blob';
 import { ScannedDocumentService } from '../../services/scanneddocument';
 import { printSingleLabels, readLabelFormat } from '../../utils/label-print';
 import { Department, DepartmentModel } from '../../services/department';
@@ -289,22 +290,18 @@ export default class Evrakkayit implements OnInit {
     return this.form.get('securityDegree') as FormControl<SecurityDegreeEnum | null>;
   }
 
-  private pdfFileName = signal<string>('');
+  // Evrak PDF'i token'lı istekle blob olarak alınır; iframe'e ve "Yeni Sekmede" bağlantısına blob adresi verilir
+  private readonly pdfBlobUrl = signal<string | null>(null);
+  private pdfSub?: Subscription;
+  readonly #pdfCleanup = inject(DestroyRef).onDestroy(() => this.clearPdf());
 
-  // PDF URL signal, sadece değer döndürüyor
   readonly pdfUrl = computed<SafeResourceUrl | null>(() => {
-    const fileName = this.pdfFileName();
-    if (!fileName) return null;
-
-    const url = this.incomingDocumentService.getPdfUrl(fileName) + '#zoom=80';
-    return this.sanitizer.bypassSecurityTrustResourceUrl(url);
+    const url = this.pdfBlobUrl();
+    return url ? this.sanitizer.bypassSecurityTrustResourceUrl(url + '#zoom=80') : null;
   });
 
   // "Yeni sekmede aç" bağlantısı için ham PDF adresi
-  readonly pdfRawUrl = computed<string | null>(() => {
-    const fileName = this.pdfFileName();
-    return fileName ? this.incomingDocumentService.getPdfUrl(fileName) : null;
-  });
+  readonly pdfRawUrl = computed<string | null>(() => this.pdfBlobUrl());
 
   // PDF yükleme hazır flag sinyali
   readonly isPdfReady = signal(false);
@@ -1078,18 +1075,31 @@ export default class Evrakkayit implements OnInit {
   }
 
   setPdf(fileName: string) {
-    if (!fileName) {
-      this.isPdfReady.set(false);
-      this.pdfFileName.set('');
-      return;
-    }
+    this.clearPdf();
+    if (!fileName) return;
 
-    this.pdfFileName.set(fileName);
+    this.pdfSub = this.incomingDocumentService.getPdfFile(fileName).subscribe({
+      next: async res => {
+        if (!await isPdfBlob(res.body)) {
+          this.toast.showToast('Evrak açılamadı', 'Evrakın dosyası PDF değil ya da boş.', 'error');
+          return;
+        }
+        this.pdfBlobUrl.set(pdfObjectUrl(res.body!));
+        this.isPdfReady.set(true);
+      },
+      error: err => this.toast.showToast('Evrak açılamadı',
+        err?.status === 404 ? 'Evrakın dosyası sunucuda bulunamadı.'
+          : err?.status === 401 ? 'Oturum süresi dolmuş olabilir, sayfayı yenileyin.'
+          : `Belge açılamadı${err?.status ? ' (' + err.status + ')' : ''}.`, 'error')
+    });
+  }
 
-    // URL hazır olduktan sonra iframe’in yüklenmesini beklemek için küçük delay
-    setTimeout(() => {
-      this.isPdfReady.set(true);
-    }, 0);
+  private clearPdf(): void {
+    this.pdfSub?.unsubscribe();
+    this.isPdfReady.set(false);
+    const url = this.pdfBlobUrl();
+    if (url) URL.revokeObjectURL(url);
+    this.pdfBlobUrl.set(null);
   }
 
   saveDetail() {

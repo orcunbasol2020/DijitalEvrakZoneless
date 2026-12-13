@@ -1,5 +1,4 @@
 import { DepartmentId } from '../models/ids';
-import { environment } from '../environments/environment';
 import { Injectable, inject, signal } from '@angular/core';
 import { HttpService } from './http';
 import { IncomingDocumentDistributionModel, IncomingDocumentModel } from '../models/incoming-document/incoming-document.model';
@@ -310,12 +309,6 @@ export class IncomingDocumentService {
    */
   revertToPreRegistration(id: string) {
     return this.httpService.post<{ message?: string }>(`${this.baseUrl}RevertToPreRegistration`, { id }, skipErrorToast());
-  }
-
-  // PDF URL ÜRETİCİ
-  getPdfUrl(fileName: string): string {
-    if (!fileName) return '';
-    return `${environment.apiUrl}api/ScannedDocuments/GetPdf?fileName=${encodeURIComponent(fileName)}`;
   }
 
   /** Evrakın dosyası blob olarak (önizleme penceresi için); hata ekranda gösterileceği için toast çıkmaz */

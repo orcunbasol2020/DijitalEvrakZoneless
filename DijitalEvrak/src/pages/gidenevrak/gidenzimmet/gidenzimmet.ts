@@ -294,6 +294,7 @@ export default class Gidenzimmet implements OnInit {
     const allocationId = this.wetSignedAllocationId();
     if (!allocationId) return;
 
-    window.open(this.allocationService.getWetSignedDownloadUrl(allocationId), '_blank');
+    // Hata durumunda genel hata toast'ı (error-interceptor) gösterilir
+    this.allocationService.downloadWetSignedDocument(allocationId).catch(() => { });
   }
 }

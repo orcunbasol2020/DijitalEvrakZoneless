@@ -2,6 +2,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   ElementRef,
   inject,
   signal,
@@ -22,6 +23,7 @@ import { firstValueFrom } from 'rxjs';
 import { ActivatedRoute, Router } from '@angular/router';
 import { IncomingDocumentService } from '../../services/incomingdocument';
 import { ScanThumb } from './scan-thumb';
+import { isPdfBlob, pdfObjectUrl } from '../../services/pdf-blob';
 import { ScanInfoModal } from '../../../components/scan-info-modal/scan-info-modal';
 import { documentYearOptions, isValidDocumentNo, normalizeDocumentNo, withDocumentYear } from '../../utils/document-number';
 
@@ -62,12 +64,32 @@ export default class Scanneddocument implements OnInit, OnDestroy {
   readonly sourceFilter = signal('');
   readonly infoOpen = signal(false);
 
+  // Tek evrak görünümündeki PDF token'lı istekle blob olarak alınır; iframe'e blob adresi verilir
+  readonly #pdfBlobUrl = signal<string | null>(null);
   readonly pdfUrl = computed<SafeResourceUrl>(() => {
+    const url = this.#pdfBlobUrl();
+    return url ? this.sanitizer.bypassSecurityTrustResourceUrl(url + '#zoom=100') : '';
+  });
+  readonly #pdfLoader = effect(onCleanup => {
     const doc = this.currentDocument();
-    if (!doc?.fileName) return '';
-    return this.sanitizer.bypassSecurityTrustResourceUrl(
-      this.service.getPdfUrl(doc.source, doc.fileName) + '#zoom=100'
-    );
+    if (this.viewMode() !== 'single' || !doc?.fileName) return;
+
+    let objectUrl: string | null = null;
+    let cancelled = false;
+    const sub = this.service.getScanPoolPdf(doc.source, doc.fileName).subscribe({
+      next: async res => {
+        if (!await isPdfBlob(res.body) || cancelled) return;
+        objectUrl = pdfObjectUrl(res.body!);
+        this.#pdfBlobUrl.set(objectUrl);
+      },
+      error: err => console.error('Taranmış evrak açılamadı:', err)
+    });
+    onCleanup(() => {
+      cancelled = true;
+      sub.unsubscribe();
+      this.#pdfBlobUrl.set(null);
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    });
   });
 
   sourceLabel(source: string): string {

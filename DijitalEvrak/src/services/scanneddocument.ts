@@ -74,7 +74,8 @@ export class ScannedDocumentService {
       { context: new HttpContext().set(SKIP_ERROR_TOAST, true) });
   }
 
-  // Önizleme PDF'i (belge havuzda kalır); token istemez, iframe src'ye doğrudan verilebilir
+  // Küçük resim (pdf.js) adresi; token'ı pdf-thumbnail başlıkla ekler. iframe'e doğrudan verilmez (token gitmez),
+  // önizleme için getScanPoolPdf kullanılır
   getPdfUrl(source: string, fileName: string): string {
     if (!source || !fileName) return '';
     return `${environment.apiUrl}api/ScannedDocuments/GetScanPoolPdf?source=${encodeURIComponent(source)}&fileName=${encodeURIComponent(fileName)}`;
