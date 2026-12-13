@@ -1,0 +1,148 @@
+/* ============================================================
+   Kurum / Birim / Kullanıcı (Com) aktarımı
+   Durum paneli tarama servisinin kartından (sis-*), kart / tablo /
+   boş durum Hata Logları ile ortak setlerden (st-*, zl-*, sp-*) gelir;
+   burada yalnızca bu ekrana özgü "ca-" sınıfları var.
+   ============================================================ */
+
+.ca-panel {
+    margin-bottom: 16px;
+}
+
+.ca-sub {
+    font-size: 12.5px;
+    color: #64748b;
+    margin-top: 2px;
+}
+
+.ca-pods {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin: 12px 22px 0;
+}
+
+.ca-pod {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    background: #f1f5f9;
+    color: #334155;
+}
+
+.ca-pod .material-symbols-outlined {
+    font-size: 15px;
+}
+
+.ca-pod-Error,
+.ca-pod-Unresponsive {
+    background: #fef2f2;
+    color: #b91c1c;
+}
+
+.ca-pod-Running {
+    background: #eff6ff;
+    color: #1d4ed8;
+}
+
+.ca-foot {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.ca-hint {
+    font-size: 12.5px;
+    color: #64748b;
+}
+
+.ca-confirm {
+    font-size: 13px;
+    font-weight: 500;
+    color: #92400e;
+}
+
+.ca-foot-actions {
+    display: inline-flex;
+    gap: 8px;
+}
+
+/* ---- Tablo ---- */
+.ca-row {
+    cursor: pointer;
+}
+
+.ca-row:focus-visible td {
+    outline: none;
+    background: #f0f9ff;
+}
+
+.ca-row.is-open td {
+    background: #f8fafc;
+}
+
+.ca-nowrap {
+    white-space: nowrap;
+}
+
+.ca-muted {
+    color: #64748b;
+}
+
+/* Özet tek satıra sığdırılır; tamamı satır açılınca görünür */
+.ca-table td.ca-summary {
+    width: 100%;
+    max-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.ca-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.ca-badge .material-symbols-outlined {
+    font-size: 15px;
+}
+
+.ca-badge.is-ok {
+    background: #ecfdf5;
+    color: #047857;
+}
+
+.ca-badge.is-error {
+    background: #fef2f2;
+    color: #b91c1c;
+}
+
+.ca-badge.is-running {
+    background: #eff6ff;
+    color: #1d4ed8;
+}
+
+.ca-detail td {
+    background: #f8fafc;
+    padding: 10px 16px 14px;
+}
+
+.ca-line {
+    font-size: 13px;
+    line-height: 1.6;
+    color: #334155;
+}
+
+.ca-line.is-error {
+    color: #b91c1c;
+}

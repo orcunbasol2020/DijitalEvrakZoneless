@@ -238,6 +238,14 @@ export const routes: Routes = [
                 data: { roles: ["Yönetici"] }
             },
             {
+                // HITIT Com tabloları (kurum, birim, kullanıcı) aktarımı: durum, son turlar, Şimdi Aktar.
+                // Backend uçları yalnızca yöneticiye açık.
+                path: 'com-aktarim',
+                loadComponent: () => import('./pages/com-aktarim/com-aktarim'),
+                canActivate: [roleGuard],
+                data: { roles: ["Yönetici"] }
+            },
+            {
                 // Rollerin hangi menüyü gördüğü ve hangi sayfayı açabildiği; Menü Yetkileri ekranından
                 // değiştirilemez, her zaman yalnızca yönetici (bkz. services/menu-permission FIXED_URLS)
                 path: 'menu-yetkileri',

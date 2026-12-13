@@ -266,6 +266,12 @@ export const navigations: NavigationModel[] = [
         roles: ["Yönetici"]
     },
     {
+        title: "Kurum / Birim Aktarımı",
+        url: "/com-aktarim",
+        icon: "sync_alt",
+        roles: ["Yönetici"]
+    },
+    {
         title: "Hata Logları",
         url: "/error-logs",
         icon: "bug_report",
