@@ -1101,6 +1101,9 @@ dialog.sq-confirm-dialog {
 /* Satıra tıklayınca Evrak Bilgileri açılır */
 .sq-row.is-clickable {
     cursor: pointer;
+    /* ↑ ↓ ile odaklanan satır üst çubuğun ve yapışık sütun başlığının altında kalmasın */
+    scroll-margin-top: calc(var(--header-height, 60px) + 48px);
+    scroll-margin-bottom: 12px;
 }
 
 .sq-row.is-clickable:focus-visible {

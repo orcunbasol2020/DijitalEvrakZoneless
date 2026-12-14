@@ -162,7 +162,8 @@ function writeStored(key: string, value: string): void {
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
     '(window:scroll)': 'hideDegreeTip(); hideRowTip()',
-    '(document:keydown.escape)': 'hideDegreeTip(); hideRowTip()'
+    '(document:keydown.escape)': 'onEscape()',
+    '(document:keydown)': 'onPageKey($event)'
   }
 })
 export default class Scanlist {
@@ -1265,6 +1266,9 @@ export default class Scanlist {
   // (İşleme Al, Evrak Kayıt...). Yalnızca odak satırın kendisindeyken çalışır.
   onRowKey(event: KeyboardEvent, item: ScanListRow): void {
     if (event.target !== event.currentTarget || event.altKey || event.ctrlKey || event.metaKey) return;
+    // Evrak Bilgileri penceresi (dialog değil, katman) açıkken odak arkadaki satırda kalır; tuşlar arkadaki
+    // satıra işlemesin (Boşluk önizleme açmasın, İ sayfadan çıkarmasın)
+    if (this.infoVisible()) return;
     const row = event.currentTarget as HTMLElement;
     const key = event.key;
     if (key === 'Enter') {
@@ -1274,13 +1278,34 @@ export default class Scanlist {
     } else if (key === 'ArrowDown' || key === 'ArrowUp') {
       const rows = Array.from(row.parentElement?.querySelectorAll<HTMLElement>(':scope > .sq-row.is-clickable') ?? []);
       rows[rows.indexOf(row) + (key === 'ArrowDown' ? 1 : -1)]?.focus();
-    } else if (key.toLocaleLowerCase('tr') === 'i') {
+    } else if (key === 'i' || key === 'İ' || key === 'I') {
+      // 'I'.toLocaleLowerCase('tr') 'ı' olur; Caps Lock ya da İngilizce klavyede de çalışsın diye açıkça
       if (this.primaryAction(item).kind === 'info') return;
       this.runPrimary(item);
     } else {
       return;
     }
     event.preventDefault();
+  }
+
+  // Odak hiçbir yerde değilken (sayfa yeni açıldı, pencere kapandı) ↓ / ↑ ilk satıra odaklanır; kısayollar
+  // bunun için önce satıra Tab ile gelmeyi gerektirmez. Yazı alanlarında ve açık pencerelerde çalışmaz.
+  onPageKey(event: KeyboardEvent): void {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    if (event.altKey || event.ctrlKey || event.metaKey || this.infoVisible()) return;
+    if (event.target !== document.body) return;
+    const first = document.querySelector<HTMLElement>('.sq-page .sq-list > .sq-row.is-clickable');
+    if (!first) return;
+    event.preventDefault();
+    first.focus();
+  }
+
+  // Esc açık Evrak Bilgileri penceresini kapatır (önizleme ve onay pencereleri dialog, Esc'i kendileri işler)
+  onEscape(): void {
+    this.hideDegreeTip();
+    this.hideRowTip();
+    // Bilgiler üzerinde açılmış bir dialog (önizleme, onay) varsa Esc yalnızca onu kapatır
+    if (this.infoVisible() && !document.querySelector('dialog[open]')) this.closeInfo();
   }
 
   // Popup içeriği: başlıkta evrak no + konu ve durum çipleri, altında sınıflandırma
@@ -1371,6 +1396,8 @@ export default class Scanlist {
 
   openInfo(item: ScanListRow): void {
     if (!item.id) return;
+    const active = document.activeElement;
+    this.infoReturnRow = active instanceof HTMLElement && active.classList.contains('sq-row') ? active : null;
     this.infoDoc.set(item);
     this.infoTab.set('info');
     this.infoVisible.set(true);
@@ -1397,8 +1424,22 @@ export default class Scanlist {
     });
   }
 
+  // Pencere içindeki bir düğmeye tıklanınca odak pencereye geçer, pencere kapanınca boşa düşer; odak açılan
+  // satıra döner ki ↑ ↓ kaldığı yerden devam etsin
+  private infoReturnRow: HTMLElement | null = null;
+
   closeInfo(): void {
     this.infoVisible.set(false);
+    const row = this.infoReturnRow;
+    this.infoReturnRow = null;
+    if (!row) return;
+    // Pencere bir sonraki çizimde DOM'dan kalkar; odağın nereye düştüğüne ondan sonra bakılır
+    setTimeout(() => {
+      const active = document.activeElement;
+      if (row.isConnected && (!active || active === document.body || !active.isConnected)) {
+        row.focus({ preventScroll: true });
+      }
+    });
   }
 
   // Nereden / Nereye adları için birim ve dış kurum listeleri popup ilk açıldığında bir kez çekilir
