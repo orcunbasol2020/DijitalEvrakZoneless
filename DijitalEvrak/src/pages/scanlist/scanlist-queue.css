@@ -8,6 +8,7 @@ dialog.sq-pdf-dialog,
 dialog.sq-confirm-dialog {
     --sq-surface: #ffffff;
     --sq-surface-2: #f8fafc;
+    --sq-head-bg: #e8eef5;   /* liste sütun başlığı: zebradan bir kademe koyu, hafif mavimsi */
     --sq-border: #e5e9f0;
     --sq-border-strong: #cfd8e3;
     --sq-text: #1e293b;
@@ -45,6 +46,7 @@ dialog.sq-confirm-dialog {
 [data-theme="dark"] dialog.sq-confirm-dialog {
     --sq-surface: #232c3b;
     --sq-surface-2: #1c2431;
+    --sq-head-bg: #2b3546;
     --sq-border: #364152;
     --sq-border-strong: #4a5568;
     --sq-text: #e2e8f0;
@@ -1553,24 +1555,28 @@ dialog.sq-confirm-dialog::backdrop {
     .sq-confirm-flow { width: 100%; padding-left: 46px; }
 }
 
-/* ---- Sütun başlıkları: satırla aynı ızgara; çerçevesiz, küçük ve soluk ---- */
+/* ---- Sütun başlıkları: satırla aynı ızgara; zebradan ayrışan nötr zemin, küçük büyük harf ----
+   Sayfa kaydırılınca üst çubuğun altında yapışık kalır; zemin bu yüzden opak (satırlar arkadan görünmesin). */
 .sq-row.sq-colhead {
-    padding-top: 0;
-    padding-bottom: 0;
+    position: sticky;
+    top: var(--header-height, 60px);
+    z-index: 2;
+    padding-top: 9px;
+    padding-bottom: 9px;
     border-color: transparent;
-    background: transparent;
+    background: var(--sq-head-bg);
     box-shadow: none;
     font-size: var(--sq-fs-xs);
     font-weight: 600;
     letter-spacing: 0.04em;
     text-transform: uppercase;
-    color: var(--sq-muted);
+    color: var(--sq-text-2);
     cursor: default;
 }
 
 .sq-row.sq-colhead:hover {
     border-color: transparent;
-    background: transparent;
+    background: var(--sq-head-bg);
     box-shadow: none;
 }
 
