@@ -1,5 +1,5 @@
-import { environment } from '../environments/environment';
 import { Injectable, inject } from '@angular/core';
+import { HttpClient } from '@angular/common/http';
 import { firstValueFrom } from 'rxjs';
 import { HttpService } from './http';
 import { OutgoingDocumentAllocationModel } from '../models/outgoingdocumentallocation.model';
@@ -17,6 +17,7 @@ export interface OutgoingAllocationRequest {
 export class OutgoingDocumentAllocation {
 
   private httpService = inject(HttpService);
+  readonly #http = inject(HttpClient);
 
   // Backend route
   private baseUrl = 'api/OutgoingDocumentAllocations';
@@ -111,8 +112,18 @@ export class OutgoingDocumentAllocation {
     );
   }
 
-  // Islak imzalı belgeyi indirmek için backend URL'i (anchor/window.open ile kullanılır)
-  getWetSignedDownloadUrl(allocationId: string): string {
-    return `${environment.apiUrl}${this.baseUrl}/DownloadWetSignedDocument?allocationId=${encodeURIComponent(allocationId)}`;
+  // Islak imzalı belge token'lı istekle blob olarak indirilir; dosya adı Content-Disposition'dan okunur
+  async downloadWetSignedDocument(allocationId: string): Promise<void> {
+    const response = await firstValueFrom(this.#http.get(
+      `${this.baseUrl}/DownloadWetSignedDocument?allocationId=${encodeURIComponent(allocationId)}`,
+      { responseType: 'blob', observe: 'response' }));
+    const disposition = response.headers.get('Content-Disposition') ?? '';
+    const match = /filename\*=UTF-8''([^;]+)|filename="?([^";]+)"?/i.exec(disposition);
+    const objectUrl = URL.createObjectURL(response.body!);
+    const a = document.createElement('a');
+    a.href = objectUrl;
+    a.download = match ? decodeURIComponent(match[1] ?? match[2]) : 'islak-imzali-belge';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 10_000);
   }
 }

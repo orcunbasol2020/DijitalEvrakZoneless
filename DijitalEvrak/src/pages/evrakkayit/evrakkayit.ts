@@ -8,6 +8,9 @@ import GenericModel from '../../../components/generic-model/generic-model';
 import { CommonModule } from '@angular/common';
 import { BreadcrumbModel } from '../layouts/breadcrumb/breadcrumb';
 import { IncomingDocumentService } from '../../services/incomingdocument';
+import { isPdfBlob, pdfObjectUrl } from '../../services/pdf-blob';
+import { ScannedDocumentService } from '../../services/scanneddocument';
+import { printSingleLabels, readLabelFormat } from '../../utils/label-print';
 import { Department, DepartmentModel } from '../../services/department';
 import { ExternalInstitutionModel, INSTITUTION_CREATOR_ROLES, INSTITUTION_MIN_SEARCH, institutionSearch } from '../../services/external-institution';
 import { InstitutionCreateDialog } from '../../components/institution-create-dialog/institution-create-dialog';
@@ -111,6 +114,18 @@ export default class Evrakkayit implements OnInit {
 
   // Başlık kutusu ve alt özette gösterilen evrak sayısı (qrCode)
   readonly documentNo = signal<string>('');
+
+  // Evrak numarasının tekli etiketi (TSC 50 × 30 mm); Etiket Oluştur'daki tekli baskıyla aynı kod ve biçim (QR / barkod)
+  printLabel() {
+    const no = this.documentNo().trim();
+    if (!no) return;
+    try {
+      printSingleLabels([no], readLabelFormat());
+    } catch (err) {
+      // Barkod (Code 128) yalnızca İngilizce harf, rakam ve işaretleri basabilir
+      this.toast.showToast('Etiket basılamadı', err instanceof Error ? err.message : 'Etiket oluşturulamadı.', 'error');
+    }
+  }
 
   // Sol karttaki sekmeler (Bootstrap tab JS yerine sinyal ile yönetilir)
   readonly activeTab = signal<EvrakKayitTab>('general');
@@ -275,22 +290,18 @@ export default class Evrakkayit implements OnInit {
     return this.form.get('securityDegree') as FormControl<SecurityDegreeEnum | null>;
   }
 
-  private pdfFileName = signal<string>('');
+  // Evrak PDF'i token'lı istekle blob olarak alınır; iframe'e ve "Yeni Sekmede" bağlantısına blob adresi verilir
+  private readonly pdfBlobUrl = signal<string | null>(null);
+  private pdfSub?: Subscription;
+  readonly #pdfCleanup = inject(DestroyRef).onDestroy(() => this.clearPdf());
 
-  // PDF URL signal, sadece değer döndürüyor
   readonly pdfUrl = computed<SafeResourceUrl | null>(() => {
-    const fileName = this.pdfFileName();
-    if (!fileName) return null;
-
-    const url = this.incomingDocumentService.getPdfUrl(fileName) + '#zoom=80';
-    return this.sanitizer.bypassSecurityTrustResourceUrl(url);
+    const url = this.pdfBlobUrl();
+    return url ? this.sanitizer.bypassSecurityTrustResourceUrl(url + '#zoom=80') : null;
   });
 
   // "Yeni sekmede aç" bağlantısı için ham PDF adresi
-  readonly pdfRawUrl = computed<string | null>(() => {
-    const fileName = this.pdfFileName();
-    return fileName ? this.incomingDocumentService.getPdfUrl(fileName) : null;
-  });
+  readonly pdfRawUrl = computed<string | null>(() => this.pdfBlobUrl());
 
   // PDF yükleme hazır flag sinyali
   readonly isPdfReady = signal(false);
@@ -313,13 +324,58 @@ export default class Evrakkayit implements OnInit {
   readonly showSecurityStamp = computed(() => !this.hasDocument() && !!this.securityStamp());
 
   // ---- Belge Yükle (Evrak Kayıt içinden) ----
-  // Akış Evrak Kabul / QR Okut ile aynı: yükle -> evrak Kayıt Tamamlandı ->
+  // Akış Ön Kayıtlar / QR Okut ile aynı: yükle -> evrak Kayıt Tamamlandı ->
   // zimmet yükleyene Devir (DocumentUploadFlow). Sonuç ekrana yansıtılır.
   private readonly roleService = inject(RoleService);
   private readonly uploadFlow = inject(DocumentUploadFlow);
   readonly canUploadDocument = computed(() => this.roleService.hasAny(UPLOAD_DOCUMENT_ROLES));
   // Sunucudan yüklenen evrak; yükleme penceresine verilir
   private readonly loadedDoc = signal<IncomingDocumentModel | null>(null);
+
+  // ---- Belgeden okunan öneriler (sayfa sayısı, orijinal no, evrak tarihi) ----
+  // PDF'in metin katmanından okunur; yalnızca boş alanlara yazılır, yanında "Belgeden okundu" işareti çıkar.
+  // Kullanıcı değeri değiştirince işaret kalkar. Okunamazsa ya da istek başarısızsa hiçbir şey yapılmaz.
+  readonly #scannedDocuments = inject(ScannedDocumentService);
+  readonly pdfSuggestions = signal<{ orginalNo?: string; documentDate?: string; pageCount?: number }>({});
+
+  private suggestFromPdf(doc: IncomingDocumentModel) {
+    this.pdfSuggestions.set({});
+    const id = doc.id;
+    if (!doc.documentName || !id) return;
+
+    this.#scannedDocuments.getPdfFields(doc.documentName).subscribe(fields => {
+      // Bu arada başka evrak açıldıysa ya da alanlar düzenlemeye kapalıysa (yayınlanmış) dokunulmaz
+      if (!fields || this.loadedDoc()?.id !== id) return;
+      const suggested: { orginalNo?: string; documentDate?: string; pageCount?: number } = {};
+
+      const orginalNo = this.form.get('orginalNo');
+      if (fields.originalNo && orginalNo?.enabled && !String(orginalNo.value ?? '').trim()) {
+        orginalNo.setValue(fields.originalNo);
+        suggested.orginalNo = fields.originalNo;
+      }
+      const documentDate = this.form.get('documentDate');
+      const date = fields.documentDate?.split('T')[0];
+      if (date && documentDate?.enabled && !documentDate.value) {
+        documentDate.setValue(date);
+        suggested.documentDate = date;
+      }
+      const pageCount = this.formDetail.get('pageCount');
+      if (fields.pageCount && pageCount?.enabled && (pageCount.value === null || pageCount.value === '' || pageCount.value === undefined)) {
+        pageCount.setValue(fields.pageCount);
+        suggested.pageCount = fields.pageCount;
+      }
+      this.pdfSuggestions.set(suggested);
+    });
+  }
+
+  /** Alan hâlâ belgeden okunan değeri taşıyor mu (işaret için) */
+  isPdfSuggested(field: 'orginalNo' | 'documentDate' | 'pageCount'): boolean {
+    const value = this.pdfSuggestions()[field];
+    if (value === undefined) return false;
+    const control = field === 'pageCount' ? this.formDetail.get(field) : this.form.get(field);
+    return String(control?.value ?? '') === String(value);
+  }
+
   readonly uploadDoc = signal<IncomingDocumentModel | null>(null);
   readonly uploadLoading = signal(false);
 
@@ -442,6 +498,8 @@ export default class Evrakkayit implements OnInit {
     this.form.patchValue({ documentName: doc.documentName ?? '' });
     this.formDetail.patchValue({ status: doc.status });
     this.applyDocumentFile(doc);
+    // Belge yeni yüklendiyse sayfa sayısı, orijinal no ve tarih belgeden önerilir
+    if (doc.documentName) this.suggestFromPdf(doc);
 
     if (doc.documentName || !doc.id || attempt >= 3) return;
 
@@ -580,6 +638,7 @@ export default class Evrakkayit implements OnInit {
         this.applyExternalInstitution(doc);
 
         this.patchDetail(doc);
+        this.suggestFromPdf(doc);
 
       });
 
@@ -1016,18 +1075,31 @@ export default class Evrakkayit implements OnInit {
   }
 
   setPdf(fileName: string) {
-    if (!fileName) {
-      this.isPdfReady.set(false);
-      this.pdfFileName.set('');
-      return;
-    }
+    this.clearPdf();
+    if (!fileName) return;
 
-    this.pdfFileName.set(fileName);
+    this.pdfSub = this.incomingDocumentService.getPdfFile(fileName).subscribe({
+      next: async res => {
+        if (!await isPdfBlob(res.body)) {
+          this.toast.showToast('Evrak açılamadı', 'Evrakın dosyası PDF değil ya da boş.', 'error');
+          return;
+        }
+        this.pdfBlobUrl.set(pdfObjectUrl(res.body!));
+        this.isPdfReady.set(true);
+      },
+      error: err => this.toast.showToast('Evrak açılamadı',
+        err?.status === 404 ? 'Evrakın dosyası sunucuda bulunamadı.'
+          : err?.status === 401 ? 'Oturum süresi dolmuş olabilir, sayfayı yenileyin.'
+          : `Belge açılamadı${err?.status ? ' (' + err.status + ')' : ''}.`, 'error')
+    });
+  }
 
-    // URL hazır olduktan sonra iframe’in yüklenmesini beklemek için küçük delay
-    setTimeout(() => {
-      this.isPdfReady.set(true);
-    }, 0);
+  private clearPdf(): void {
+    this.pdfSub?.unsubscribe();
+    this.isPdfReady.set(false);
+    const url = this.pdfBlobUrl();
+    if (url) URL.revokeObjectURL(url);
+    this.pdfBlobUrl.set(null);
   }
 
   saveDetail() {
@@ -1276,6 +1348,7 @@ export default class Evrakkayit implements OnInit {
       this.applyExternalInstitution(doc);
 
       this.patchDetail(doc);
+      this.suggestFromPdf(doc);
 
     });
   }

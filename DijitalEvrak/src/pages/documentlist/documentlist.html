@@ -1,8 +1,9 @@
-<app-generic pageTitle="Gelen Evraklar"
-  [breadcrumbs]="[{title: 'Gelen Evraklar', url: 'documentlist', icon: ''}]">
+<app-generic pageTitle="Tüm Gelen Evraklar"
+  [breadcrumbs]="[{title: 'Tüm Gelen Evraklar', url: 'documentlist', icon: ''}]">
 </app-generic>
 
-<div class="sq-page dl-page">
+<!-- in-page: bu sayfaya özel stiller (documentlist.css Giden Evraklar ve Zarflar ile ortak) -->
+<div class="sq-page dl-page in-page">
   <!-- Üst kart: solda sayfa kimliği, sağda evrak sayısı ve yenile (Birim Gelen Evrakları ile aynı düzen) -->
   <section class="sp-hero zl-hero zl-hero-split zl-hero-slim dl-hero">
     <div class="sp-hero-top">
@@ -10,16 +11,18 @@
         <span class="material-symbols-outlined">folder</span>
       </span>
       <div>
-        <h4 class="sp-hero-title">Gelen Evraklar</h4>
+        <h4 class="sp-hero-title">Tüm Gelen Evraklar</h4>
       </div>
     </div>
 
     <div class="zl-hero-side">
+      <!-- Tıklanınca liste yalnızca aktarımı hatalı evraklara süzülür -->
       @if (failedCount()) {
-        <span class="st-chip dl-hero-failed" [title]="failedCount() + ' evrakın Atlas aktarımı hatalı'">
+        <button type="button" class="st-chip dl-hero-failed" [title]="failedCount() + ' evrakın Atlas aktarımı hatalı · yalnızca bunları göster'"
+          (click)="showFailedOnly()">
           <span class="material-symbols-outlined">cloud_off</span>
           {{ failedCount() }} hatalı
-        </span>
+        </button>
       }
       <!-- Excel'e Aktar ve Yenile yarı saydam; Evrak Yükle beyaz, Yenile en sağda -->
       <button type="button" class="st-hero-btn dl-hero-ghost dl-hero-export" title="Listeyi Excel'e aktar"
@@ -35,7 +38,7 @@
   </section>
 
   <section class="sq-panel dl-list-panel">
-  <!-- Arama ve süzgeçler: liste kartının başlık şeridi (Evrak Kabul'deki kart başlığı gibi);
+  <!-- Arama ve süzgeçler: liste kartının başlık şeridi (Ön Kayıtlar'daki kart başlığı gibi);
        Filtre ile kriterler paneli şeridin altında, tablonun üstünde açılır -->
   <div class="dl-filterbar" role="search" aria-label="Arama ve süzgeçler">
     <!-- Araç çubuğu: arama ve süzgeçler solda, işlemler sağda -->
@@ -66,6 +69,14 @@
             <span class="sq-filter-count">{{ selectFilterCount() }}</span>
           }
         </button>
+        <!-- "N hatalı" uyarısından gelinen durum süzgeci: görünür ve tek tıkla kaldırılır -->
+        @if (publishFilter() === 'failed') {
+          <button type="button" class="sq-toggle is-on dl-active-chip" title="Durum süzgecini kaldır" (click)="clearPublishFilter()">
+            <span class="material-symbols-outlined">cloud_off</span>
+            Yalnızca aktarımı hatalı
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        }
         @if (hasActiveFilters()) {
           <button type="button" class="sq-link" (click)="clearFilters()">
             <span class="material-symbols-outlined">filter_alt_off</span>
@@ -74,8 +85,17 @@
         }
       </div>
 
-      <!-- Araç çubuğunun sağı: Teslim durumu ve Birimim -->
+      <!-- Araç çubuğunun sağı: Yayın ayrımı (açılışta Yayınlanan), Teslim durumu ve Birimim -->
       <div class="sq-tools">
+        <div class="dl-segment" role="radiogroup" aria-label="Yayın durumu">
+          @for (o of releaseOptions; track o.value) {
+            <button type="button" role="radio" [class.is-active]="releaseView() === o.value"
+              [attr.aria-checked]="releaseView() === o.value" [title]="o.hint" (click)="setFilter(releaseView, o.value)">
+              {{ o.label }}
+              <span class="dl-seg-count">{{ releaseCounts()[o.value] }}</span>
+            </button>
+          }
+        </div>
         <div class="dl-segment" role="radiogroup" aria-label="Teslim durumu">
           @for (o of deliveryOptions; track o.value) {
             <button type="button" role="radio" [class.is-active]="deliveryFilter() === o.value" [class.dl-seg-wide]="!!o.tone"
@@ -84,6 +104,7 @@
                 <i class="dl-delivery-dot" [attr.data-tone]="o.tone"></i>
               }
               {{ o.label }}
+              <span class="dl-seg-count">{{ deliveryCounts()[o.value] }}</span>
             </button>
           }
         </div>
@@ -348,49 +369,72 @@
                 <td class="dl-col-no">
                   <div class="dl-no">{{ item.qrCode || '—' }}</div>
                 </td>
+                <!-- Nereden; altında soluk konu (yönetici evrakı çoğunlukla konusundan tanır). Uzun metin CSS ile kısalır -->
                 <td class="dl-col-main">
-                  <div class="dl-from" [class.is-empty]="!from" [title]="from">{{ clip(from) || 'Kurum belirtilmemiş' }}</div>
+                  <div class="dl-from" [class.is-empty]="!from" [title]="from">{{ from || 'Kurum belirtilmemiş' }}</div>
+                  @if (item.subject?.trim()) {
+                    <div class="dl-subject" [title]="item.subject">{{ item.subject }}</div>
+                  }
                 </td>
                 <td class="dl-col-unit">
-                  <span class="dl-text dl-to" [class.is-empty]="!toCell(item)" [title]="toTitle(item)">{{ clip(toCell(item)) || '—' }}</span>
+                  <span class="dl-text dl-to" [class.is-empty]="!toCell(item)" [title]="toTitle(item)">{{ toCell(item) || '—' }}</span>
                 </td>
                 <td class="dl-col-date">
                   <span class="zl-date">
-                    <span class="material-symbols-outlined">calendar_today</span>
                     {{ item.documentDate ? (item.documentDate | date:'dd.MM.yyyy') : '—' }}
                   </span>
                 </td>
+                <!-- İvedilik ve gizlilik: baş harfli rozet; üzerine gelince bilgi kartı (ortak DegreeTip).
+                     Girilmemişse boş rozet yerine soluk çizgi -->
                 <td class="dl-col-urgency">
-                  <!-- İvedilik: baş harfli renkli rozet (Gelen Evraklar listesindekiyle aynı);
-                       adı üzerine gelince görünür -->
-                  <span class="degree-badge-circle urgency-badge dl-urgency-badge {{ urgencyTier }}"
-                    [title]="urgencyDegreeMap[item.urgencyDegree!] || 'İvedilik belirtilmemiş'">
-                    {{ urgencyDegreeInitialMap[item.urgencyDegree!] || '-' }}
-                  </span>
+                  @if (urgencyDegreeMap[item.urgencyDegree!]) {
+                    <span class="degree-badge-circle urgency-badge dl-urgency-badge {{ urgencyTier }}"
+                      [attr.aria-label]="'İvedilik: ' + urgencyDegreeMap[item.urgencyDegree!]"
+                      (mouseenter)="showDegreeTip($event, 'urgency', item.urgencyDegree!)" (mouseleave)="hideDegreeTip()">
+                      {{ urgencyDegreeInitialMap[item.urgencyDegree!] || '-' }}
+                    </span>
+                  } @else {
+                    <span class="dl-none" title="İvedilik girilmemiş">–</span>
+                  }
                 </td>
                 <td class="dl-col-urgency">
-                  <!-- Gizlilik: baş harfli renkli rozet (Gelen Evraklar listesindekiyle aynı);
-                       adı üzerine gelince görünür -->
-                  <span class="degree-badge-circle security-badge dl-security-badge {{ securityDegreeBadgeClassMap[item.securityDegree] || 'degree-tier-1' }}"
-                    [title]="securityDegreeMap[item.securityDegree] || 'Gizlilik belirtilmemiş'">
-                    {{ securityDegreeInitialMap[item.securityDegree] || '-' }}
-                  </span>
+                  @if (securityDegreeMap[item.securityDegree]) {
+                    <span class="degree-badge-circle security-badge dl-security-badge {{ securityDegreeBadgeClassMap[item.securityDegree] || 'degree-tier-1' }}"
+                      [attr.aria-label]="'Gizlilik: ' + securityDegreeMap[item.securityDegree]"
+                      (mouseenter)="showDegreeTip($event, 'security', item.securityDegree)" (mouseleave)="hideDegreeTip()">
+                      {{ securityDegreeInitialMap[item.securityDegree] || '-' }}
+                    </span>
+                  } @else {
+                    <span class="dl-none" title="Gizlilik girilmemiş">–</span>
+                  }
                 </td>
                 <td class="dl-col-delivery">
                   @let dv = deliveryView(item);
-                  <span class="dl-delivery" [attr.data-tone]="dv.tone" [title]="dv.hint">
-                    <i class="dl-delivery-mark" aria-hidden="true"></i>{{ dv.label }}
-                  </span>
+                  <!-- Aktarılmadı: tıklanınca Dijitalleştirme Takip'te hata detayı ve Yeniden Dene -->
+                  @if (dv.tone === 'fail') {
+                    <button type="button" class="dl-delivery is-link" [attr.data-tone]="dv.tone" [title]="dv.hint"
+                      (click)="openTransferError(item, $event)">
+                      <i class="dl-delivery-mark" aria-hidden="true"></i>{{ dv.label }}
+                      <span class="material-symbols-outlined">arrow_outward</span>
+                    </button>
+                  } @else {
+                    <span class="dl-delivery" [attr.data-tone]="dv.tone" [title]="dv.hint">
+                      <i class="dl-delivery-mark" aria-hidden="true"></i>{{ dv.label }}
+                    </span>
+                  }
                 </td>
                 <td class="dl-col-actions" (click)="$event.stopPropagation()">
                   <div class="dl-actions">
-                    <button type="button" class="dl-btn dl-btn-icon" title="Evrakın PDF'ini görüntüle"
-                      aria-label="Evrakın PDF'ini görüntüle" (click)="openPdf(item)">
-                      <span class="material-symbols-outlined">folder_open</span>
+                    <!-- Önizle: dosyası olmayan evrakta pasif (yerini korur) -->
+                    <button type="button" class="dl-btn dl-btn-icon" [disabled]="!item.documentName"
+                      [title]="item.documentName ? 'Evrakın PDF dosyasını önizle' : 'Belge dosyası henüz yüklenmedi'"
+                      aria-label="Evrakın PDF dosyasını önizle" (click)="openPdf(item)">
+                      <span class="material-symbols-outlined">visibility</span>
                     </button>
-                    <button type="button" class="dl-icon-btn" title="Diğer işlemler" aria-haspopup="menu"
-                      [class.is-open]="menu()?.id === item.id" (click)="toggleMenu(item, $event)">
-                      <span class="material-symbols-outlined">more_horiz</span>
+                    <!-- Süreç ve Zimmet Geçmişi satıra tıklayınca açılan Evrak Bilgileri'nde sekme; Sil de orada -->
+                    <button type="button" class="dl-btn dl-btn-icon" title="Zimmetle" aria-label="Zimmetle"
+                      (click)="goToZimmet(item.id!)">
+                      <span class="material-symbols-outlined">article_person</span>
                     </button>
                   </div>
                 </td>
@@ -410,34 +454,20 @@
       </button>
     </ng-template>
 
-    <!-- Satır menüsü: tablonun kaydırma alanına takılmaması için sabit konumda açılır -->
-    @if (menu(); as m) {
-      <div class="dl-menu" role="menu" [style.top.px]="m.top" [style.left.px]="m.left" (click)="$event.stopPropagation()">
-        <button type="button" role="menuitem" (click)="runMenu('process')">
-          <span class="material-symbols-outlined">conversion_path</span>Süreç
-        </button>
-        <button type="button" role="menuitem" (click)="runMenu('history')">
-          <span class="material-symbols-outlined">history</span>Zimmet Geçmişi
-        </button>
-        <button type="button" role="menuitem" (click)="runMenu('zimmet')">
-          <span class="material-symbols-outlined">article_person</span>Zimmetleme
-        </button>
-        <!-- Yalnızca yönetici, yayına gönderilmemiş evrakta; onay sorulur -->
-        @if (m.canDelete) {
-          <div class="dl-menu-sep" role="separator"></div>
-          <button type="button" role="menuitem" class="is-danger" [disabled]="deletingId() !== null" (click)="runMenu('delete')">
-            <span class="material-symbols-outlined">delete</span>Sil
-          </button>
-        }
-      </div>
-    }
-
-    <!-- Sayfalama: sayfa başına 10 evrak; tek sayfada da kayıt aralığı görünür -->
+    <!-- Sayfalama: sayfa başına evrak seçilir (hatırlanır); tek sayfada da kayıt aralığı görünür -->
     @if (filteredRows().length) {
       <nav class="dl-pager" aria-label="Sayfalama">
         <span class="dl-pager-range">
           Toplam <b>{{ filteredRows().length }}</b> evraktan <b>{{ rangeStart() }}–{{ rangeEnd() }}</b> arası gösteriliyor
         </span>
+        <label class="sq-sort dl-page-size">
+          <span>Sayfada</span>
+          <select [ngModel]="pageSize()" (ngModelChange)="setPageSize($event)" aria-label="Sayfa başına evrak">
+            @for (n of pageSizes; track n) {
+              <option [ngValue]="n">{{ n }}</option>
+            }
+          </select>
+        </label>
         @if (pageCount() > 1) {
           <div class="dl-pager-btns">
             <button type="button" class="dl-pg" title="İlk sayfa" [disabled]="currentPage() === 1" (click)="goToPage(1)">
@@ -467,247 +497,80 @@
       </nav>
     }
   </section>
+
+  <!-- İvedilik / gizlilik bilgi kartı (ortak bileşen): rozetin üzerine gelince açılır -->
+  <app-degree-tip [tip]="degreeTip()" />
 </div>
 
-<!-- Süreç popup'ı: yalnızca işlem geçmişi (eskiden yeniye). Görünüm Zimmet Geçmişi popup'ıyla ortak (zh-);
-     yayınlamayla açılan otomatik zimmet, yayınlama adımının altında alt adım olarak gösterilir. -->
-@if (processVisible()) {
-  <div class="modal-overlay" (click)="closeProcess()">
-    <div class="modal-box zh-modal sp-modal" (click)="$event.stopPropagation()" role="dialog" aria-label="Süreç">
-      <div class="zh-header">
-        <div class="zh-header-top">
-          <div class="zh-title">Süreç</div>
-          <div class="sp-header-tools">
-            <button type="button" class="zh-close" title="Süreçler sayfasında aç" (click)="openProcessPage()">
-              <span class="material-symbols-outlined">open_in_new</span>
-            </button>
-            <button type="button" class="zh-close" title="Kapat" (click)="closeProcess()">
-              <span class="material-symbols-outlined">close</span>
-            </button>
-          </div>
+<!-- Sil onayı (Gelen Evraklar'daki Sil penceresiyle aynı görünüm, sq-confirm-): evrak kartı ve ne olacağı;
+     arka plan ya da Esc kapatır (istek sürerken kapanmaz), hata pencerede gösterilir -->
+<dialog #deleteDialog class="sq-confirm-dialog is-delete" aria-labelledby="dl-delete-title" aria-describedby="dl-delete-desc"
+  (close)="deleteState.set(null)" (cancel)="onDeleteCancel($event)" (click)="onDeleteBackdrop($event)">
+  @if (deleteState(); as r) {
+    @let rFrom = fromName(r.item);
+    <div class="sq-confirm">
+      <div class="sq-confirm-head">
+        <span class="sq-confirm-badge" aria-hidden="true">
+          <span class="material-symbols-outlined">delete</span>
+        </span>
+        <div class="sq-confirm-head-text">
+          <h3 id="dl-delete-title" class="sq-confirm-title">Evrakı Sil</h3>
+          <div id="dl-delete-desc" class="sq-confirm-sub">Evrak kalıcı olarak silinir; bu işlem geri alınamaz.</div>
         </div>
-        <div class="zh-header-main">
-          <div class="zh-header-icon">
-            <span class="material-symbols-outlined">conversion_path</span>
-          </div>
-          <div class="zh-header-text">
-            <div class="zh-doc-no">{{ processDoc()?.qrCode }}</div>
-          </div>
-        </div>
+        <button type="button" class="sq-confirm-close" title="Kapat" aria-label="Kapat" [disabled]="r.saving" (click)="closeDelete()">
+          <span class="material-symbols-outlined">close</span>
+        </button>
       </div>
 
-      <div class="zh-body">
-        @if (processLoading()) {
-          <div class="zh-state">
-            <div class="spinner-border spinner-border-sm text-primary"></div>
-            <span>Süreç bilgileri yükleniyor</span>
-          </div>
-        } @else if (processFailed()) {
-          <div class="zh-state is-empty">
-            <span class="zh-state-icon"><span class="material-symbols-outlined">cloud_off</span></span>
-            <div class="zh-state-title">Süreç bilgileri alınamadı</div>
-            <div class="zh-state-desc">Bağlantıyı kontrol edip yeniden deneyin.</div>
-          </div>
-        } @else if (processSteps().length) {
-          <div class="zh-timeline sp-timeline">
-            @for (step of processSteps(); track $index; let last = $last) {
-              @let t = step.t;
-              <div class="zh-row sp-row" [class.is-active]="last" [attr.data-milestone]="processMilestoneKind(t)">
-                <span class="zh-dot sp-tone-{{ processTypeTone(t) }}" [class.is-past]="!last">
-                  <span class="material-symbols-outlined">{{ processTypeIcon(t) }}</span>
-                </span>
-                <div class="zh-card">
-                  <div class="zh-card-main">
-                    <div class="zh-name" [title]="t.transactionTypeName">{{ t.transactionTypeName || '-' }}</div>
-                    <!-- Kişi adının yanında parantez içinde "(Birim / Unvan)" -->
-                    <div class="zh-meta">
-                      @if (t.transactionType === 7) {
-                        <span class="material-symbols-outlined">person</span>
-                        <span class="zh-meta-by">Teslim Alan: <strong>{{ t.userFullName || '-' }}</strong>
-                          @if (personMetaByName(t.userFullName); as meta) {<span class="dl-sp-meta">({{ meta }})</span>}
-                        </span>
-                        <span class="sp-meta-sep">·</span>
-                        <span class="zh-meta-by">Teslim Eden: <strong>{{ t.createdUserFullName || '-' }}</strong>
-                          @if (personMetaByName(t.createdUserFullName); as meta) {<span class="dl-sp-meta">({{ meta }})</span>}
-                        </span>
-                      } @else if (t.transactionType === 8) {
-                        <span class="material-symbols-outlined">smart_toy</span>
-                        <span class="zh-meta-by">Sistem</span>
-                      } @else {
-                        <span class="material-symbols-outlined">person</span>
-                        <span class="zh-meta-by"><strong>{{ t.userFullName || '-' }}</strong>
-                          @if (personMetaByName(t.userFullName); as meta) {<span class="dl-sp-meta">({{ meta }})</span>}
-                        </span>
-                      }
-                    </div>
-                  </div>
-                  <div class="zh-card-side">
-                    @if (last) {
-                      <span class="sp-latest">Güncel</span>
-                    }
-                    <span class="zh-date">
-                      {{ t.createdDate | date:'dd.MM.yyyy HH:mm' }}
-                    </span>
-                  </div>
-                </div>
-              </div>
-              @for (c of step.children; track $index) {
-                <div class="sp-sub">
-                  <span class="material-symbols-outlined sp-sub-arrow">subdirectory_arrow_right</span>
-                  <span class="material-symbols-outlined sp-sub-icon">{{ processTypeIcon(c) }}</span>
-                  <span class="sp-sub-title">{{ c.transactionTypeName || '-' }}</span>
-                  <span class="sp-sub-by"><strong>{{ c.userFullName || '-' }}</strong>
-                    @if (personMetaByName(c.userFullName); as meta) {<span class="dl-sp-meta">({{ meta }})</span>}
-                  </span>
-                  <span class="zh-date">
-                    {{ c.createdDate | date:'dd.MM.yyyy HH:mm' }}
-                  </span>
-                </div>
-              }
-            }
-          </div>
-        } @else {
-          <div class="zh-state is-empty">
-            <span class="zh-state-icon"><span class="material-symbols-outlined">history_toggle_off</span></span>
-            <div class="zh-state-title">Henüz işlem kaydı yok</div>
-            <div class="zh-state-desc">Bu evrak için sistemde kayıtlı bir süreç hareketi bulunmuyor.</div>
-          </div>
-        }
-      </div>
-    </div>
-  </div>
-}
-
-@if (zimmetHistoryVisible()) {
-  <div class="modal-overlay" (click)="closeZimmetHistory()">
-    <div class="modal-box zh-modal" (click)="$event.stopPropagation()">
-      <!-- Başlık -->
-      <div class="zh-header">
-        <div class="zh-header-top">
-          <div class="zh-title">Zimmet Geçmişi</div>
-          <button type="button" class="zh-close" title="Kapat" (click)="closeZimmetHistory()">
-            <span class="material-symbols-outlined">close</span>
-          </button>
-        </div>
-        <div class="zh-header-main">
-          <div class="zh-header-icon">
-            <span class="material-symbols-outlined">history</span>
-          </div>
-          <div class="zh-header-text">
-            <div class="zh-doc-no">{{ zimmetHistoryDoc()?.qrCode }}</div>
-          </div>
-        </div>
+      <div class="sq-confirm-doc">
+        <span class="sq-confirm-doc-icon" aria-hidden="true"><span class="material-symbols-outlined">description</span></span>
+        <span class="sq-confirm-doc-text">
+          <span class="sq-confirm-doc-no">{{ r.item.qrCode || 'Numarasız evrak' }}</span>
+          <span class="sq-confirm-doc-meta" [title]="(rFrom || '') + (r.item.subject ? ' · ' + r.item.subject : '')">
+            {{ rFrom || 'Kurum belirtilmemiş' }}{{ r.item.subject ? ' · ' + r.item.subject : '' }}
+          </span>
+        </span>
+        <span class="sq-confirm-flow">
+          <span class="sq-confirm-chip">{{ deliveryView(r.item).label }}</span>
+          <span class="material-symbols-outlined" aria-hidden="true">arrow_forward</span>
+          <span class="sq-confirm-chip is-target">Silinecek</span>
+        </span>
       </div>
 
-      <!-- Aktif zimmet özeti -->
-      @if (!zimmetHistoryLoading()) {
-        @if (activeZimmet(); as a) {
-          <div class="zh-hero is-active">
-            <span class="zh-avatar">{{ initials(a.fullName) }}</span>
-            <div class="zh-hero-text">
-              <div class="zh-hero-name">{{ a.fullName || '-' }}
-                @if (personMeta(a); as meta) {<span class="dl-sp-meta">({{ meta }})</span>}
-              </div>
-            </div>
-            <!-- Sağ sütun: "Aktif Zimmet" etiketi üstte, tarih altında; durum çipi hareket listesinde görünür. -->
-            <div class="zh-hero-side">
-              <div class="zh-hero-label">
-                <span class="zh-pulse"></span>
-                Aktif Zimmet
-              </div>
-              <span class="zh-date">
-                {{ a.createdDate | date:'dd.MM.yyyy HH:mm' }}
-              </span>
-            </div>
-          </div>
-        } @else if (zimmetHistory().length) {
-          <div class="zh-hero is-empty">
-            <span class="zh-avatar is-muted">
-              <span class="material-symbols-outlined">person_off</span>
-            </span>
-            <div class="zh-hero-text">
-              <div class="zh-hero-label">Aktif Zimmet</div>
-              <div class="zh-hero-name">Şu an kimsenin üzerinde değil</div>
-            </div>
-          </div>
-        }
+      <ul class="sq-confirm-list">
+        <li><span class="material-symbols-outlined">delete_sweep</span>Evrak; kayıt bilgileri, alıcı birimleri ve ekleriyle birlikte silinir ve listelerden kalkar.</li>
+        <li class="is-warn"><span class="material-symbols-outlined">warning</span><span>Bu işlem geri alınamaz. Yalnızca girilen kayıt bilgileri geri alınmak isteniyorsa Gelen Evraklar'daki <strong>Ön Kayda Döndür</strong>'ü kullanın.</span></li>
+      </ul>
+
+      @if (r.error) {
+        <div class="sq-confirm-error" role="alert">
+          <span class="material-symbols-outlined">error</span>{{ r.error }}
+        </div>
       }
 
-      <!-- Zaman çizelgesi -->
-      <div class="zh-body">
-        @if (zimmetHistoryLoading()) {
-          <div class="zh-state">
-            <div class="spinner-border spinner-border-sm text-primary"></div>
-            <span>Zimmet geçmişi yükleniyor</span>
-          </div>
-        } @else if (zimmetHistory().length) {
-          <button
-            type="button"
-            class="zh-section-title zh-section-toggle"
-            [class.is-open]="zimmetHistoryExpanded()"
-            [attr.aria-expanded]="zimmetHistoryExpanded()"
-            [title]="zimmetHistoryExpanded() ? 'Hareketleri gizle' : 'Hareketleri göster'"
-            (click)="toggleZimmetHistoryExpanded()">
-            <span class="material-symbols-outlined">timeline</span>
-            Hareketler
-            <span class="zh-section-count">{{ zimmetHistory().length }}</span>
-            <span class="material-symbols-outlined zh-section-chevron">expand_more</span>
-          </button>
-          @if (zimmetHistoryExpanded()) {
-          <div class="zh-timeline">
-            @for (h of zimmetHistory(); track h.id) {
-              <div class="zh-row" [class.is-active]="h.isActive">
-                <span class="zh-dot {{ allocationStatusClass[h.status] || '' }}" [class.is-past]="!h.isActive">
-                  <span class="material-symbols-outlined">{{ allocationStatusIcons[h.status] || 'person' }}</span>
-                </span>
-                <div class="zh-card">
-                  <div class="zh-card-main">
-                    <div class="zh-name" [title]="h.fullName || ''">{{ h.fullName || '-' }}
-                      @if (personMeta(h); as meta) {<span class="dl-sp-meta">({{ meta }})</span>}
-                    </div>
-                    @if (zimmetActors()[h.id]; as actor) {
-                      <div class="zh-meta">
-                        <span class="material-symbols-outlined">person</span>
-                        <span class="zh-meta-by">{{ allocationActorLabels[h.status] }}: <strong>{{ actor.fullName || '-' }}</strong>
-                          @if (personMeta(actor); as actorMeta) {<span class="dl-sp-meta">({{ actorMeta }})</span>}
-                        </span>
-                      </div>
-                    }
-                  </div>
-                  <div class="zh-card-side">
-                    <span class="zh-status-chip {{ allocationStatusClass[h.status] || '' }}">
-                      <span class="material-symbols-outlined">{{ allocationStatusIcons[h.status] || 'label' }}</span>
-                      {{ allocationStatusLabels[h.status] || '-' }}
-                    </span>
-                    <span class="zh-date">
-                      {{ h.createdDate | date:'dd.MM.yyyy HH:mm' }}
-                    </span>
-                  </div>
-                </div>
-              </div>
-            }
-          </div>
+      <div class="sq-confirm-actions">
+        <button type="button" class="sq-confirm-btn is-ghost" [disabled]="r.saving" (click)="closeDelete()">Vazgeç</button>
+        <button type="button" class="sq-confirm-btn is-ok" [disabled]="r.saving" (click)="applyDelete()">
+          @if (r.saving) {
+            <span class="spinner-border spinner-border-sm" aria-hidden="true"></span>
+            Siliniyor…
+          } @else {
+            <span class="material-symbols-outlined">delete</span>
+            {{ r.error ? 'Yeniden Dene' : 'Evrakı Sil' }}
           }
-        } @else {
-          <div class="zh-state is-empty">
-            <span class="zh-state-icon">
-              <span class="material-symbols-outlined">history_toggle_off</span>
-            </span>
-            <div class="zh-state-title">Zimmet kaydı yok</div>
-            <div class="zh-state-desc">Bu evrak için henüz bir zimmet hareketi oluşmamış.</div>
-          </div>
-        }
+        </button>
       </div>
     </div>
-  </div>
-}
+  }
+</dialog>
 
 <!-- Evrak Bilgileri Popup: işleme alınamayan evrakın tüm bilgileri (salt okunur) -->
 @if (infoVisible()) {
   <div class="modal-overlay" (click)="closeInfo()">
     <div class="modal-box ei-modal" (click)="$event.stopPropagation()" role="dialog" aria-label="Evrak Bilgileri">
       @if (infoView(); as v) {
-        <!-- Başlık: evrak no + konu, sağda durum çipleri -->
+        <!-- Koyu bant: başlık (evrak no + konu, sağda durum çipleri) ve altında sekmeler tek parça -->
+        <div class="ei-top">
         <header class="ei-head">
           <app-doc-no-copy-button [value]="v.qrCode" />
           <div class="ei-head-text">
@@ -734,6 +597,41 @@
           </button>
         </header>
 
+        <!-- Sekmeler: evrak bilgileri / süreç geçmişi (Süreç popup'ındaki zaman çizelgesi) -->
+        <div class="ei-tabs" role="tablist">
+          <button type="button" role="tab" class="ei-tab" [class.is-active]="infoTab() === 'info'"
+            [attr.aria-selected]="infoTab() === 'info'" (click)="setInfoTab('info')">
+            <span class="material-symbols-outlined">description</span>
+            Evrak Bilgileri
+          </button>
+          <button type="button" role="tab" class="ei-tab" [class.is-active]="infoTab() === 'process'"
+            [attr.aria-selected]="infoTab() === 'process'" (click)="setInfoTab('process')">
+            <span class="material-symbols-outlined">conversion_path</span>
+            Süreçler
+          </button>
+          <button type="button" role="tab" class="ei-tab" [class.is-active]="infoTab() === 'zimmet'"
+            [attr.aria-selected]="infoTab() === 'zimmet'" (click)="setInfoTab('zimmet')">
+            <span class="material-symbols-outlined">history</span>
+            Zimmet Geçmişi
+          </button>
+          @if (infoTab() === 'process') {
+            <button type="button" class="ei-tab-link" title="Süreçler sayfasında aç" (click)="openInfoProcessPage()">
+              <span class="material-symbols-outlined">open_in_new</span>
+              Süreçler sayfasında aç
+            </button>
+          }
+        </div>
+        </div>
+
+        @if (infoTab() === 'process') {
+          <div class="zh-body ei-process" role="tabpanel">
+            <ng-container *ngTemplateOutlet="processTimeline" />
+          </div>
+        } @else if (infoTab() === 'zimmet') {
+          <div class="ei-process" role="tabpanel">
+            <ng-container *ngTemplateOutlet="zimmetTimeline" />
+          </div>
+        } @else {
         <!-- Sınıflandırma şeridi -->
         <div class="ei-tags">
           <span class="ei-tag">
@@ -857,7 +755,15 @@
               <strong>{{ m.value }}</strong>
             </span>
           }
+          <!-- Yalnızca yönetici, yayına gönderilmemiş evrakta; onay sorulur -->
+          @if (canDelete(infoDoc()!)) {
+            <button type="button" class="ei-delete" [disabled]="deletingId() !== null" (click)="deleteFromInfo()">
+              <span class="material-symbols-outlined">delete</span>
+              Evrakı Sil
+            </button>
+          }
         </footer>
+        }
       }
     </div>
   </div>
@@ -915,3 +821,186 @@
     </div>
   }
 </dialog>
+
+<!-- Süreç zaman çizelgesi: Süreç popup'ı ve Evrak Bilgileri'nin Süreçler sekmesi ortak kullanır -->
+<ng-template #processTimeline>
+  @if (processLoading()) {
+    <div class="zh-state">
+      <div class="spinner-border spinner-border-sm text-primary"></div>
+      <span>Süreç bilgileri yükleniyor</span>
+    </div>
+  } @else if (processFailed()) {
+    <div class="zh-state is-empty">
+      <span class="zh-state-icon"><span class="material-symbols-outlined">cloud_off</span></span>
+      <div class="zh-state-title">Süreç bilgileri alınamadı</div>
+      <div class="zh-state-desc">Bağlantıyı kontrol edip yeniden deneyin.</div>
+    </div>
+  } @else if (processSteps().length) {
+    <div class="zh-timeline sp-timeline">
+      @for (step of processSteps(); track $index; let last = $last) {
+        @let t = step.t;
+        <div class="zh-row sp-row" [class.is-active]="last" [attr.data-milestone]="processMilestoneKind(t)">
+          <span class="zh-dot sp-tone-{{ processTypeTone(t) }}" [class.is-past]="!last">
+            <span class="material-symbols-outlined">{{ processTypeIcon(t) }}</span>
+          </span>
+          <div class="zh-card">
+            <div class="zh-card-main">
+              <div class="zh-name" [title]="t.transactionTypeName">{{ t.transactionTypeName || '-' }}</div>
+              <!-- Kişi adının yanında parantez içinde "(Birim / Unvan)" -->
+              <div class="zh-meta">
+                @if (t.transactionType === 7) {
+                  <span class="material-symbols-outlined">person</span>
+                  <span class="zh-meta-by">Teslim Alan: <strong>{{ t.userFullName || '-' }}</strong>
+                    @if (personMetaByName(t.userFullName); as meta) {<span class="dl-sp-meta">({{ meta }})</span>}
+                  </span>
+                  <span class="sp-meta-sep">·</span>
+                  <span class="zh-meta-by">Teslim Eden: <strong>{{ t.createdUserFullName || '-' }}</strong>
+                    @if (personMetaByName(t.createdUserFullName); as meta) {<span class="dl-sp-meta">({{ meta }})</span>}
+                  </span>
+                } @else if (t.transactionType === 8) {
+                  <span class="material-symbols-outlined">smart_toy</span>
+                  <span class="zh-meta-by">Sistem</span>
+                } @else {
+                  <span class="material-symbols-outlined">person</span>
+                  <span class="zh-meta-by"><strong>{{ t.userFullName || '-' }}</strong>
+                    @if (personMetaByName(t.userFullName); as meta) {<span class="dl-sp-meta">({{ meta }})</span>}
+                  </span>
+                }
+              </div>
+            </div>
+            <div class="zh-card-side">
+              @if (last) {
+                <span class="sp-latest">Güncel</span>
+              }
+              <span class="zh-date">
+                {{ t.createdDate | date:'dd.MM.yyyy HH:mm' }}
+              </span>
+            </div>
+          </div>
+        </div>
+        @for (c of step.children; track $index) {
+          <div class="sp-sub">
+            <span class="material-symbols-outlined sp-sub-arrow">subdirectory_arrow_right</span>
+            <span class="material-symbols-outlined sp-sub-icon">{{ processTypeIcon(c) }}</span>
+            <span class="sp-sub-title">{{ c.transactionTypeName || '-' }}</span>
+            <span class="sp-sub-by"><strong>{{ c.userFullName || '-' }}</strong>
+              @if (personMetaByName(c.userFullName); as meta) {<span class="dl-sp-meta">({{ meta }})</span>}
+            </span>
+            <span class="zh-date">
+              {{ c.createdDate | date:'dd.MM.yyyy HH:mm' }}
+            </span>
+          </div>
+        }
+      }
+    </div>
+  } @else {
+    <div class="zh-state is-empty">
+      <span class="zh-state-icon"><span class="material-symbols-outlined">history_toggle_off</span></span>
+      <div class="zh-state-title">Henüz işlem kaydı yok</div>
+      <div class="zh-state-desc">Bu evrak için sistemde kayıtlı bir süreç hareketi bulunmuyor.</div>
+    </div>
+  }
+</ng-template>
+
+<!-- Zimmet geçmişi: aktif zimmet özeti ve hareketler; Evrak Bilgileri'nin Zimmet Geçmişi sekmesi -->
+<ng-template #zimmetTimeline>
+  <!-- Aktif zimmet özeti -->
+  @if (!zimmetHistoryLoading()) {
+    @if (activeZimmet(); as a) {
+      <div class="zh-hero is-active">
+        <span class="zh-avatar">{{ initials(a.fullName) }}</span>
+        <div class="zh-hero-text">
+          <div class="zh-hero-name">{{ a.fullName || '-' }}
+            @if (personMeta(a); as meta) {<span class="dl-sp-meta">({{ meta }})</span>}
+          </div>
+        </div>
+        <!-- Sağ sütun: "Aktif Zimmet" etiketi üstte, tarih altında; durum çipi hareket listesinde görünür. -->
+        <div class="zh-hero-side">
+          <div class="zh-hero-label">
+            <span class="zh-pulse"></span>
+            Aktif Zimmet
+          </div>
+          <span class="zh-date">
+            {{ a.createdDate | date:'dd.MM.yyyy HH:mm' }}
+          </span>
+        </div>
+      </div>
+    } @else if (zimmetHistory().length) {
+      <div class="zh-hero is-empty">
+        <span class="zh-avatar is-muted">
+          <span class="material-symbols-outlined">person_off</span>
+        </span>
+        <div class="zh-hero-text">
+          <div class="zh-hero-label">Aktif Zimmet</div>
+          <div class="zh-hero-name">Şu an kimsenin üzerinde değil</div>
+        </div>
+      </div>
+    }
+  }
+
+  <!-- Zaman çizelgesi -->
+  <div class="zh-body">
+    @if (zimmetHistoryLoading()) {
+      <div class="zh-state">
+        <div class="spinner-border spinner-border-sm text-primary"></div>
+        <span>Zimmet geçmişi yükleniyor</span>
+      </div>
+    } @else if (zimmetHistory().length) {
+      <button
+        type="button"
+        class="zh-section-title zh-section-toggle"
+        [class.is-open]="zimmetHistoryExpanded()"
+        [attr.aria-expanded]="zimmetHistoryExpanded()"
+        [title]="zimmetHistoryExpanded() ? 'Hareketleri gizle' : 'Hareketleri göster'"
+        (click)="toggleZimmetHistoryExpanded()">
+        <span class="material-symbols-outlined">timeline</span>
+        Hareketler
+        <span class="zh-section-count">{{ zimmetHistory().length }}</span>
+        <span class="material-symbols-outlined zh-section-chevron">expand_more</span>
+      </button>
+      @if (zimmetHistoryExpanded()) {
+      <div class="zh-timeline">
+        @for (h of zimmetHistory(); track h.id) {
+          <div class="zh-row" [class.is-active]="h.isActive">
+            <span class="zh-dot {{ allocationStatusClass[h.status] || '' }}" [class.is-past]="!h.isActive">
+              <span class="material-symbols-outlined">{{ allocationStatusIcons[h.status] || 'person' }}</span>
+            </span>
+            <div class="zh-card">
+              <div class="zh-card-main">
+                <div class="zh-name" [title]="h.fullName || ''">{{ h.fullName || '-' }}
+                  @if (personMeta(h); as meta) {<span class="dl-sp-meta">({{ meta }})</span>}
+                </div>
+                @if (zimmetActors()[h.id]; as actor) {
+                  <div class="zh-meta">
+                    <span class="material-symbols-outlined">person</span>
+                    <span class="zh-meta-by">{{ allocationActorLabels[h.status] }}: <strong>{{ actor.fullName || '-' }}</strong>
+                      @if (personMeta(actor); as actorMeta) {<span class="dl-sp-meta">({{ actorMeta }})</span>}
+                    </span>
+                  </div>
+                }
+              </div>
+              <div class="zh-card-side">
+                <span class="zh-status-chip {{ allocationStatusClass[h.status] || '' }}">
+                  <span class="material-symbols-outlined">{{ allocationStatusIcons[h.status] || 'label' }}</span>
+                  {{ allocationStatusLabels[h.status] || '-' }}
+                </span>
+                <span class="zh-date">
+                  {{ h.createdDate | date:'dd.MM.yyyy HH:mm' }}
+                </span>
+              </div>
+            </div>
+          </div>
+        }
+      </div>
+      }
+    } @else {
+      <div class="zh-state is-empty">
+        <span class="zh-state-icon">
+          <span class="material-symbols-outlined">history_toggle_off</span>
+        </span>
+        <div class="zh-state-title">Zimmet kaydı yok</div>
+        <div class="zh-state-desc">Bu evrak için henüz bir zimmet hareketi oluşmamış.</div>
+      </div>
+    }
+  </div>
+</ng-template>

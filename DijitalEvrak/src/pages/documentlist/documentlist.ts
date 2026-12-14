@@ -8,7 +8,6 @@ import {
   DestroyRef,
   computed,
   inject,
-  HostListener,
   viewChild,
   ElementRef
 } from '@angular/core';
@@ -37,6 +36,7 @@ import { DocumentAllocationModel } from '../../models/documentallocation.model';
 import { AllocationStatusEnum, AllocationStatusLabels } from '../../models/allocationstatus.model';
 import { UploadDocumentModal } from '../../../components/upload-document-modal/upload-document-modal';
 import { DocNoCopyButton } from '../../../components/doc-no-copy-button/doc-no-copy-button';
+import { DegreeTip, DegreeTipState, degreeTipAt } from '../../../components/degree-tip/degree-tip';
 import { isPublished, isPublishFailed, isPublishing, isSentToPublish, publishStatusLabel } from '../../models/publishstatus.model';
 import { DocumentNumberUploadError, DocumentUploadFlow } from '../../services/document-upload-flow';
 import { DocumentTransaction } from '../../services/documenttransaction';
@@ -84,6 +84,8 @@ function isInRecord(d: IncomingDocumentModel): boolean {
   return !isSentToPublish(d) && d.status !== STATUS_PRE_RECORD;
 }
 type DeliveryView = 'all' | 'delivered' | 'undelivered';
+type ReleaseView = 'published' | 'unpublished' | 'all';
+const DEFAULT_RELEASE_VIEW: ReleaseView = 'published';
 type DateField = 'created' | 'document';
 type SortKey = 'created' | 'no' | 'from' | 'to' | 'documentDate' | 'urgency' | 'security' | 'delivery';
 type SortDir = 'asc' | 'desc';
@@ -117,11 +119,15 @@ function toDateInput(d: Date): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-const PAGE_SIZE = 10;
+// Sayfa başına evrak: kullanıcı seçer, tarayıcıda hatırlanır
+const PAGE_SIZES = [10, 20, 50, 100] as const;
+const DEFAULT_PAGE_SIZE = 20;
+const PAGE_SIZE_STORAGE_KEY = 'documentlist.pageSize';
 // Sayfalamada aynı anda gösterilen sayfa numarası düğmesi
 const PAGE_WINDOW = 5;
-// Nereden / Nereye hücrelerinde gösterilen en fazla karakter
-const CELL_TEXT_LIMIT = 40;
+// Yayınlanıp bu kadar gün içinde birime teslim edilmeyen evrak 'Teslim gecikti' görünür
+const DELIVERY_LATE_DAYS = 2;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 type DocumentRow = IncomingDocumentModel & { currentAssignmentUser?: string | null };
 
@@ -135,7 +141,8 @@ type DocumentRow = IncomingDocumentModel & { currentAssignmentUser?: string | nu
     FormsModule,
     CommonModule,
     UploadDocumentModal,
-    DocNoCopyButton
+    DocNoCopyButton,
+    DegreeTip
   ],
   templateUrl: './documentlist.html',
   // scanlist.css: Süreç ve Zimmet Geçmişi popup'ları (zh-, sp-); incoming-info-modal.css: Evrak Bilgileri (ei-);
@@ -151,7 +158,11 @@ type DocumentRow = IncomingDocumentModel & { currentAssignmentUser?: string | nu
     './documentlist.css'
   ],
   encapsulation: ViewEncapsulation.None,
-  changeDetection: ChangeDetectionStrategy.OnPush
+  changeDetection: ChangeDetectionStrategy.OnPush,
+  host: {
+    '(window:scroll)': 'hideDegreeTip()',
+    '(document:keydown.escape)': 'hideDegreeTip()'
+  }
 })
 export default class Documentlist {
   readonly #common = inject(Common);
@@ -229,11 +240,6 @@ export default class Documentlist {
     return this.toNames(d, false).join('\n');
   }
 
-  // Nereden / Nereye hücrelerinde CELL_TEXT_LIMIT karakterden sonrası "…"; tamamı title'da
-  clip(text: string | null | undefined): string {
-    const value = (text ?? '').trim();
-    return value.length > CELL_TEXT_LIMIT ? value.slice(0, CELL_TEXT_LIMIT).trimEnd() + '…' : value;
-  }
 
   // ---- Süzgeçler ----
   readonly search = signal('');
@@ -278,6 +284,8 @@ export default class Documentlist {
     return d ? (d.short || d.name) : '';
   });
   readonly deliveryFilter = signal<DeliveryView>('all');
+  /** Yayın ayrımı: açılışta yalnızca Atlas'ta yayınlanan evrak; Yayınlanmayan kayıt, kuyruk ve hatalıları kapsar */
+  readonly releaseView = signal<ReleaseView>(DEFAULT_RELEASE_VIEW);
   readonly dateFrom = signal('');
   readonly dateTo = signal('');
   // Tarih aralığının uygulandığı alan: kayıt tarihi (createdDate) ya da belge tarihi (documentDate).
@@ -291,7 +299,21 @@ export default class Documentlist {
   /** Listenin üstündeki Durum süzgeci; gizliyken publishFilter hep 'all' kalır */
   readonly statusFilterVisible = false;
   readonly page = signal(1);
+  readonly pageSizes = PAGE_SIZES;
+  readonly pageSize = signal<number>(this.#readStoredPageSize());
   readonly filtersOpen = signal(false);
+
+  #readStoredPageSize(): number {
+    let v = NaN;
+    try { v = Number(localStorage.getItem(PAGE_SIZE_STORAGE_KEY)); } catch { /* depolama kapalı olabilir */ }
+    return (PAGE_SIZES as readonly number[]).includes(v) ? v : DEFAULT_PAGE_SIZE;
+  }
+
+  setPageSize(size: number): void {
+    this.pageSize.set(size);
+    this.page.set(1);
+    try { localStorage.setItem(PAGE_SIZE_STORAGE_KEY, String(size)); } catch { /* depolama kapalı olabilir */ }
+  }
 
   // Aktarımı hatalı evrak sayısı: üst kartta uyarı çipi olarak gösterilir
   readonly failedCount = computed(() => this.documents().filter(d => isPublishFailed(d)).length);
@@ -323,7 +345,11 @@ export default class Documentlist {
     return match ? this.documents().filter(match).length : 0;
   });
 
-  readonly filteredRows = computed(() => {
+  /**
+   * Yayın ve Teslim ayrımları dışındaki tüm süzgeçlerden geçen evraklar. Liste bundan, ayrım düğmelerindeki
+   * sayılar da bundan hesaplanır: her düğmenin sayısı diğer süzgeçler uygulanmışken o seçeneğe düşen evraktır.
+   */
+  readonly #baseRows = computed(() => {
     const match = this.#searchMatcher();
     const urgency = this.urgencyFilter();
     const security = this.securityFilter();
@@ -331,22 +357,19 @@ export default class Documentlist {
     const department = this.departmentFilter();
     const fromTerm = this.fromFilter().trim().toLocaleLowerCase('tr');
     const ownScope = this.ownDepartmentOnly() && this.ownDepartmentId() ? this.ownDepartmentScope() : null;
-    const delivery = this.deliveryFilter();
     const from = this.dateFrom() ? new Date(this.dateFrom() + 'T00:00:00').getTime() : null;
     const to = this.dateTo() ? new Date(this.dateTo() + 'T23:59:59').getTime() : null;
     const publish = this.publishFilter();
     const byCreated = this.dateField() === 'created';
 
-    const rows = this.documents().filter(d => {
+    return this.documents().filter(d => {
       if (urgency != null && d.urgencyDegree !== urgency) return false;
       if (security != null && d.securityDegree !== security) return false;
       if (type != null && d.documentTypeId !== type) return false;
       // Birim süzgeci backend'deki gibi: birim evrakın alıcılarından biri mi
       if (department && !incomingRecipientsOf(d).some(r => idKey(r.departmentId) === department)) return false;
       if (fromTerm && !this.fromName(d).toLocaleLowerCase('tr').includes(fromTerm)) return false;
-      if (ownScope &&!incomingRecipientsOf(d).some(r => ownScope.has(idKey(r.departmentId)!))) return false;
-      if (delivery === 'delivered' && d.status !== STATUS_DELIVERED) return false;
-      if (delivery === 'undelivered' && d.status === STATUS_DELIVERED) return false;
+      if (ownScope && !incomingRecipientsOf(d).some(r => ownScope.has(idKey(r.departmentId)!))) return false;
       if (from != null || to != null) {
         const value = byCreated ? d.createdDate : d.documentDate;
         const t = value ? new Date(value).getTime() : NaN;
@@ -361,9 +384,56 @@ export default class Documentlist {
       if (match && !match(d)) return false;
       return true;
     });
+  });
 
+  #matchesRelease(d: IncomingDocumentModel, release: ReleaseView): boolean {
+    return release === 'all' || (release === 'published' ? isPublished(d) : !isPublished(d));
+  }
+
+  #matchesDelivery(d: IncomingDocumentModel, delivery: DeliveryView): boolean {
+    return delivery === 'all' || (delivery === 'delivered' ? d.status === STATUS_DELIVERED : d.status !== STATUS_DELIVERED);
+  }
+
+  readonly filteredRows = computed(() => {
+    const release = this.releaseView();
+    const delivery = this.deliveryFilter();
+    const rows = this.#baseRows().filter(d => this.#matchesRelease(d, release) && this.#matchesDelivery(d, delivery));
     return this.sortRows(rows, this.sortKey(), this.sortDir());
   });
+
+  // Ayrım düğmelerindeki sayılar: Yayın seçeneklerinde Teslim süzgeci uygulanır, Teslim seçeneklerinde Yayın
+  readonly releaseCounts = computed(() => {
+    const delivery = this.deliveryFilter();
+    const rows = this.#baseRows().filter(d => this.#matchesDelivery(d, delivery));
+    const counts: Record<ReleaseView, number> = { published: 0, unpublished: 0, all: rows.length };
+    for (const d of rows) counts[isPublished(d) ? 'published' : 'unpublished']++;
+    return counts;
+  });
+
+  readonly deliveryCounts = computed(() => {
+    const release = this.releaseView();
+    const rows = this.#baseRows().filter(d => this.#matchesRelease(d, release));
+    const counts: Record<DeliveryView, number> = { delivered: 0, undelivered: 0, all: rows.length };
+    for (const d of rows) counts[d.status === STATUS_DELIVERED ? 'delivered' : 'undelivered']++;
+    return counts;
+  });
+
+  // ---- "N hatalı" uyarısı: tıklanınca yalnızca aktarımı hatalı evraklar ----
+  showFailedOnly(): void {
+    this.releaseView.set('unpublished');
+    this.publishFilter.set('failed');
+    this.page.set(1);
+  }
+
+  clearPublishFilter(): void {
+    this.setFilter(this.publishFilter, 'all');
+  }
+
+  // "Aktarılmadı" durumundan Dijitalleştirme Takip'in Aktarılamayanlar grubuna: hata detayı ve Yeniden Dene orada
+  openTransferError(item: DocumentRow, event: Event): void {
+    event.stopPropagation();
+    this.router.navigate(['/dijitallestirme-takip'], { queryParams: { group: 'error', q: item.qrCode || null } });
+  }
 
   readonly selectFilterCount = computed(() =>
     (this.urgencyFilter() != null ? 1 : 0) + (this.securityFilter() != null ? 1 : 0)
@@ -378,6 +448,12 @@ export default class Documentlist {
     routing: (this.fromFilter().trim() ? 1 : 0) + (this.departmentFilter() ? 1 : 0),
     date: this.dateFrom() || this.dateTo() ? 1 : 0
   }));
+
+  readonly releaseOptions: readonly { value: ReleaseView; label: string; hint: string }[] = [
+    { value: 'published', label: 'Yayınlanan', hint: "Atlas'ta yayınlanmış evraklar" },
+    { value: 'unpublished', label: 'Yayınlanmayan', hint: 'Henüz yayınlanmamış evraklar (kayıtta, yayın kuyruğunda ya da aktarımı hatalı)' },
+    { value: 'all', label: 'Tümü', hint: 'Yayınlanmış ve yayınlanmamış tüm evraklar' }
+  ];
 
   readonly deliveryOptions: readonly { value: DeliveryView; label: string; tone?: 'ok' | 'wait'; hint: string }[] = [
     { value: 'all', label: 'Tümü', hint: 'Tüm evrakları göster' },
@@ -438,16 +514,16 @@ export default class Documentlist {
 
   readonly hasActiveFilters = computed(() =>
     !!this.search().trim() || this.selectFilterCount() > 0 || this.publishFilter() !== 'all'
-    || this.deliveryFilter() !== 'all' || this.ownDepartmentOnly());
+    || this.deliveryFilter() !== 'all' || this.releaseView() !== DEFAULT_RELEASE_VIEW || this.ownDepartmentOnly());
 
-  readonly pageCount = computed(() => Math.max(1, Math.ceil(this.filteredRows().length / PAGE_SIZE)));
+  readonly pageCount = computed(() => Math.max(1, Math.ceil(this.filteredRows().length / this.pageSize())));
   readonly currentPage = computed(() => Math.min(this.page(), this.pageCount()));
   readonly pagedRows = computed(() => {
-    const start = (this.currentPage() - 1) * PAGE_SIZE;
-    return this.filteredRows().slice(start, start + PAGE_SIZE);
+    const start = (this.currentPage() - 1) * this.pageSize();
+    return this.filteredRows().slice(start, start + this.pageSize());
   });
-  readonly rangeStart = computed(() => this.filteredRows().length ? (this.currentPage() - 1) * PAGE_SIZE + 1 : 0);
-  readonly rangeEnd = computed(() => Math.min(this.currentPage() * PAGE_SIZE, this.filteredRows().length));
+  readonly rangeStart = computed(() => this.filteredRows().length ? (this.currentPage() - 1) * this.pageSize() + 1 : 0);
+  readonly rangeEnd = computed(() => Math.min(this.currentPage() * this.pageSize(), this.filteredRows().length));
 
   // Geçerli sayfa ortada olacak şekilde en fazla PAGE_WINDOW sayfa numarası
   readonly pageNumbers = computed(() => {
@@ -535,14 +611,25 @@ export default class Documentlist {
   // Durum sütunu: evrakın gerçek aşaması. Önceden teslim edilmeyen her evrak "Aktarımda" görünüyordu;
   // yayına hiç gönderilmemiş evrak da öyle yazıyordu. Sıra: teslim > yayın durumu > kayıt aşaması.
   // hint, etiketin üzerine gelince görünen açıklamadır.
-  deliveryView(d: IncomingDocumentModel): { label: string; tone: 'ok' | 'info' | 'wait' | 'fail' | 'neutral'; hint: string } {
+  deliveryView(d: IncomingDocumentModel): { label: string; tone: 'ok' | 'info' | 'late' | 'wait' | 'fail' | 'neutral'; hint: string } {
     if (this.isDelivered(d)) return { label: 'Teslim edildi', tone: 'ok', hint: 'Evrak birime teslim edildi' };
-    if (isPublished(d)) return { label: 'Yayınlandı', tone: 'info', hint: "Atlas'a aktarıldı; birime teslim bekleniyor" };
-    if (isPublishFailed(d)) return { label: 'Aktarılmadı', tone: 'fail', hint: "Atlas aktarımı hata aldı; nedeni Evrak Kayıt > Hata Detayı'nda" };
+    if (isPublished(d)) {
+      const days = this.#daysSinceRelease(d);
+      return days != null && days >= DELIVERY_LATE_DAYS
+        ? { label: 'Teslim gecikti', tone: 'late', hint: `Yayınlanalı ${days} gün oldu; birime henüz teslim edilmedi` }
+        : { label: 'Yayınlandı', tone: 'info', hint: "Atlas'a aktarıldı; birime teslim bekleniyor" };
+    }
+    if (isPublishFailed(d)) return { label: 'Aktarılmadı', tone: 'fail', hint: 'Atlas aktarımı hata aldı; tıklayınca Dijitalleştirme Takip\'te hata detayı ve Yeniden Dene' };
     if (isPublishing(d)) return { label: 'Aktarımda', tone: 'wait', hint: "Yayına gönderildi; Atlas'a aktarılmayı bekliyor" };
     return d.status === STATUS_PRE_RECORD
       ? { label: 'Ön Kayıt', tone: 'neutral', hint: 'Ön kaydı yapıldı, evrak kaydı bekliyor' }
       : { label: 'Yayınlanmadı', tone: 'neutral', hint: 'Kaydı yapıldı, henüz yayına gönderilmedi' };
+  }
+
+  /** Yayın (Atlas'a aktarım) tarihinden bu yana geçen tam gün; tarih yoksa null */
+  #daysSinceRelease(d: IncomingDocumentModel): number | null {
+    const t = d.releaseDate ? new Date(d.releaseDate).getTime() : NaN;
+    return Number.isFinite(t) ? Math.floor((Date.now() - t) / DAY_MS) : null;
   }
 
   // Durum sütununun sırası: iş akışındaki yerine göre (ön kayıt → yayınlanmadı → aktarımda →
@@ -555,36 +642,7 @@ export default class Documentlist {
     return d.status === STATUS_PRE_RECORD ? 0 : 1;
   }
 
-  // ---- Satır menüsü (Süreç, Zimmet Geçmişi, Zimmetleme; yöneticiye yayınlanmamış evrakta Sil) ----
-  readonly menu = signal<{ id: string; item: DocumentRow; top: number; left: number; canDelete: boolean } | null>(null);
-
-  toggleMenu(item: DocumentRow, event: MouseEvent): void {
-    event.stopPropagation();
-    if (!item.id || this.menu()?.id === item.id) {
-      this.menu.set(null);
-      return;
-    }
-    const canDelete = this.canDelete(item);
-    const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-    const width = 200;
-    const height = canDelete ? 230 : 176;
-    const top = rect.bottom + 4 + height > window.innerHeight ? rect.top - height - 4 : rect.bottom + 4;
-    this.menu.set({ id: item.id, item, top, left: Math.max(8, rect.right - width), canDelete });
-  }
-
-  runMenu(action: 'process' | 'history' | 'zimmet' | 'delete'): void {
-    const item = this.menu()?.item;
-    this.menu.set(null);
-    if (!item?.id) return;
-    switch (action) {
-      case 'process': this.openProcess(item); break;
-      case 'history': this.openZimmetHistory(item); break;
-      case 'zimmet': this.goToZimmet(item.id); break;
-      case 'delete': this.confirmDelete(item); break;
-    }
-  }
-
-  // ---- Evrak silme (yalnızca yönetici, yayına gönderilmemiş evrak) ----
+  // ---- Evrak silme (yalnızca yönetici, yayına gönderilmemiş evrak; Evrak Bilgileri'nin alt satırından) ----
   // Ön kayıt ya da kayıt aşamasındaki, Atlas'a gönderilmemiş evrak onaydan sonra silinir
   // (POST DeleteUnpublished). Teslim edilmiş evrakı ve zimmet / numara gibi ayrıntıları backend
   // denetler; reddederse nedeni Message ile gösterilir.
@@ -595,40 +653,78 @@ export default class Documentlist {
     return this.#isAdmin && !!d.id && !isSentToPublish(d) && !this.isDelivered(d);
   }
 
+  deleteFromInfo(): void {
+    const item = this.infoDoc();
+    if (item) this.confirmDelete(item);
+  }
+
+  // Onay penceresi (Gelen Evraklar'daki Sil onayıyla aynı): evrak kartı ve ne olacağı maddeler halinde.
+  // İstek sürerken pencere açık kalır, hata pencerede gösterilir; başarıda pencere kapanır.
+  readonly deleteState = signal<{ item: DocumentRow; saving: boolean; error?: string } | null>(null);
+  readonly deleteDialog = viewChild<ElementRef<HTMLDialogElement>>('deleteDialog');
+
   private confirmDelete(item: DocumentRow): void {
-    const id = item.id;
-    if (!id || !this.canDelete(item) || this.deletingId()) return;
-    const no = item.qrCode ? `"${item.qrCode}" numaralı evrak` : 'Bu evrak';
-    this.#toast.showSwal('Evrakı Sil', `${no} silinsin mi? Bu işlem geri alınamaz.`, 'Sil', () => {
-      this.deletingId.set(id);
-      this.incomingDocumentService.deleteUnpublished(id).subscribe({
-        next: res => {
-          this.deletingId.set(null);
-          // Liste yenilenene kadar satır hemen kalkar
-          this.documents.update(list => list.filter(d => d.id !== id));
-          this.#toast.showToast('Silindi', res?.message || 'Evrak silindi.', 'success');
-          this.loadDocuments();
-        },
-        error: (err: HttpErrorResponse) => {
-          this.deletingId.set(null);
-          const fallback = err?.status === 404 || err?.status === 405
-            ? 'Sunucuda evrak silme özelliği henüz yok.'
-            : err?.status === 401 || err?.status === 403
-              ? 'Evrak silme yetkiniz yok.'
-              : 'Evrak silinemedi.';
-          this.#toast.showToast('Silinemedi', incomingErrorMessage(err, fallback), 'error');
-        }
-      });
+    if (!item.id || !this.canDelete(item) || this.deletingId()) return;
+    this.deleteState.set({ item, saving: false });
+    this.deleteDialog()?.nativeElement.showModal();
+  }
+
+  closeDelete(): void {
+    if (this.deleteState()?.saving) return;
+    const dialog = this.deleteDialog()?.nativeElement;
+    if (dialog?.open) dialog.close();
+    this.deleteState.set(null);
+  }
+
+  /** Esc ile kapanma istek sürerken engellenir */
+  onDeleteCancel(event: Event): void {
+    if (this.deleteState()?.saving) event.preventDefault();
+  }
+
+  /** Arka plana tıklamak kapatır (dialog'un kendisine düşen tıklama) */
+  onDeleteBackdrop(event: MouseEvent): void {
+    if (event.target === this.deleteDialog()?.nativeElement) this.closeDelete();
+  }
+
+  applyDelete(): void {
+    const state = this.deleteState();
+    const id = state?.item.id;
+    if (!state || !id || state.saving) return;
+    this.deleteState.set({ item: state.item, saving: true });
+    this.deletingId.set(id);
+    this.incomingDocumentService.deleteUnpublished(id).subscribe({
+      next: res => {
+        this.deletingId.set(null);
+        this.deleteState.set(null);
+        const dialog = this.deleteDialog()?.nativeElement;
+        if (dialog?.open) dialog.close();
+        if (this.infoDoc()?.id === id) this.closeInfo();
+        // Liste yenilenene kadar satır hemen kalkar
+        this.documents.update(list => list.filter(d => d.id !== id));
+        this.#toast.showToast('Silindi', res?.message || 'Evrak silindi.', 'success');
+        this.loadDocuments();
+      },
+      error: (err: HttpErrorResponse) => {
+        this.deletingId.set(null);
+        const fallback = err?.status === 404 || err?.status === 405
+          ? 'Sunucuda evrak silme özelliği henüz yok.'
+          : err?.status === 401 || err?.status === 403
+            ? 'Evrak silme yetkiniz yok.'
+            : 'Evrak silinemedi.';
+        this.deleteState.set({ item: state.item, saving: false, error: incomingErrorMessage(err, fallback) });
+      }
     });
   }
 
-  // Menü dışına tıklanınca, kaydırınca ya da Esc ile kapanır
-  @HostListener('document:click')
-  @HostListener('window:scroll')
-  @HostListener('window:resize')
-  @HostListener('document:keydown.escape')
-  closeMenu(): void {
-    if (this.menu()) this.menu.set(null);
+  // ---- İvedilik / gizlilik bilgi kartı (ortak DegreeTip bileşeni) ----
+  readonly degreeTip = signal<DegreeTipState | null>(null);
+
+  showDegreeTip(event: Event, kind: DegreeTipState['kind'], value: number): void {
+    this.degreeTip.set(degreeTipAt(event, kind, value));
+  }
+
+  hideDegreeTip(): void {
+    if (this.degreeTip()) this.degreeTip.set(null);
   }
 
   // Süzgeç değişince ilk sayfaya dönülür
@@ -646,6 +742,7 @@ export default class Documentlist {
     this.fromFilter.set('');
     this.ownDepartmentOnly.set(false);
     this.deliveryFilter.set('all');
+    this.releaseView.set(DEFAULT_RELEASE_VIEW);
     this.dateFrom.set('');
     this.dateTo.set('');
     this.publishFilter.set('all');
@@ -657,6 +754,8 @@ export default class Documentlist {
     const search = this.search();
     this.clearFilters();
     this.search.set(search);
+    // "Süzgeçler olmadan n sonuç" yayınlanmamışları da sayar; hepsi görünsün
+    this.releaseView.set('all');
   }
 
   goToPage(p: number): void {
@@ -670,6 +769,7 @@ export default class Documentlist {
       this.dateField.set('created');
       this.dateFrom.set(today.from);
       this.dateTo.set(today.to);
+      this.releaseView.set('all');
     }
     this.loadDocuments();
     this.loadLookups();
@@ -741,7 +841,8 @@ export default class Documentlist {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = 'Gelen Evraklar - Yayınlanan.csv';
+    const view = this.releaseOptions.find(o => o.value === this.releaseView())?.label ?? 'Tümü';
+    a.download = `Tüm Gelen Evraklar - ${view}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -766,7 +867,6 @@ export default class Documentlist {
   /** PDF yetkili istekle blob olarak indirilir; gerçekten PDF değilse görüntüleyici açılmaz, hata gösterilir. */
   async openPdf(item: DocumentRow): Promise<void> {
     this.closePdf();
-    this.menu.set(null);
     this.pdfDialog()?.nativeElement.showModal();
     if (!item.documentName) {
       this.pdfPreview.set({ item, url: null, error: 'Bu evraka henüz dosya (taranmış ya da yüklenmiş PDF) bağlanmamış.' });
@@ -913,9 +1013,32 @@ export default class Documentlist {
     };
   });
 
+  /** Evrak Bilgileri popup'ında açık sekme; her açılışta Evrak Bilgileri ile başlar */
+  readonly infoTab = signal<'info' | 'process' | 'zimmet'>('info');
+
+  // Süreçler ve Zimmet Geçmişi sekmeleri ilk seçildiklerinde yüklenir; aynı evrakta sekme değişince yeniden yüklenmez
+  setInfoTab(tab: 'info' | 'process' | 'zimmet'): void {
+    this.infoTab.set(tab);
+    const doc = this.infoDoc();
+    if (!doc?.id) return;
+    if (tab === 'process' && (this.processDoc()?.id !== doc.id || this.processFailed())) {
+      this.#loadProcess(doc);
+    }
+    if (tab === 'zimmet' && (this.zimmetHistoryDoc()?.id !== doc.id || this.zimmetHistoryFailed())) {
+      this.#loadZimmetHistory(doc);
+    }
+  }
+
+  openInfoProcessPage(): void {
+    const id = this.infoDoc()?.id;
+    this.closeInfo();
+    if (id) this.goToProcess(id);
+  }
+
   openInfo(item: DocumentRow): void {
     if (!item.id) return;
     this.infoDoc.set(item);
+    this.infoTab.set('info');
     this.infoVisible.set(true);
     this.infoLoading.set(true);
 
@@ -950,9 +1073,8 @@ export default class Documentlist {
     if (id) this.goToDetail(id);
   }
 
-  // ---- Süreç popup'ı ----
+  // ---- Süreçler sekmesi ----
   // Adım gruplama, ikon ve renk kuralları Süreçler sayfasıyla ortaktır (models/process-step.ts).
-  readonly processVisible = signal(false);
   readonly processLoading = signal(false);
   readonly processFailed = signal(false);
   readonly processDoc = signal<IncomingDocumentModel | null>(null);
@@ -961,21 +1083,24 @@ export default class Documentlist {
   readonly processTypeTone = processTypeTone;
   readonly processMilestoneKind = processMilestoneKind;
 
-  openProcess(item: IncomingDocumentModel): void {
+  #loadProcess(item: IncomingDocumentModel): void {
     if (!item.id) return;
+    const id = item.id;
     this.usersRequested.set(true);
     this.processDoc.set(item);
     this.processSteps.set([]);
     this.processFailed.set(false);
-    this.processVisible.set(true);
     this.processLoading.set(true);
 
-    this.transactionService.getTransactionsByDocumentId(item.id).subscribe({
+    this.transactionService.getTransactionsByDocumentId(id).subscribe({
       next: (res) => {
+        // Bu arada başka evrak açıldıysa eski cevap yazılmaz
+        if (this.processDoc()?.id !== id) return;
         this.processSteps.set(buildProcessSteps(sortProcessTransactions(res)));
         this.processLoading.set(false);
       },
       error: (err) => {
+        if (this.processDoc()?.id !== id) return;
         console.error('Süreç bilgileri alınamadı:', err);
         this.processFailed.set(true);
         this.processLoading.set(false);
@@ -983,21 +1108,11 @@ export default class Documentlist {
     });
   }
 
-  closeProcess(): void {
-    this.processVisible.set(false);
-  }
-
-  openProcessPage(): void {
-    const id = this.processDoc()?.id;
-    this.closeProcess();
-    if (id) this.goToProcess(id);
-  }
-
-  // ---- Zimmet Geçmişi popup ----
-  // Gelen Evraklar (scanlist) listesindeki popup'ın aynısı: evrakın mevcut ve geçmiş
+  // ---- Zimmet Geçmişi sekmesi ----
+  // Gelen Evraklar (scanlist) listesindeki Zimmet Geçmişi popup'ının içeriği: evrakın mevcut ve geçmiş
   // zimmetleri salt okunur gösterilir.
-  readonly zimmetHistoryVisible = signal(false);
   readonly zimmetHistoryLoading = signal(false);
+  readonly zimmetHistoryFailed = signal(false);
   readonly zimmetHistoryDoc = signal<IncomingDocumentModel | null>(null);
   readonly zimmetHistory = signal<DocumentAllocationModel[]>([]);
   readonly activeZimmet = computed(() => this.zimmetHistory().find(h => h.isActive) ?? null);
@@ -1087,17 +1202,20 @@ export default class Documentlist {
     return actors;
   });
 
-  openZimmetHistory(item: IncomingDocumentModel): void {
+  #loadZimmetHistory(item: IncomingDocumentModel): void {
     if (!item.id) return;
+    const id = item.id;
     this.usersRequested.set(true);
     this.zimmetHistoryDoc.set(item);
     this.zimmetHistory.set([]);
     this.zimmetHistoryExpanded.set(true);
-    this.zimmetHistoryVisible.set(true);
+    this.zimmetHistoryFailed.set(false);
     this.zimmetHistoryLoading.set(true);
 
-    this.allocationService.getByDocumentId(item.id).subscribe({
+    this.allocationService.getByDocumentId(id).subscribe({
       next: (history) => {
+        // Bu arada başka evrak açıldıysa eski cevap yazılmaz
+        if (this.zimmetHistoryDoc()?.id !== id) return;
         // Aktif zimmet en üstte, ardından en yeniden eskiye.
         const sorted = (history ?? [])
           .filter(h => !h.isDeleted)
@@ -1109,15 +1227,13 @@ export default class Documentlist {
         this.zimmetHistoryLoading.set(false);
       },
       error: (err) => {
+        if (this.zimmetHistoryDoc()?.id !== id) return;
         console.error('Zimmet geçmişi alınamadı:', err);
+        this.zimmetHistoryFailed.set(true);
         this.zimmetHistoryLoading.set(false);
         this.#toast.showToast('Hata', 'Zimmet geçmişi alınamadı', 'error');
       }
     });
-  }
-
-  closeZimmetHistory(): void {
-    this.zimmetHistoryVisible.set(false);
   }
 
   toggleZimmetHistoryExpanded(): void {

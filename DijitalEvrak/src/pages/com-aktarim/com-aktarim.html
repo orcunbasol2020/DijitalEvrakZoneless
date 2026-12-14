@@ -1,0 +1,185 @@
+<app-generic pageTitle="Kurum / Birim / Kullanıcı Aktarımı"
+  [breadcrumbs]="[{title: 'Kurum / Birim / Kullanıcı Aktarımı', url: 'com-aktarim', icon: ''}]">
+</app-generic>
+
+<div class="st-page">
+  <!-- Durum: tarama servisinin durum kartıyla aynı görsel dil -->
+  <section class="sis-panel ca-panel" [class]="'sis-' + (overallInfo()?.css ?? 'unknown')" aria-labelledby="ca-title">
+    <header class="sis-head">
+      <span class="sis-avatar"><span class="material-symbols-outlined">sync_alt</span></span>
+      <div class="sis-head-text">
+        <h3 class="sis-title" id="ca-title">HITIT Com aktarımı</h3>
+        <div class="ca-sub">Kurumlar (ComAgency), birimler (ComDepartment) ve kullanıcılar (ComAuthorizationUser) HITIT'ten alınıp güncellenir</div>
+      </div>
+      <div class="sis-head-side">
+        @if (overallInfo(); as info) {
+          <span class="sis-pill" role="status">
+            <span class="sis-dot"></span>
+            {{ info.label }}
+          </span>
+        }
+      </div>
+    </header>
+
+    @if (status(); as s) {
+      <div class="sis-metrics is-three">
+        <div class="sis-metric">
+          <div class="sis-metric-label">Planlı aktarım</div>
+          <div class="sis-metric-value" [class.is-empty]="!s.enabled">
+            {{ s.enabled ? 'Her gün ' + s.runAt : 'Kapalı' }}
+          </div>
+        </div>
+        <div class="sis-metric">
+          <div class="sis-metric-label">Sıradaki planlı tur</div>
+          @if (s.enabled) {
+            <div class="sis-metric-value" [title]="s.nextScheduledRunUtc | date: 'dd.MM.yyyy HH:mm'">{{ until(s.nextScheduledRunUtc) }}</div>
+          } @else {
+            <div class="sis-metric-value is-empty">—</div>
+          }
+        </div>
+        <div class="sis-metric" [class.is-warn]="overall() === 'error'">
+          <div class="sis-metric-label">Son başarılı tur</div>
+          @if (lastSuccess(); as run) {
+            <div class="sis-metric-value" [title]="run.finishedAtUtc | date: 'dd.MM.yyyy HH:mm:ss'">{{ ago(run.finishedAtUtc) }}</div>
+          } @else {
+            <div class="sis-metric-value is-empty">Yok</div>
+          }
+        </div>
+      </div>
+
+      @if (!s.enabled) {
+        <div class="sis-note">
+          <span class="material-symbols-outlined">toggle_off</span>
+          <div><strong>Planlı aktarım kapalı</strong>Sunucu ayarındaki ComSync__Enabled ile açılır. Kapalıyken de aşağıdan elle aktarılabilir.</div>
+        </div>
+      }
+      @if (s.manualRunPending && !isRunning()) {
+        <div class="sis-note">
+          <span class="material-symbols-outlined">schedule</span>
+          <div><strong>Elle aktarım sırada</strong>Birkaç saniye içinde başlar.</div>
+        </div>
+      }
+
+      @if (pods().length) {
+        <div class="ca-pods">
+          @for (pod of pods(); track pod.instanceName) {
+            <span class="ca-pod" [class]="'ca-pod-' + pod.state" [title]="pod.lastError || pod.lastRunMessage || ''">
+              <span class="material-symbols-outlined">dns</span>
+              {{ pod.instanceName }} · {{ stateLabel(pod.state) }}
+            </span>
+          }
+        </div>
+      }
+    }
+
+    @if (loadError(); as message) {
+      <div class="sis-note is-danger">
+        <span class="material-symbols-outlined">cloud_off</span>
+        <div><strong>{{ message }}</strong></div>
+      </div>
+    }
+
+    <footer class="sis-foot ca-foot">
+      @if (confirming()) {
+        <span class="ca-confirm" role="alert">
+          Üç tablo HITIT'ten şimdi aktarılsın mı? Büyük tablolarda birkaç dakika sürebilir.
+        </span>
+        <span class="ca-foot-actions">
+          <button type="button" class="btn btn-sm btn-light" (click)="confirming.set(false)">Vazgeç</button>
+          <button type="button" class="btn btn-sm sis-btn" (click)="runNow()">
+            <span class="material-symbols-outlined">play_arrow</span>
+            Evet, aktar
+          </button>
+        </span>
+      } @else {
+        <span class="ca-hint">Acil durumda planlı saati beklemeden aktarır.</span>
+        <button type="button" class="btn btn-sm sis-btn" [disabled]="starting() || isActive() || !status()"
+          [title]="isActive() ? 'Aktarım sürüyor ya da sırada' : 'Planlı saati beklemeden aktarımı başlatır'"
+          (click)="runNow()">
+          <span class="material-symbols-outlined" [class.sis-spin]="starting() || isActive()">
+            {{ starting() || isActive() ? 'sync' : 'play_arrow' }}
+          </span>
+          Şimdi Aktar
+        </button>
+      }
+    </footer>
+  </section>
+
+  <!-- Son turlar -->
+  <section class="st-card">
+    <div class="st-card-head">
+      <span class="st-card-icon"><span class="material-symbols-outlined">history</span></span>
+      <div>
+        <h4 class="st-card-title">Son aktarımlar</h4>
+        <div class="st-card-sub">Son 20 tur, yeniden eskiye. Ayrıntı için satıra tıklayın.</div>
+      </div>
+    </div>
+
+    @if (loading()) {
+      <div class="sp-empty">
+        <span class="spinner-border text-primary" aria-hidden="true"></span>
+      </div>
+    } @else if (!runs().length) {
+      <div class="sp-empty">
+        <span class="sp-empty-icon"><span class="material-symbols-outlined">inbox</span></span>
+        <div class="sp-empty-title">Henüz aktarım yok</div>
+        <div class="sp-empty-text">İlk tur planlı saatte ya da "Şimdi Aktar" ile çalışır.</div>
+      </div>
+    } @else {
+      <div class="zl-table-wrap">
+        <table class="zl-table ca-table">
+          <thead>
+            <tr>
+              <th>BAŞLANGIÇ</th>
+              <th>SÜRE</th>
+              <th>SONUÇ</th>
+              <th>POD</th>
+              <th>ÖZET</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (run of runs(); track run.id) {
+              <tr class="ca-row" tabindex="0" [class.is-open]="expandedId() === run.id"
+                (click)="toggle(run)" (keydown.enter)="toggle(run)">
+                <td class="ca-nowrap" [title]="run.startedAtUtc | date: 'dd.MM.yyyy HH:mm:ss'">
+                  {{ run.startedAtUtc | date: 'dd.MM.yyyy HH:mm' }}
+                </td>
+                <td class="ca-nowrap">{{ duration(run) }}</td>
+                <td class="ca-nowrap">
+                  @if (!run.finishedAtUtc && !isStale(run)) {
+                    <span class="ca-badge is-running"><span class="material-symbols-outlined sis-spin">sync</span>Sürüyor</span>
+                  } @else if (!run.finishedAtUtc) {
+                    <span class="ca-badge is-error" title="Pod tur ortasında kapanmış olabilir">Yarım kaldı</span>
+                  } @else if (run.succeeded) {
+                    <span class="ca-badge is-ok"><span class="material-symbols-outlined">check</span>Başarılı</span>
+                  } @else {
+                    <span class="ca-badge is-error"><span class="material-symbols-outlined">close</span>Hatalı</span>
+                  }
+                </td>
+                <td class="ca-nowrap ca-muted">{{ run.instanceName }}</td>
+                <td class="ca-summary" [title]="run.error || run.message || ''">{{ run.error || run.message || '—' }}</td>
+              </tr>
+              @if (expandedId() === run.id) {
+                <tr class="ca-detail">
+                  <td colspan="5">
+                    @for (line of lines(run.message); track $index) {
+                      <div class="ca-line">{{ line }}</div>
+                    }
+                    @if (run.error) {
+                      @for (line of lines(run.error); track $index) {
+                        <div class="ca-line is-error">{{ line }}</div>
+                      }
+                    }
+                    @if (!run.message && !run.error) {
+                      <div class="ca-line ca-muted">Özet yok.</div>
+                    }
+                  </td>
+                </tr>
+              }
+            }
+          </tbody>
+        </table>
+      </div>
+    }
+  </section>
+</div>

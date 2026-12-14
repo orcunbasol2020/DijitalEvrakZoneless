@@ -1,4 +1,5 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal, ViewEncapsulation } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, inject, input, signal, ViewEncapsulation } from '@angular/core';
+import { isPublished } from '../../../models/publishstatus.model';
 import { DatePipe } from '@angular/common';
 import { AdminDashboardData, incomingNotaMission, outgoingNotaMissions } from '../admin-dashboard/admin-dashboard-data';
 import { ReportChart } from '../../reports/report-chart';
@@ -43,6 +44,9 @@ const DEMO: Record<Period, [number, number, number, number]> = {
 })
 export class DailySummary {
   readonly #data = inject(AdminDashboardData);
+
+  /** Gelen nota / kurum evrakı yalnızca yayınlanmışlardan, yayın gününe göre (Yönetici paneli) */
+  readonly publishedIncomingOnly = input<boolean>(false);
 
   readonly loading = this.#data.loading;
   readonly failed = this.#data.failed;
@@ -101,15 +105,19 @@ export class DailySummary {
     }
 
     const { from, to } = this.range();
-    const inRange = (d: { createdDate?: string | Date | null }) => {
-      if (!d.createdDate) return false;
-      const t = new Date(d.createdDate).getTime();
+    const between = (date: string | Date | null | undefined) => {
+      if (!date) return false;
+      const t = new Date(date).getTime();
       return t >= from && t < to;
     };
 
     const missionIds = this.#data.missionIds();
-    const incoming = this.#data.incoming().filter(inRange);
-    const outgoing = this.#data.outgoing().filter(inRange);
+    // Yönetici panelinde gelen evrak yayınlandığı güne göre sayılır (ön kayıt henüz belge değildir);
+    // eski yayınlarda yayın tarihi yoksa kayıt tarihine düşülür
+    const incoming = this.publishedIncomingOnly()
+      ? this.#data.incoming().filter(d => isPublished(d) && between(d.releaseDate || d.createdDate))
+      : this.#data.incoming().filter(d => between(d.createdDate));
+    const outgoing = this.#data.outgoing().filter(d => between(d.createdDate));
     const inNota = incoming.filter(d => incomingNotaMission(d, missionIds)).length;
     const outNota = outgoing.filter(d => outgoingNotaMissions(d, missionIds).size > 0).length;
 

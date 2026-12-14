@@ -44,7 +44,7 @@ export const navigations: NavigationModel[] = [
         roles: ["Ön Kayıt"]
     },
     {
-        title: "Evrak Kabul",
+        title: "Ön Kayıtlar",
         url: "/onkayitlar",
         icon: "pending_actions",
         roles: ["Gelen Evrak", "Ön Kayıt", "Yönetici"]
@@ -78,7 +78,7 @@ export const navigations: NavigationModel[] = [
         excludeRoles: ["Gelen Evrak", "Ön Kayıt"]
     },
     {
-        title: "Gelen Evraklar",
+        title: "Tüm Gelen Evraklar",
         url: "/documentlist",
         icon: "add_notes",
         roles: ["Yönetici"]
@@ -263,6 +263,12 @@ export const navigations: NavigationModel[] = [
         title: "Evrak Aktarım",
         url: "/atlas-aktarim",
         icon: "cloud_sync",
+        roles: ["Yönetici"]
+    },
+    {
+        title: "Kurum / Birim Aktarımı",
+        url: "/com-aktarim",
+        icon: "sync_alt",
         roles: ["Yönetici"]
     },
     {

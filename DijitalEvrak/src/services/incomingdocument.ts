@@ -1,5 +1,4 @@
 import { DepartmentId } from '../models/ids';
-import { environment } from '../environments/environment';
 import { Injectable, inject, signal } from '@angular/core';
 import { HttpService } from './http';
 import { IncomingDocumentDistributionModel, IncomingDocumentModel } from '../models/incoming-document/incoming-document.model';
@@ -304,10 +303,12 @@ export class IncomingDocumentService {
     return this.httpService.post<{ message?: string }>(`${this.baseUrl}DeleteUnpublished`, { id }, skipErrorToast());
   }
 
-  // PDF URL ÜRETİCİ
-  getPdfUrl(fileName: string): string {
-    if (!fileName) return '';
-    return `${environment.apiUrl}api/ScannedDocuments/GetPdf?fileName=${encodeURIComponent(fileName)}`;
+  /**
+   * Yayına gönderilmemiş evrakı silmeden ön kayda döndürür (Yönetici, Gelen Evrak): kayıt bilgileri temizlenir,
+   * bağlı tarama havuza döner, zimmet ön kaydı yapana geçer. Kural ihlalinde neden Message alanından okunur.
+   */
+  revertToPreRegistration(id: string) {
+    return this.httpService.post<{ message?: string }>(`${this.baseUrl}RevertToPreRegistration`, { id }, skipErrorToast());
   }
 
   /** Evrakın dosyası blob olarak (önizleme penceresi için); hata ekranda gösterileceği için toast çıkmaz */

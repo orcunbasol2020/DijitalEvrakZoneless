@@ -1,6 +1,7 @@
 import { ChangeDetectionStrategy, Component, ViewEncapsulation, computed, inject, input, signal } from '@angular/core';
 import { AdminDashboardData, outgoingInCargo, outgoingState } from '../admin-dashboard/admin-dashboard-data';
 import { isPublished } from '../../../models/publishstatus.model';
+import { httpResource } from '@angular/common/http';
 
 type Direction = 'incoming' | 'outgoing';
 
@@ -8,27 +9,28 @@ type Direction = 'incoming' | 'outgoing';
 interface StatusBar {
   label: string;
   icon: string;
-  value: number;
+  /** null: sayı alınamadı (çizgi gösterilir) */
+  value: number | null;
+  /** Çubuğun oranlandığı sayı */
   total: number;
+  /** Değerin yanında "/ total" yazılır mı (günlük sayılarda yazılmaz) */
+  showTotal: boolean;
 }
 
 interface StatusView {
-  /** Açık (işi bitmemiş) evrak sayısı */
+  /** Başlıktaki sayı: gelende bugün gelen, gidende açık evrak */
   total: number;
   totalLabel: string;
   bars: StatusBar[];
 }
 
-/** Gelen evrakın OCR durumu: 0 Bekliyor, 1 Tamamlandı, 2 Hatalı (bkz. Evrak Kayıt) */
-const OCR_WAITING = 0;
 const INCOMING_DELIVERED = 3;
 
 /**
- * Anlık Durum kartı: Yönetici ve Gelen Evrak panellerinde ortak. Tarihten bağımsız olarak
- * şu an açık olan evrakların nerede beklediğini gösterir.
- * Gelen evrak hem Atlas'ta yayınlanmış hem teslim alınmışsa tamamlanmış sayılır, değilse açıktır;
- * bir evrak birden çok çubukta yer alabilir (ör. hem OCR hem teslim bekleyen).
- * Giden evrak Teslim Edildi olana kadar açıktır.
+ * Anlık Durum kartı: Yönetici ve Gelen Evrak panellerinde ortak.
+ * Gelen: bugün ön kaydı yapılan, bugün taranan ve bugün Atlas'a aktarılan evrak sayıları (yerel gün; birbirine
+ * oranlanır) ile yayınlanmış evraktan teslim alınmayı bekleyenler (bekleyen / yayınlanan).
+ * Giden: Teslim Edildi olana kadar açık evrakın nerede beklediği.
  * Veri Yönetici panelinde paneldeki ortak servisten, Gelen Evrak panelinde kartın kendi isteğinden gelir.
  */
 @Component({
@@ -54,24 +56,53 @@ export class StatusOverview {
     this.#data.load();
   }
 
+  // Bugünün sınırları yerel saatle; gün değişince kart yenilendiğinde (load) yeniden hesaplanır
+  readonly #today = computed(() => {
+    this.#data.incoming();
+    const from = new Date();
+    from.setHours(0, 0, 0, 0);
+    const to = new Date(from);
+    to.setDate(to.getDate() + 1);
+    return { from, to };
+  });
+
+  // Bugün taranan gelen evrak (havuzdaki ve evraka bağlanmış taramalar; nota kaynağı hariç)
+  readonly #scanCount = httpResource<number>(() => {
+    const { from, to } = this.#today();
+    return { url: 'api/ScannedDocuments/GetScanCount', params: { fromUtc: from.toISOString(), toUtc: to.toISOString() } };
+  });
+
   readonly #incomingView = computed<StatusView>(() => {
     const all = this.#data.incoming();
-    const isDone = (d: (typeof all)[number]) => d.status === INCOMING_DELIVERED && isPublished(d);
-    const open = all.filter(d => !isDone(d));
-    const total = open.length;
-    const bar = (label: string, icon: string, test: (d: (typeof all)[number]) => boolean): StatusBar =>
-      ({ label, icon, total, value: open.filter(test).length });
+    const { from, to } = this.#today();
+    const isToday = (date: string | Date | null | undefined) => {
+      if (!date) return false;
+      const t = new Date(date).getTime();
+      return t >= from.getTime() && t < to.getTime();
+    };
+
+    const createdToday = all.filter(d => isToday(d.createdDate)).length;
+    const scannedToday = this.#scanCount.hasValue() ? this.#scanCount.value() : null;
+    const publishedToday = all.filter(d => isPublished(d) && isToday(d.releaseDate)).length;
+    const published = all.filter(d => isPublished(d));
+    const awaitingDelivery = published.filter(d => d.status !== INCOMING_DELIVERED).length;
+
+    // Günlük çubuklar birbirine oranlanır (en büyüğü dolu); teslim çubuğu yayınlanan evraka oranlanır
+    const dailyMax = Math.max(1, createdToday, scannedToday ?? 0, publishedToday);
+    const daily = (label: string, icon: string, value: number | null): StatusBar =>
+      ({ label, icon, value, total: dailyMax, showTotal: false });
 
     return {
-      total,
-      totalLabel: 'gelen evrak',
+      total: createdToday,
+      totalLabel: 'bugün gelen evrak',
       bars: [
-        bar('Ön kayıtta', 'app_registration', d => d.status === 1),
-        bar('Taranmayı bekleyen', 'scanner', d => !d.documentName),
-        // OCR servisi henüz çalışmadığından (tüm evraklar 0 Bekliyor) şimdilik gizli:
-        // bar('OCR bekleyen', 'hourglass', d => !!d.documentName && (d.ocrStatus ?? OCR_WAITING) === OCR_WAITING),
-        bar('Atlas\'a aktarılmayı bekleyen', 'cloud_upload', d => !isPublished(d)),
-        bar('Teslim alınmayı bekleyen', 'approval_delegation', d => d.status !== INCOMING_DELIVERED),
+        daily('Ön kayıt', 'app_registration', createdToday),
+        daily('Taranan', 'scanner', scannedToday),
+        daily('Atlas\'a aktarılan', 'cloud_done', publishedToday),
+        {
+          label: 'Teslim alınmayı bekleyen', icon: 'approval_delegation',
+          value: awaitingDelivery, total: published.length, showTotal: true,
+        },
       ],
     };
   });
@@ -84,7 +115,7 @@ export class StatusOverview {
     const open = all.filter(d => state(d) !== 'delivered');
     const total = open.length;
     const bar = (label: string, icon: string, test: (d: Doc) => boolean): StatusBar =>
-      ({ label, icon, total, value: open.filter(test).length });
+      ({ label, icon, total, value: open.filter(test).length, showTotal: true });
     const inCargo = outgoingInCargo;
 
     return {
@@ -103,13 +134,16 @@ export class StatusOverview {
     this.statusTab() === 'outgoing' && this.showOutgoing() ? this.#outgoingView() : this.#incomingView()
   );
 
-  pct(value: number, total: number): number {
-    return total > 0 ? Math.round((value / total) * 100) : 0;
+  pct(value: number | null, total: number): number {
+    return value != null && total > 0 ? Math.min(100, Math.round((value / total) * 100)) : 0;
   }
 
-  /** Çubuk rengi doluluğa göre: %50'ye kadar mavi tonları, sonra bordo, tamamı bekliyorsa kırmızı */
+  /**
+   * Bekleyen çubuklarında renk doluluğa göre: %50'ye kadar mavi tonları, sonra bordo, tamamı bekliyorsa kırmızı.
+   * Günlük sayılar iş yükü değil hacimdir; hep aynı mavi
+   */
   barColor(bar: StatusBar): string {
-    const base = colorAt(this.pct(bar.value, bar.total) / 100);
+    const base = bar.showTotal ? colorAt(this.pct(bar.value, bar.total) / 100) : STOPS[1].color;
     return `linear-gradient(90deg, ${rgb(base)}, ${rgb(mix(base, WHITE, 0.3))})`;
   }
 }

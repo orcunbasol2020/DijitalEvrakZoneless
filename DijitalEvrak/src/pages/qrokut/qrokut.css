@@ -11,6 +11,18 @@
     margin-top: 14px;
 }
 
+/* Tek kart (ön kaydı olmayan numara: Evrak Kaydı Oluştur) */
+.qk-actions.is-single {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.qk-action:disabled,
+.qk-action:disabled:hover {
+    cursor: progress;
+    opacity: 0.75;
+    transform: none;
+}
+
 .qk-action {
     display: flex;
     align-items: center;

@@ -1,4 +1,5 @@
 import { Injectable } from '@angular/core';
+import { readToken } from '../interceptors/auth-interceptor';
 
 // pdf.js yalnızca küçük resim gerektiğinde yüklenir; worker dosyası derlemede assets/pdfjs altına kopyalanır (angular.json).
 // Legacy derleme kullanılır: standart derleme çok yeni JS özellikleri (Map.getOrInsertComputed, Math.sumPrecise ...)
@@ -59,7 +60,13 @@ export class PdfThumbnailService {
 
   private async render(url: string, width: number): Promise<string> {
     const pdfjs = await this.loadPdfJs();
-    const task = pdfjs.getDocument({ url, disableAutoFetch: true });
+    // pdf.js HttpClient'ı kullanmadığı için token başlığı burada eklenir
+    const token = readToken();
+    const task = pdfjs.getDocument({
+      url,
+      disableAutoFetch: true,
+      httpHeaders: token ? { Authorization: `Bearer ${token}` } : undefined
+    });
     try {
       const pdf = await task.promise;
       const page = await pdf.getPage(1);
