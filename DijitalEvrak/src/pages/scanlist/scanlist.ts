@@ -1218,7 +1218,7 @@ export default class Scanlist {
   }
 
   // ---- Satır bilgi kutusu ----
-  // İmleç satırda kısa bir süre durunca yanında "Evrak detayını görmek için tıklayın" kutusu çıkar ve imleci
+  // İmleç satırda kısa bir süre durunca yanında "Evrak detayını görmek için tıklayınız" kutusu çıkar ve imleci
   // izler. Liste taranırken yanıp sönmesin diye gecikmeyle açılır. İmleç düğmelerde ya da ivedilik / gizlilik
   // rozetlerindeyken (kendi işlevleri / bilgi kartları var) çıkmaz. OCR Hataları penceresindeki satırlarda da
   // çıkmaz: kutu sayfada, pencere üst katmanda olduğundan arkada kalırdı.
