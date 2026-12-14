@@ -866,7 +866,7 @@ export default class Scanlist {
     if (event.target === this.pdfDialog()?.nativeElement) this.closePdf();
   }
 
-  /** Pencereden satırın ana eylemine (İşleme Al, Devam Et, Detay...) geçiş */
+  /** Pencereden satırın ana eylemine (İşleme Al, Evrak Kayıt...) geçiş */
   runPrimaryFromPdf(): void {
     const item = this.pdfPreview()?.item;
     this.closePdf();
@@ -1135,20 +1135,20 @@ export default class Scanlist {
 
   // Satırın ana eylemi:
   //  - akış durumu uygun (Ön Kayıt / Kayıt Tamamlandı / Eşleştirme) ise dosya olsun olmasın:
-  //      bende -> Devam Et, başkasında -> Personel Ata (atama popup'ı), kimsede değil -> İşleme Al
+  //      bende -> Evrak Kayıt (devam), başkasında -> Personel Ata (atama popup'ı), kimsede değil -> İşleme Al
   //    Belge yüklemek zorunlu değildir; dosyasız evrak Evrak Kayıt'ta "Belge henüz yüklenmedi"
   //    durumuyla açılır ve dosya orada sonradan yüklenebilir.
   //  - durum uygun değilse ya da evrak yayına gönderildiyse (Yayınlanan kuyruğu):
-  //      dosyası varsa Belge Detayı, yoksa evrak bilgileri
+  //      dosyası varsa Evrak Kayıt (belge detayı), yoksa evrak bilgileri
   primaryAction(item: ScanListRow): { kind: 'take' | 'continue' | 'reassign' | 'detail' | 'info'; label: string; icon: string; title: string } {
     const fileNote = item.documentName ? '' : ' · Belge dosyası henüz yüklenmedi';
     if (!PROCESSABLE_STATUSES.has(item.status) || isSentToPublish(item)) {
       if (!item.documentName) {
         return { kind: 'info', label: 'Bilgiler', icon: 'info', title: `Evrak ${DOCUMENT_STATUS_LABELS[item.status] ?? 'bu'} durumunda · Evrak bilgilerini göster` };
       }
-      return { kind: 'detail', label: 'Detay', icon: 'open_in_new', title: 'Belge Detayına Git' };
+      return { kind: 'detail', label: 'Evrak Kayıt', icon: 'open_in_new', title: 'Belge Detayına Git' };
     }
-    if (this.isMine(item)) return { kind: 'continue', label: 'Devam Et', icon: 'motion_play', title: 'İşleme Devam Et' + fileNote };
+    if (this.isMine(item)) return { kind: 'continue', label: 'Evrak Kayıt', icon: 'motion_play', title: 'İşleme Devam Et' + fileNote };
     if (item.currentAssignmentUserId) {
       return { kind: 'reassign', label: 'Personel Ata', icon: 'key', title: 'Evrak başka personele atanmış · Atamayı değiştir' };
     }
@@ -1219,7 +1219,7 @@ export default class Scanlist {
 
   // ---- Satır klavye kısayolları ----
   // ↑ ↓ satırlar arasında gezinir, Enter evrak bilgileri, Boşluk önizleme, İ satırın ana eylemi
-  // (İşleme Al, Devam Et, Detay...). Yalnızca odak satırın kendisindeyken çalışır.
+  // (İşleme Al, Evrak Kayıt...). Yalnızca odak satırın kendisindeyken çalışır.
   onRowKey(event: KeyboardEvent, item: ScanListRow): void {
     if (event.target !== event.currentTarget || event.altKey || event.ctrlKey || event.metaKey) return;
     const row = event.currentTarget as HTMLElement;
