@@ -452,7 +452,7 @@ export default class Scanlist {
       const v = sessionStorage.getItem(QUEUE_STORAGE_KEY);
       if (v && QUEUES.some(q => q.key === v)) return v as QueueView;
     } catch { /* depolama kapalı olabilir */ }
-    return 'waiting';
+    return 'mine';
   }
 
   // Süzgeç değişince ilk sayfaya dönülür
@@ -480,7 +480,7 @@ export default class Scanlist {
   readonly emptyText = computed(() => {
     if (this.hasActiveFilters()) return { title: 'Kriterlere uyan evrak yok', desc: 'Arama metnini ya da kriterleri değiştirip yeniden deneyin.' };
     switch (this.activeQueue()) {
-      case 'waiting': return { title: 'Kayıt bekleyen evrak yok', desc: 'Yeni taranan ya da ön kaydı yapılan evraklar burada görünür.' };
+      case 'waiting': return { title: 'Kayıt bekleyen evrak yok', desc: 'Kimsenin işleme almadığı evraklar burada görünür.' };
       case 'mine': return { title: 'Üzerinizde bekleyen evrak yok', desc: 'İşleme aldığınız ve henüz yayınlanmamış evraklar burada görünür.' };
       case 'others': return { title: 'Başka personelde evrak yok', desc: 'Diğer personelin işleme aldığı evraklar burada görünür.' };
       case 'published': return { title: 'Yayınlanan evrak yok', desc: 'Yayına gönderilen evraklar burada görünür.' };
