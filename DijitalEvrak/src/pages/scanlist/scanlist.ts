@@ -627,7 +627,8 @@ export default class Scanlist {
       switchMap(f => this.incomingDocumentService.getAllIncomingDocuments(f?.departmentId, f?.includeSubDepartments ?? false))
     ).subscribe({
       next: (docs) => {
-        const rows = (docs ?? []).filter(d => !d.isDeleted);
+        // Ön kayıtlar Ön Kayıtlar ekranında izlenir; bu ekranda yalnızca kayda geçmiş evraklar listelenir
+        const rows = (docs ?? []).filter(d => !d.isDeleted && d.status !== STATUS_PRE_RECORD);
         if (fromTimer && (this.listHovered || this.listFocused) && this.scanListData().length) {
           this.pendingData.set(rows);
         } else {
@@ -1458,12 +1459,12 @@ export default class Scanlist {
         this.rowConfirm.set(null);
         const dialog = this.rowConfirmDialog()?.nativeElement;
         if (dialog?.open) dialog.close();
+        // Silinen de ön kayda dönen de bu listeden çıkar; liste yenilenene kadar satır hemen kalkar
+        this.scanListData.update(list => list.filter(d => d.id !== id));
         if (isDelete) {
-          // Liste yenilenene kadar satır hemen kalkar
-          this.scanListData.update(list => list.filter(d => d.id !== id));
           this.#toast.showToast('Silindi', res?.message || 'Evrak silindi.', 'success');
         } else {
-          this.#toast.showToast('Ön kayda döndürüldü', res?.message || 'Evrak ön kayda döndürüldü.', 'success');
+          this.#toast.showToast('Ön kayda döndürüldü', res?.message || 'Evrak ön kayda döndürüldü, Ön Kayıtlar ekranında.', 'success');
         }
         this.loadDocuments(true);
       },
