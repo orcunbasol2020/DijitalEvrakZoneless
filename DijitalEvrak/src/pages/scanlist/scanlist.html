@@ -281,6 +281,11 @@
 
   <!-- İvedilik / gizlilik bilgi kartı (ortak bileşen): rozetin üzerine gelince açılır -->
   <app-degree-tip [tip]="degreeTip()" />
+
+  <!-- Satırın üzerinde imlecin yanında çıkan bilgi kutusu: satıra tıklayınca evrak detayı açılır -->
+  @if (rowTip(); as tip) {
+    <div class="sq-row-tip" role="tooltip" [style.left.px]="tip.x" [style.top.px]="tip.y">Evrak detayını görmek için tıklayın</div>
+  }
 </div>
 
 <!-- Evrak satırı: ana liste ve OCR Hataları penceresi aynı satırı kullanır -->
@@ -293,16 +298,12 @@
   <article class="sq-row is-clickable" [class.is-attention]="isAttention(item)" [class.is-mine]="mine"
     [attr.data-tier]="urgencyDegreeBadgeClassMap[item.urgencyDegree] || 'degree-tier-1'"
     tabindex="0" [attr.aria-label]="(item.qrCode || 'Evrak') + ' evrak bilgilerini aç'"
-    (click)="openInfo(item)" (keydown)="onRowKey($event, item)">
+    (click)="hideRowTip(); openInfo(item)" (keydown)="onRowKey($event, item)"
+    (mousemove)="onRowPointer($event)" (mouseleave)="hideRowTip()">
     <!-- Sol: üstte evrak no, altta gönderen kurum; başka personeldeki evrakta kimde olduğu -->
     <div class="sq-main">
       <div class="sq-head">
         <span class="sq-no">{{ item.qrCode || '-' }}</span>
-        <!-- Satıra tıklayınca ne olacağını söyleyen bilgi kutusu; numaranın sağında, üzerine gelince ya da odakta
-             belirir. Sıfır genişlikli çapa: kutu yer kaplamaz, satırın diğer sütunlarının üzerine açılır -->
-        <span class="sq-info-hint" aria-hidden="true">
-          <span class="sq-info-tip">Evrak detayını görmek için tıklayın</span>
-        </span>
       </div>
       <div class="sq-sub">
         <span class="sq-from" [class.is-empty]="!from" [title]="from ? 'Nereden: ' + from : 'Gönderen kurum girilmemiş'">{{ from || 'Kurum belirtilmemiş' }}</span>

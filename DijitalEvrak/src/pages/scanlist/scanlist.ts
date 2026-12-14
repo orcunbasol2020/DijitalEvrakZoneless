@@ -161,8 +161,8 @@ function writeStored(key: string, value: string): void {
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
-    '(window:scroll)': 'hideDegreeTip()',
-    '(document:keydown.escape)': 'hideDegreeTip()'
+    '(window:scroll)': 'hideDegreeTip(); hideRowTip()',
+    '(document:keydown.escape)': 'hideDegreeTip(); hideRowTip()'
   }
 })
 export default class Scanlist {
@@ -1215,6 +1215,49 @@ export default class Scanlist {
 
   hideDegreeTip(): void {
     if (this.degreeTip()) this.degreeTip.set(null);
+  }
+
+  // ---- Satır bilgi kutusu ----
+  // İmleç satırda kısa bir süre durunca yanında "Evrak detayını görmek için tıklayın" kutusu çıkar ve imleci
+  // izler. Liste taranırken yanıp sönmesin diye gecikmeyle açılır. İmleç düğmelerde ya da ivedilik / gizlilik
+  // rozetlerindeyken (kendi işlevleri / bilgi kartları var) çıkmaz. OCR Hataları penceresindeki satırlarda da
+  // çıkmaz: kutu sayfada, pencere üst katmanda olduğundan arkada kalırdı.
+  readonly rowTip = signal<{ x: number; y: number } | null>(null);
+  private rowTipTimer?: ReturnType<typeof setTimeout>;
+  private rowTipPos = { x: 0, y: 0 };
+  private readonly rowTipDelayMs = 350;
+  readonly #rowTipCleanup = inject(DestroyRef).onDestroy(() => clearTimeout(this.rowTipTimer));
+
+  onRowPointer(event: MouseEvent): void {
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('.sq-actions, .sq-degree, dialog')) {
+      this.hideRowTip();
+      return;
+    }
+    this.rowTipPos = this.rowTipPlacement(event.clientX, event.clientY);
+    if (this.rowTip()) {
+      this.rowTip.set(this.rowTipPos);
+    } else if (this.rowTipTimer == null) {
+      this.rowTipTimer = setTimeout(() => {
+        this.rowTipTimer = undefined;
+        this.rowTip.set(this.rowTipPos);
+      }, this.rowTipDelayMs);
+    }
+  }
+
+  hideRowTip(): void {
+    clearTimeout(this.rowTipTimer);
+    this.rowTipTimer = undefined;
+    if (this.rowTip()) this.rowTip.set(null);
+  }
+
+  // İmlecin sağ altında; pencere kenarına yakınsa sola / yukarı geçer (kutu yaklaşık 240 × 30 px)
+  private rowTipPlacement(x: number, y: number): { x: number; y: number } {
+    const w = 240, h = 30, gap = 14;
+    return {
+      x: x + gap + w > window.innerWidth ? x - gap - w : x + gap,
+      y: y + gap + 4 + h > window.innerHeight ? y - gap - h : y + gap + 4
+    };
   }
 
   // ---- Satır klavye kısayolları ----
