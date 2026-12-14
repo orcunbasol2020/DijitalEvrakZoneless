@@ -22,6 +22,7 @@ import { SecurityDegreeLabels, SecurityDegreeBadgeClass } from '../../models/sec
 import { actionRequiredLabel, actionRequiredBadgeClass, actionRequiredIcon } from '../../models/actionrequired.model';
 import { UrgencyDegreeLabels, UrgencyDegreeBadgeClass } from '../../models/urgencydegree.model';
 import { DocumentTypeLabels } from '../../models/documenttype.model';
+import { documentYearOptions, normalizeDocumentNo, withDocumentYear } from '../../utils/document-number';
 import { Department, DepartmentModel } from '../../services/department';
 import { ExternalInstitution, ExternalInstitutionModel } from '../../services/external-institution';
 import { RoleService } from '../../services/role-service';
@@ -494,17 +495,44 @@ export default class Zimmet implements OnInit, AfterViewInit, OnDestroy {
     this.focusQrInputSoon();
   }
 
+  // ---- Elle girişte yıl kolaylığı (QR Okut ile aynı) ----
+  // Yıl alanın solundaki seçimden gelir, kullanıcı yalnızca '/' sonrasını yazar. Okutulan / tamamı yazılan numara
+  // '/' içerdiği için olduğu gibi aranır ve o sırada yıl seçimi gizlenir. Seçim sayfada korunur.
+  readonly yearOptions = documentYearOptions();
+  readonly numberYear = signal(this.yearOptions[0]);
+  /** Alandaki yazı (yalnızca yıl seçiminin görünürlüğü için) */
+  readonly qrTyped = signal('');
+  readonly qrHasYear = computed(() => this.qrTyped().includes('/'));
+
+  setNumberYear(year: number | string) {
+    this.numberYear.set(Number(year));
+    this.focusQrInputSoon();
+  }
+
+  // Okuyucu '/' yerine '.' gönderse bile alanda anında '/' görünür.
+  onQrInput(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const normalized = normalizeDocumentNo(input.value);
+    if (normalized !== input.value) {
+      const caret = input.selectionStart;
+      input.value = normalized;
+      input.setSelectionRange(caret, caret);
+    }
+    this.qrTyped.set(input.value);
+  }
+
   // QR alanına yazıp / okutup Enter'a basılınca çalışır; alan temizlenir.
   onQrKeydown(event: KeyboardEvent) {
     if (event.key !== 'Enter') return;
     event.preventDefault();
 
     const input = event.target as HTMLInputElement;
-    const value = input.value.trim();
+    const value = withDocumentYear(normalizeDocumentNo(input.value), this.numberYear());
     if (!value) return;
 
     this.onQrScanned(value);
     input.value = '';
+    this.qrTyped.set('');
   }
 
   setZimmetType(type: ZimmetType): void {
