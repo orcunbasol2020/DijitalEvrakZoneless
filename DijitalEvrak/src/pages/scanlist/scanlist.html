@@ -298,6 +298,10 @@
     <div class="sq-main">
       <div class="sq-head">
         <span class="sq-no">{{ item.qrCode || '-' }}</span>
+        <!-- Satıra tıklayınca ne açılacağını söyler; yalnızca üzerine gelince ya da odakta görünür -->
+        <span class="sq-info-hint" aria-hidden="true">
+          <span class="material-symbols-outlined">info</span>Evrak bilgileri
+        </span>
       </div>
       <div class="sq-sub">
         <span class="sq-from" [class.is-empty]="!from" [title]="from ? 'Nereden: ' + from : 'Gönderen kurum girilmemiş'">{{ from || 'Kurum belirtilmemiş' }}</span>

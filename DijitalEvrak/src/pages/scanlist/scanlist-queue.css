@@ -509,7 +509,7 @@ dialog.sq-confirm-dialog {
     transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
 }
 
-.sq-row:hover {
+.sq-row:hover:where(:not(:has(.sq-actions:hover))) {
     border-color: var(--sq-border-strong);
     background: var(--sq-surface-2);
     box-shadow: inset 4px 0 0 var(--sq-stripe), var(--sq-shadow-hover);
@@ -1106,9 +1106,40 @@ dialog.sq-confirm-dialog {
     outline-offset: 2px;
 }
 
-/* Sağdaki düğmeler kendi imlecini korur; aralarındaki boşluk satır tıklaması sayılmaz */
+/* Sağdaki düğmeler kendi imlecini korur; aralarındaki boşluk satır tıklaması sayılmaz.
+   İmleç düğmelerdeyken satırın hover vurgusu ve "Evrak bilgileri" ipucu söner (hover kurallarındaki
+   :where(:not(:has(.sq-actions:hover)))): satıra tıklamakla düğmeye tıklamanın farkı hissedilsin. */
 .sq-row.is-clickable .sq-actions {
     cursor: default;
+}
+
+/* Satıra tıklayınca ne açılacağını söyleyen ipucu: numaranın yanında, üzerine gelince ya da odakta belirir */
+.sq-info-hint {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--sq-info);
+    font-size: 12px;
+    font-weight: 500;
+    white-space: nowrap;
+    opacity: 0;
+    transform: translateX(-4px);
+    transition: opacity 0.15s ease, transform 0.15s ease;
+    pointer-events: none;
+}
+
+.sq-info-hint .material-symbols-outlined { font-size: 15px; }
+
+.sq-row.is-clickable:hover:where(:not(:has(.sq-actions:hover))) .sq-info-hint,
+.sq-row.is-clickable:focus-visible .sq-info-hint {
+    opacity: 1;
+    transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .sq-info-hint { transition: none; transform: none; }
 }
 
 /* ---- Önizle: evrakın PDF'i (dialog) ----
@@ -1739,25 +1770,25 @@ dialog.sq-confirm-dialog::backdrop {
 
 /* Üzerine gelinen satır açık turkuaz, solunda turkuaz çizgi: gri zebradan ve kurum renkli düğmelerden
    açıkça ayrılır ("buradasın" işareti, eylem değil). Acil evrakta sol şerit kendi renginde kalır. */
-.sq-list.is-table .sq-row:not(.sq-colhead):not(.is-skeleton):hover,
-.sq-ocr-body .sq-row:hover {
+.sq-list.is-table .sq-row:not(.sq-colhead):not(.is-skeleton):hover:where(:not(:has(.sq-actions:hover))),
+.sq-ocr-body .sq-row:hover:where(:not(:has(.sq-actions:hover))) {
     border-color: var(--sq-border);
     background: #e6f7fb;
     box-shadow: inset 3px 0 0 var(--sq-stripe);
 }
 
-.sq-list.is-table .sq-row:not(.sq-colhead):not(.is-skeleton):not(.is-attention):hover,
-.sq-ocr-body .sq-row:not(.is-attention):hover {
+.sq-list.is-table .sq-row:not(.sq-colhead):not(.is-skeleton):not(.is-attention):hover:where(:not(:has(.sq-actions:hover))),
+.sq-ocr-body .sq-row:not(.is-attention):hover:where(:not(:has(.sq-actions:hover))) {
     box-shadow: inset 3px 0 0 #0891b2;
 }
 
-[data-theme="dark"] .sq-list.is-table .sq-row:not(.sq-colhead):not(.is-skeleton):hover,
-[data-theme="dark"] .sq-ocr-body .sq-row:hover {
+[data-theme="dark"] .sq-list.is-table .sq-row:not(.sq-colhead):not(.is-skeleton):hover:where(:not(:has(.sq-actions:hover))),
+[data-theme="dark"] .sq-ocr-body .sq-row:hover:where(:not(:has(.sq-actions:hover))) {
     background: rgba(34, 211, 238, 0.12);
 }
 
-[data-theme="dark"] .sq-list.is-table .sq-row:not(.sq-colhead):not(.is-skeleton):not(.is-attention):hover,
-[data-theme="dark"] .sq-ocr-body .sq-row:not(.is-attention):hover {
+[data-theme="dark"] .sq-list.is-table .sq-row:not(.sq-colhead):not(.is-skeleton):not(.is-attention):hover:where(:not(:has(.sq-actions:hover))),
+[data-theme="dark"] .sq-ocr-body .sq-row:not(.is-attention):hover:where(:not(:has(.sq-actions:hover))) {
     box-shadow: inset 3px 0 0 #22d3ee;
 }
 
