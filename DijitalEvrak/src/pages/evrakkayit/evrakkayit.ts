@@ -11,7 +11,7 @@ import { IncomingDocumentService } from '../../services/incomingdocument';
 import { isPdfBlob, pdfObjectUrl } from '../../services/pdf-blob';
 import { ScannedDocumentService } from '../../services/scanneddocument';
 import { printSingleLabels, readLabelFormat } from '../../utils/label-print';
-import { Department, DepartmentModel } from '../../services/department';
+import { Department, DepartmentModel, recipientDepartments } from '../../services/department';
 import { ExternalInstitutionModel, INSTITUTION_CREATOR_ROLES, INSTITUTION_MIN_SEARCH, institutionSearch } from '../../services/external-institution';
 import { InstitutionCreateDialog } from '../../components/institution-create-dialog/institution-create-dialog';
 import { Observable, Subscription, concat, startWith, map, switchMap, tap, catchError, of } from 'rxjs';
@@ -267,10 +267,13 @@ export default class Evrakkayit implements OnInit {
     return dup;
   });
 
+  // Nereye'de seçilebilen birimler: daire başkanlığı ve üstü (altındaki şube / birimler listelenmez)
+  private readonly recipientDepartmentList = computed(() => recipientDepartments(this.departments()));
+
   // Her satırın seçenekleri: başka satırda seçilmiş birimler listede görünmez
   readonly recipientOptions = computed(() => {
     const rows = this.recipientRows();
-    const all = this.departments();
+    const all = this.recipientDepartmentList();
     const options = new Map<number, DepartmentModel[]>();
     for (const row of rows) {
       const taken = new Set(rows.filter(r => r.key !== row.key)

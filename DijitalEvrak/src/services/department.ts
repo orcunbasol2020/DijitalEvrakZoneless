@@ -45,6 +45,41 @@ export function compareDepartments(a: DepartmentModel, b: DepartmentModel): numb
   return nullsLast(a.level, b.level) || nullsLast(a.sortOrder, b.sortOrder) || a.name.localeCompare(b.name, 'tr');
 }
 
+/** Ada göre eşleştirme için: küçük harf, Türkçe harfler sadeleşir (bazı birim adları ş/ğ/ı'sız kayıtlı) */
+function foldName(name: string): string {
+  return (name ?? '').toLocaleLowerCase('tr')
+    .replace(/ş/g, 's').replace(/ğ/g, 'g').replace(/ı/g, 'i').replace(/ü/g, 'u').replace(/ö/g, 'o').replace(/ç/g, 'c');
+}
+
+const DAIRE_BASKANLIGI_LEVEL = 6;
+const DAIRE_BASKANLIGI_NAME = /daire(si)? baskanligi/;
+const SUBE_NAME = /\bsube(si)?\b/;
+
+/**
+ * Gelen evrakın "Nereye" seçimi daire başkanlığı ve üstü birimlerle sınırlıdır: daire başkanlığının altındaki
+ * şube müdürlükleri ve birimler ile adı şube olanlar listelenmez. Seviye bilgisi tutarsız (daire başkanlığı
+ * olup seviyesi 7 ya da boş olanlar var), bu yüzden daire başkanlığı seviye 6 ya da adından tanınır ve bir
+ * birimin üst zincirinde daire başkanlığı varsa elenir. Üstü listede olmayan birim üstten bağımsız sayılır.
+ */
+export function recipientDepartments(list: DepartmentModel[]): DepartmentModel[] {
+  const byId = new Map(list.map(d => [String(d.id), d]));
+  const isDaire = (d: DepartmentModel) => d.level === DAIRE_BASKANLIGI_LEVEL || DAIRE_BASKANLIGI_NAME.test(foldName(d.name));
+  const underDaire = new Map<string, boolean>();
+
+  const isUnderDaire = (d: DepartmentModel): boolean => {
+    const key = String(d.id);
+    const known = underDaire.get(key);
+    if (known !== undefined) return known;
+    underDaire.set(key, false); // döngüye karşı
+    const parent = d.parentId != null ? byId.get(String(d.parentId)) : undefined;
+    const result = !!parent && (isDaire(parent) || isUnderDaire(parent));
+    underDaire.set(key, result);
+    return result;
+  };
+
+  return list.filter(d => !isUnderDaire(d) && !SUBE_NAME.test(foldName(d.name)));
+}
+
 @Injectable({ providedIn: 'root' })
 export class Department {
 
