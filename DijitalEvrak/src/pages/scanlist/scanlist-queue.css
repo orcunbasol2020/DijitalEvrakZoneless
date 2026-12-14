@@ -1107,39 +1107,63 @@ dialog.sq-confirm-dialog {
 }
 
 /* Sağdaki düğmeler kendi imlecini korur; aralarındaki boşluk satır tıklaması sayılmaz.
-   İmleç düğmelerdeyken satırın hover vurgusu ve "Evrak bilgileri" ipucu söner (hover kurallarındaki
+   İmleç düğmelerdeyken satırın hover vurgusu ve bilgi kutusu söner (hover kurallarındaki
    :where(:not(:has(.sq-actions:hover)))): satıra tıklamakla düğmeye tıklamanın farkı hissedilsin. */
 .sq-row.is-clickable .sq-actions {
     cursor: default;
 }
 
-/* Satıra tıklayınca ne açılacağını söyleyen ipucu: numaranın yanında, üzerine gelince ya da odakta belirir */
+/* Satıra tıklayınca ne olacağını söyleyen bilgi kutusu. Çapa sıfır genişlikli (yer kaplamaz), kutu numaranın
+   sağında satırın diğer sütunlarının üzerine açılır. Liste taranırken yanıp sönmesin diye kısa gecikmeyle belirir,
+   fare çıkınca hemen kaybolur. Renkler temanın tersi: açık temada koyu kutu, koyu temada açık kutu. */
 .sq-info-hint {
-    display: inline-flex;
-    align-items: center;
-    gap: 3px;
-    min-width: 0;
-    overflow: hidden;
-    color: var(--sq-info);
-    font-size: 12px;
-    font-weight: 500;
-    white-space: nowrap;
-    opacity: 0;
-    transform: translateX(-4px);
-    transition: opacity 0.15s ease, transform 0.15s ease;
+    position: relative;
+    width: 0;
+    height: 0;
+    flex: 0 0 0;
     pointer-events: none;
 }
 
-.sq-info-hint .material-symbols-outlined { font-size: 15px; }
+.sq-info-tip {
+    position: absolute;
+    top: 50%;
+    left: 6px;
+    z-index: 3;
+    padding: 5px 10px;
+    border-radius: 6px;
+    background: var(--sq-text);
+    color: var(--sq-surface);
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.3;
+    white-space: nowrap;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.18);
+    opacity: 0;
+    transform: translate(-4px, -50%);
+    transition: opacity 0.12s ease, transform 0.12s ease;
+}
 
-.sq-row.is-clickable:hover:where(:not(:has(.sq-actions:hover))) .sq-info-hint,
-.sq-row.is-clickable:focus-visible .sq-info-hint {
+/* Numaraya bakan ok */
+.sq-info-tip::before {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: -4px;
+    width: 8px;
+    height: 8px;
+    background: inherit;
+    transform: translateY(-50%) rotate(45deg);
+}
+
+.sq-row.is-clickable:hover:where(:not(:has(.sq-actions:hover))) .sq-info-tip,
+.sq-row.is-clickable:focus-visible .sq-info-tip {
     opacity: 1;
-    transform: none;
+    transform: translate(0, -50%);
+    transition-delay: 0.35s;
 }
 
 @media (prefers-reduced-motion: reduce) {
-    .sq-info-hint { transition: none; transform: none; }
+    .sq-info-tip { transition: opacity 0.12s ease; transform: translate(0, -50%); }
 }
 
 /* ---- Önizle: evrakın PDF'i (dialog) ----
