@@ -108,6 +108,16 @@ export class IncomingDocumentService {
   get currentZimmetDocumentId(): string | null { return this.zimmetDocumentId(); }
   clearZimmetIncomingDocument() { this.zimmetDocumentId.set(null); }
 
+  // QR Okut > "Belge Yüklemeden Kayda Geç": Evrak Kayıt açılınca boş Evrak Türü (Yazı) ve Belge Tarihi (bugün)
+  // doldurulur. Evrak Kayıt okuyunca işareti siler (takeNoFileDefaults); başka yoldan açılışta etkisi olmaz.
+  private noFileDefaults = false;
+  requestNoFileDefaults() { this.noFileDefaults = true; }
+  takeNoFileDefaults(): boolean {
+    const value = this.noFileDefaults;
+    this.noFileDefaults = false;
+    return value;
+  }
+
   // QR ekranından geçiş için update tipi (id mi documentId mi)
   private incomingDocumentUpdateType = signal<string | null>(null);
   private incomingDocumentSearchType = signal<string | null>(null);

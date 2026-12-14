@@ -604,6 +604,9 @@ export default class Evrakkayit implements OnInit {
       return;
     }
 
+    // QR Okut > Belge Yüklemeden Kayda Geç ile gelindiyse (işaret okununca silinir)
+    const noFileDefaults = this.incomingDocumentService.takeNoFileDefaults();
+
     if (this.incomingDocumentService.currentIncomingDocumentUpdateType == "1") {
       this.getir(id);
     } else {
@@ -638,6 +641,7 @@ export default class Evrakkayit implements OnInit {
         this.applyExternalInstitution(doc);
 
         this.patchDetail(doc);
+        if (noFileDefaults) this.applyNoFileDefaults();
         this.suggestFromPdf(doc);
 
       });
@@ -1354,6 +1358,20 @@ export default class Evrakkayit implements OnInit {
   }
 
   // "Diğer Bilgiler" formunu belgeden doldurur; backend'de boş olan alanlar varsayılanla gelir.
+  // Belgesiz kayıt varsayılanları: yalnızca boş ve düzenlenebilir alana yazılır (yayınlanmış evrakta alanlar
+  // kilitli olduğundan dokunulmaz; daha önce girilmiş tür / tarih korunur)
+  private applyNoFileDefaults() {
+    const type = this.form.get('documentTypeId');
+    if (type?.enabled && !type.value) type.setValue(DocumentTypeEnum.Yazi);  // null ya da 0: girilmemiş
+
+    const date = this.form.get('documentDate');
+    if (date?.enabled && !date.value) {
+      const now = new Date();
+      const pad = (n: number) => String(n).padStart(2, '0');
+      date.setValue(`${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`);
+    }
+  }
+
   private patchDetail(doc: IncomingDocumentModel) {
     this.formDetail.patchValue({
       id: doc.id,
