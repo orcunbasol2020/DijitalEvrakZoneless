@@ -27,7 +27,7 @@ import {
 import { ATLAS_MAPPING_NOTE, ATLAS_TEST_MODE_NOTE, AtlasTransferService } from '../../services/atlas-transfer';
 import { SecurityDegreeEnum, SecurityDegreeLabels } from '../../models/securitydegree.model';
 import { UrgencyDegreeEnum, UrgencyDegreeLabels } from '../../models/urgencydegree.model';
-import { extraIncomingDocumentType, incomingDocumentTypeOptions } from '../../models/documenttype.model';
+import { DocumentTypeEnum, extraIncomingDocumentType, incomingDocumentTypeOptions } from '../../models/documenttype.model';
 import { idKey } from '../../models/ids';
 import { normalizeDocumentNo } from '../../utils/document-number';
 
@@ -655,6 +655,10 @@ export default class SeriKayit implements OnInit, OnDestroy {
         patch['institution'] = { id: d.externalInstitutionId, name: d.externalInstitutionName || '', type: 0 };
       }
       this.form.patchValue(patch);
+    }
+    // Nota kaynağından taranan belge: ön kaydında tür yoksa Evrak Türü Nota gelir (sabitlenen tür de geçilir)
+    if (item.kind === 'scan' && item.source === 'nota' && !d?.documentTypeId) {
+      this.form.patchValue({ documentTypeId: DocumentTypeEnum.Nota });
     }
     const saved = (item.recipients ?? []).filter(r => !r.isDeleted && r.departmentId);
     if (saved.length) {
