@@ -737,6 +737,23 @@ export default class Evrakkayit implements OnInit {
     this.recipientRows.update(rows => [...rows, row]);
   }
 
+  // Nereden'de Tab: odak Nereye'nin birim kutusuna geçer (Seri Kayıt'taki gibi). Alıcı satırı yoksa boş satır
+  // açılır; varsa ilk boş satıra, o da yoksa ilk satıra gidilir. Otomatik tamamlama Tab'ı önce işler (vurgulu kurum
+  // seçilir), bu dinleyici kabarcıkla sonra çalışır. Shift+Tab ve salt okunur listede tarayıcının sırası geçerli.
+  onInstitutionKeydown(event: KeyboardEvent) {
+    if (event.key !== 'Tab' || event.shiftKey) return;
+    if (this.recipientsReadOnly() || this.recipientsLoading() || this.recipientsLoadFailed()) return;
+    event.preventDefault();
+    if (!this.recipientRows().length) this.addRecipientRow();
+    const rows = this.recipientRows();
+    const index = Math.max(0, rows.findIndex(r => !r.control.value?.id));
+    // Yeni satır bir sonraki çizimde DOM'a girer
+    setTimeout(() => {
+      const inputs = document.querySelectorAll<HTMLInputElement>('.ek-recipients .ek-recipient-target input');
+      inputs[index]?.focus();
+    });
+  }
+
   removeRecipientRow(row: RecipientRow) {
     if (this.recipientsReadOnly()) return;
     row.sub?.unsubscribe();
