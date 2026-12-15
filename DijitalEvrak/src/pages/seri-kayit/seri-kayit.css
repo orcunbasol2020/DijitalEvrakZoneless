@@ -238,29 +238,25 @@
 /* Evrak no satırının altındaki uyarı / numara seçenekleri satıra yaslanır */
 .sk-hint-top { margin-top: -8px; }
 
-/* Taramanın kaynağı rozeti (formun en üstü): Nota mor, Kurum Evrakı mavi */
-.sk-source-row { display: flex; margin-bottom: -4px; }
-
+/* Taramanın kaynağı rozeti (mavi üst çubukta, sayacın solunda): dolu açık zemin, koyu yazı; mavi zeminde
+   yarı saydam kutulardan ayrışsın. Nota mor, Kurum Evrakı beyaz / lacivert. Çubuk her temada mavi. */
 .sk-source-badge {
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    padding: 4px 10px 4px 8px;
-    border: 1px solid transparent;
+    height: 34px;
+    padding: 0 12px 0 10px;
     border-radius: 999px;
-    font-size: 12px;
+    font-size: 13px;
     font-weight: 700;
     letter-spacing: 0.02em;
-    line-height: 1.2;
+    white-space: nowrap;
 }
 
-.sk-source-badge .material-symbols-outlined { font-size: 16px; }
+.sk-source-badge .material-symbols-outlined { font-size: 17px; }
 
-.sk-source-badge[data-source="nota"] { color: #6b21a8; background: #f3e8ff; border-color: #e9d5ff; }
-.sk-source-badge[data-source="evrak"] { color: #075985; background: #e0f2fe; border-color: #bae6fd; }
-
-[data-theme="dark"] .sk-source-badge[data-source="nota"] { color: #e9d5ff; background: rgba(168, 85, 247, 0.16); border-color: rgba(168, 85, 247, 0.32); }
-[data-theme="dark"] .sk-source-badge[data-source="evrak"] { color: #bae6fd; background: rgba(14, 165, 233, 0.16); border-color: rgba(14, 165, 233, 0.32); }
+.sk-source-badge[data-source="nota"] { color: #581c87; background: #f3e8ff; }
+.sk-source-badge[data-source="evrak"] { color: #0c4a6e; background: #ffffff; }
 
 .sk-label { display: flex; align-items: center; gap: 6px; }
 

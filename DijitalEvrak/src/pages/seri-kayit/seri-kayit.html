@@ -77,6 +77,12 @@
 
     @if (phase() === 'working') {
       <div class="sk-bar-actions">
+        <!-- Taramanın kaynağı: Nota ya da Kurum Evrakı (yalnızca havuzdan gelen taramada bilinir); sayacın solunda -->
+        @if (sourceBadge(); as b) {
+          <span class="sk-source-badge" [attr.data-source]="b.key" [title]="b.hint">
+            <span class="material-symbols-outlined">{{ b.icon }}</span>{{ b.label }}
+          </span>
+        }
         <!-- Kilit sayacı: belge 1 dk yalnızca bu personele ayrılı; dolunca başkası Kilidi Aç ile alabilir -->
         @if (countdown(); as c) {
           <!-- Üzerine gelince (ya da odakta) altında bilgi kartı açılır -->
@@ -234,14 +240,6 @@
             }
             <fieldset class="sk-lock-fieldset" [disabled]="!!lock()">
             <div class="sk-form-body">
-              <!-- Taramanın kaynağı: Nota ya da Kurum Evrakı (yalnızca havuzdan gelen taramada bilinir) -->
-              @if (sourceBadge(); as b) {
-                <div class="sk-source-row">
-                  <span class="sk-source-badge" [attr.data-source]="b.key" [title]="b.hint">
-                    <span class="material-symbols-outlined">{{ b.icon }}</span>{{ b.label }}
-                  </span>
-                </div>
-              }
               <!-- Sıra Evrak Kayıt ekranıyla aynı: Evrak no + Gizlilik, Tür, Tarih, İvedilik, Orjinal no,
                    Konusu, Nereden, Nereye -->
               <div class="sk-grid">
