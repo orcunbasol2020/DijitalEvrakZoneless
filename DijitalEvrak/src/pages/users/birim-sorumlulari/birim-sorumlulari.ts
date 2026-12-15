@@ -7,7 +7,7 @@ import { Observable } from 'rxjs';
 import GenericModel from '../../../../components/generic-model/generic-model';
 import { UserPhoto } from '../../../components/user-photo/user-photo';
 import { DepartmentAssignmentDialog } from '../../../components/department-assignment-dialog/department-assignment-dialog';
-import { compareDepartments, DepartmentModel } from '../../../services/department';
+import { DepartmentModel } from '../../../services/department';
 import { UserService } from '../../../services/user';
 import { UserRoleService } from '../../../services/user-role';
 import { incomingErrorMessage } from '../../../services/incomingdocument';
@@ -154,7 +154,8 @@ export default class BirimSorumlulari {
     const counts = this.#countsByGm();
     return (this.departmentsResult.value() ?? [])
       .filter(d => d.level === GENERAL_DIRECTORATE_LEVEL)
-      .sort(compareDepartments)
+      // Genel müdürlükler ada göre alfabetik
+      .sort((a, b) => a.name.localeCompare(b.name, 'tr'))
       .map(dept => ({ dept, bes: counts.get(dept.id)?.bes ?? 0, by: counts.get(dept.id)?.by ?? 0 }));
   });
   readonly missingCount = computed(() => this.gms().filter(g => !g.bes).length);
@@ -249,9 +250,9 @@ export default class BirimSorumlulari {
           Number(b.has.bes || b.has.by) - Number(a.has.bes || a.has.by)
           || `${a.user.name} ${a.user.surname}`.localeCompare(`${b.user.name} ${b.user.surname}`, 'tr'))
       }))
-      // Genel müdürlüğün kendisi en üstte, alt birimler makam sırasıyla
+      // Genel müdürlüğün kendisi en üstte, alt birimler ada göre alfabetik
       .sort((a, b) => Number(b.dept?.id === gmId) - Number(a.dept?.id === gmId)
-        || (a.dept && b.dept ? compareDepartments(a.dept, b.dept) : a.dept ? -1 : b.dept ? 1 : 0));
+        || (a.dept && b.dept ? a.name.localeCompare(b.name, 'tr') : a.dept ? -1 : b.dept ? 1 : 0));
   });
   readonly visiblePeopleCount = computed(() => this.groups().reduce((n, g) => n + g.people.length, 0));
   readonly activePeopleCount = computed(() => this.#people().filter(p => p.user.isActive).length);
