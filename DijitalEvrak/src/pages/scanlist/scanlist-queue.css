@@ -500,7 +500,7 @@ dialog.sq-confirm-dialog {
     /* Bilgi alanı solda (no/kurum en fazla 380px, yanında tür, ivedilik, gizlilik, belge tarihi, kayıt tarihi, yayın etiketi),
        işlem alanı sağda; aradaki boşluğu son sütun alır ve düğmeler sağa yaslanır. Sabit genişlikler
        satırlar arasında hizayı korur. */
-    grid-template-columns: minmax(0, 380px) 132px 32px 32px 96px 128px minmax(206px, 1fr);
+    grid-template-columns: minmax(0, 380px) 132px 32px 32px 96px minmax(128px, 1fr) 206px;
     align-items: center;
     gap: 14px;
     padding: 12px 14px 12px 16px;
@@ -536,6 +536,9 @@ dialog.sq-confirm-dialog {
 }
 
 .sq-date.is-empty { color: var(--sq-muted); }
+
+/* Kayıt tarihi düğmelerin hemen solunda: Belge Tarihi ile arasındaki boşluğu esnek sütun alır, metin sağa yaslı */
+.sq-created { justify-self: end; text-align: right; }
 
 .sq-degree {
     display: flex;
@@ -626,37 +629,37 @@ dialog.sq-confirm-dialog {
 /* Girilmemiş alan (tür, ivedilik, gizlilik): soluk çizgi */
 .sq-none { font-size: var(--sq-fs-md); color: var(--sq-muted); opacity: 0.7; }
 
-/* Yayın etiketi sütunu yalnızca .has-publish listelerde (Yayınlanan, Tümü) vardır ve
+/* Yayın etiketi sütunu yalnızca .has-publish listelerde (Yayınlanan, Tümü) vardır; esnek sütunda sağa yaslıdır ve
    düğmelerin solunda durur; diğer kuyruklarda bu yuva yoktur */
 .sq-publish { display: none; }
 
 .sq-list.has-publish .sq-row:not(.is-skeleton) {
-    grid-template-columns: minmax(0, 380px) 132px 32px 32px 96px 128px 118px minmax(206px, 1fr);
+    grid-template-columns: minmax(0, 380px) 132px 32px 32px 96px minmax(118px, 1fr) 128px 206px;
 }
 
 /* İkon çubuğunda herkese Önizle ve Zimmetleme; eklenen düğme başına +32px: evrak kayıt yetkilisinde
    Ön Kayda Döndür (extra-1), yöneticide ayrıca Sil (extra-2). Dar ekranda alt sınır yok */
 @media (min-width: 1281px) {
     .sq-list.extra-1 .sq-row {
-        grid-template-columns: minmax(0, 380px) 132px 32px 32px 96px 128px minmax(238px, 1fr);
+        grid-template-columns: minmax(0, 380px) 132px 32px 32px 96px minmax(128px, 1fr) 238px;
     }
 
     .sq-list.extra-1.has-publish .sq-row:not(.is-skeleton) {
-        grid-template-columns: minmax(0, 380px) 132px 32px 32px 96px 128px 118px minmax(238px, 1fr);
+        grid-template-columns: minmax(0, 380px) 132px 32px 32px 96px minmax(118px, 1fr) 128px 238px;
     }
 
     .sq-list.extra-2 .sq-row {
-        grid-template-columns: minmax(0, 380px) 132px 32px 32px 96px 128px minmax(270px, 1fr);
+        grid-template-columns: minmax(0, 380px) 132px 32px 32px 96px minmax(128px, 1fr) 270px;
     }
 
     .sq-list.extra-2.has-publish .sq-row:not(.is-skeleton) {
-        grid-template-columns: minmax(0, 380px) 132px 32px 32px 96px 128px 118px minmax(270px, 1fr);
+        grid-template-columns: minmax(0, 380px) 132px 32px 32px 96px minmax(118px, 1fr) 128px 270px;
     }
 }
 
 .sq-list.has-publish .sq-publish {
     display: flex;
-    justify-content: flex-start;
+    justify-content: flex-end; /* esnek sütunda: Kayıt Tarihi ve düğmelerin yanında */
     min-width: 0;
 }
 
@@ -1018,8 +1021,8 @@ dialog.sq-confirm-dialog {
 /* ---- Duyarlı yerleşim ---- */
 @media (max-width: 1280px) {
     .sq-queues { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .sq-row { grid-template-columns: minmax(0, 380px) 132px 32px 32px 96px 128px 1fr; }
-    .sq-list.has-publish .sq-row:not(.is-skeleton) { grid-template-columns: minmax(0, 380px) 132px 32px 32px 96px 128px 118px 1fr; }
+    .sq-row { grid-template-columns: minmax(0, 380px) 132px 32px 32px 96px minmax(128px, 1fr) auto; }
+    .sq-list.has-publish .sq-row:not(.is-skeleton) { grid-template-columns: minmax(0, 380px) 132px 32px 32px 96px minmax(118px, 1fr) 128px auto; }
 }
 
 @media (max-width: 768px) {

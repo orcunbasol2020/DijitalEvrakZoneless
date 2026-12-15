@@ -218,8 +218,8 @@
           <span class="sq-colhead-center" title="İvedilik">İVD.</span>
           <span class="sq-colhead-center" title="Gizlilik">Giz.</span>
           <span class="sq-date">Belge Tarihi</span>
-          <span class="sq-date sq-created">Kayıt Tarihi</span>
           <span class="sq-publish">Yayın</span>
+          <span class="sq-date sq-created">Kayıt Tarihi</span>
           <span class="sq-colhead-actions">İşlemler</span>
         </div>
         @for (item of pagedRows(); track item.id) {
@@ -355,12 +355,7 @@
       {{ item.documentDate ? (item.documentDate | date:'dd.MM.yyyy') : '–' }}
     </div>
 
-    <!-- Kayıt tarihi (evrak kaydının oluşturulduğu an); liste varsayılan olarak buna göre yeniden eskiye sıralı -->
-    <div class="sq-date sq-created" [class.is-empty]="!item.createdDate" title="Kayıt tarihi">
-      {{ item.createdDate ? (item.createdDate | date:'dd.MM.yyyy HH:mm') : '–' }}
-    </div>
-
-    <!-- Yayın etiketi: düğmelerin solunda, sabit genişlikli yuvada -->
+    <!-- Yayın etiketi: Kayıt Tarihi'nin solunda, esnek sütunda sağa yaslı -->
     <div class="sq-publish">
       @if (isPublished(item)) {
         <span class="sq-tag is-ok" title="Atlas'ta yayınlandı"><span class="material-symbols-outlined">cloud_done</span>Yayınlandı</span>
@@ -373,6 +368,13 @@
         </span>
       }
     </div>
+
+    <!-- Kayıt tarihi (evrak kaydının oluşturulduğu an), düğmelerin hemen solunda; liste varsayılan olarak buna göre
+         yeniden eskiye sıralı -->
+    <div class="sq-date sq-created" [class.is-empty]="!item.createdDate" title="Kayıt tarihi">
+      {{ item.createdDate ? (item.createdDate | date:'dd.MM.yyyy HH:mm') : '–' }}
+    </div>
+
     <!-- Dosya, OCR ve atanan personel satırda gösterilmez; Evrak Bilgileri popup'ında yer alır -->
     <div class="sq-actions" (click)="$event.stopPropagation()" (keydown.enter)="$event.stopPropagation()">
       <!-- Süreçler ve Zimmet Geçmişi satıra tıklayınca açılan Evrak Bilgileri'nde sekme -->
