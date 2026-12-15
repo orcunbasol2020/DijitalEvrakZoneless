@@ -238,25 +238,30 @@
 /* Evrak no satırının altındaki uyarı / numara seçenekleri satıra yaslanır */
 .sk-hint-top { margin-top: -8px; }
 
-/* Taramanın kaynağı rozeti (mavi üst çubukta, sayacın solunda): dolu açık zemin, koyu yazı; mavi zeminde
-   yarı saydam kutulardan ayrışsın. Nota mor, Kurum Evrakı beyaz / lacivert. Çubuk her temada mavi. */
+/* Taramanın kaynağı rozeti (mavi üst çubukta, sayacın solunda): şeffaf, kaynağın rengiyle hafif tonlanmış zemin,
+   aynı renkte çerçeve ve ikon, açık yazı. Nota mor, Kurum Evrakı yeşil (sayacın turkuazından ayrışsın).
+   Çubuk her temada mavi olduğundan tek renk takımı yeter. */
 .sk-source-badge {
+    --sk-src: #e9d5ff;
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    gap: 6px;
     height: 34px;
     padding: 0 12px 0 10px;
+    border: 1.5px solid color-mix(in srgb, var(--sk-src) 70%, transparent);
     border-radius: 999px;
+    background: color-mix(in srgb, var(--sk-src) 14%, transparent);
+    color: #ffffff;
     font-size: 13px;
     font-weight: 700;
-    letter-spacing: 0.02em;
+    letter-spacing: 0.03em;
     white-space: nowrap;
 }
 
-.sk-source-badge .material-symbols-outlined { font-size: 17px; }
+.sk-source-badge .material-symbols-outlined { font-size: 17px; color: var(--sk-src); }
 
-.sk-source-badge[data-source="nota"] { color: #581c87; background: #f3e8ff; }
-.sk-source-badge[data-source="evrak"] { color: #0c4a6e; background: #ffffff; }
+.sk-source-badge[data-source="nota"] { --sk-src: #e9d5ff; }
+.sk-source-badge[data-source="evrak"] { --sk-src: #bbf7d0; }
 
 .sk-label { display: flex; align-items: center; gap: 6px; }
 
