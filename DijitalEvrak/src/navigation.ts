@@ -78,7 +78,9 @@ export const navigations: NavigationModel[] = [
         excludeRoles: ["Gelen Evrak", "Ön Kayıt"]
     },
     {
-        title: "Tüm Gelen Evraklar",
+        // Yöneticinin tüm gelen evrak listesi. Başlık yukarıdakilerle aynı: hem Yönetici hem Gelen Evrak rolü
+        // olan kullanıcıda menü tekilleştirmesi (RoleService.getMenu) üst rolün bu sürümünü bırakır.
+        title: "Gelen Evraklar",
         url: "/documentlist",
         icon: "add_notes",
         roles: ["Yönetici"]

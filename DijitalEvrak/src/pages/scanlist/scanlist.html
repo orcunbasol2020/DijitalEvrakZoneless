@@ -97,6 +97,19 @@
           <span class="material-symbols-outlined">today</span>
           Bugün gelenler
         </button>
+        <!-- Nota / Kurum Evrakı: evrak türüne göre (Nota ve e-Nota nota sayılır); biri seçilir, tekrar basınca kalkar -->
+        <button type="button" class="sq-toggle" [class.is-on]="kindFilter() === 'nota'"
+          [attr.aria-pressed]="kindFilter() === 'nota'" title="Yalnızca notalar (Nota, e-Nota)"
+          (click)="setFilter(kindFilter, kindFilter() === 'nota' ? null : 'nota')">
+          <span class="material-symbols-outlined">mail</span>
+          Nota
+        </button>
+        <button type="button" class="sq-toggle" [class.is-on]="kindFilter() === 'evrak'"
+          [attr.aria-pressed]="kindFilter() === 'evrak'" title="Yalnızca kurum evrakları (nota dışındaki türler)"
+          (click)="setFilter(kindFilter, kindFilter() === 'evrak' ? null : 'evrak')">
+          <span class="material-symbols-outlined">domain</span>
+          Kurum Evrakı
+        </button>
         @if (hasActiveFilters()) {
           <button type="button" class="sq-link" (click)="clearFilters()">
             <span class="material-symbols-outlined">filter_alt_off</span>
@@ -219,6 +232,7 @@
           <span class="sq-colhead-center" title="Gizlilik">Giz.</span>
           <span class="sq-date">Belge Tarihi</span>
           <span class="sq-publish">Yayın</span>
+          <span class="sq-date sq-created">Kayıt Tarihi</span>
           <span class="sq-colhead-actions">İşlemler</span>
         </div>
         @for (item of pagedRows(); track item.id) {
@@ -269,9 +283,9 @@
         <label class="sq-sort">
           <span>Sırala</span>
           <select [ngModel]="sortBy()" (ngModelChange)="setFilter(sortBy, $event)" aria-label="Sıralama">
+            <option ngValue="newest">Kayıt tarihi (yeni → eski)</option>
+            <option ngValue="oldest">Kayıt tarihi (eski → yeni)</option>
             <option ngValue="priority">Önceliğe göre</option>
-            <option ngValue="newest">En yeni</option>
-            <option ngValue="oldest">En eski</option>
             <option ngValue="number">Evrak numarası</option>
           </select>
         </label>
@@ -354,7 +368,7 @@
       {{ item.documentDate ? (item.documentDate | date:'dd.MM.yyyy') : '–' }}
     </div>
 
-    <!-- Yayın etiketi: düğmelerin solunda, sabit genişlikli yuvada -->
+    <!-- Yayın etiketi: Kayıt Tarihi'nin solunda, esnek sütunda sağa yaslı -->
     <div class="sq-publish">
       @if (isPublished(item)) {
         <span class="sq-tag is-ok" title="Atlas'ta yayınlandı"><span class="material-symbols-outlined">cloud_done</span>Yayınlandı</span>
@@ -367,6 +381,13 @@
         </span>
       }
     </div>
+
+    <!-- Kayıt tarihi (evrak kaydının oluşturulduğu an), düğmelerin hemen solunda; liste varsayılan olarak buna göre
+         yeniden eskiye sıralı -->
+    <div class="sq-date sq-created" [class.is-empty]="!item.createdDate" title="Kayıt tarihi">
+      {{ item.createdDate ? (item.createdDate | date:'dd.MM.yyyy HH:mm') : '–' }}
+    </div>
+
     <!-- Dosya, OCR ve atanan personel satırda gösterilmez; Evrak Bilgileri popup'ında yer alır -->
     <div class="sq-actions" (click)="$event.stopPropagation()" (keydown.enter)="$event.stopPropagation()">
       <!-- Süreçler ve Zimmet Geçmişi satıra tıklayınca açılan Evrak Bilgileri'nde sekme -->

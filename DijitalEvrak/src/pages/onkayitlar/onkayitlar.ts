@@ -257,13 +257,27 @@ export default class Onkayitlar {
     return !isNaN(date.getTime()) && date.toDateString() === new Date().toDateString();
   }
 
+  // Arama (belge no, orijinal no, kaydeden) her zaman tüm ön kayıtlarda yapılır: yazmaya başlanınca kutu Tümü'ne
+  // geçer, arama temizlenince önceki kutuya döner. Arama sürerken başka kutu seçilirse o seçim korunur.
+  #filterBeforeSearch: ListFilter | null = null;
+
   setListFilter(filter: ListFilter): void {
     this.listFilter.set(filter);
+    this.#filterBeforeSearch = null;
     this.currentPage.set(1);
   }
 
   setSearchQuery(query: string): void {
+    const searching = !!query.trim();
+    const wasSearching = !!this.searchQuery().trim();
     this.searchQuery.set(query);
+    if (searching && !wasSearching && this.listFilter() !== 'all') {
+      this.#filterBeforeSearch = this.listFilter();
+      this.listFilter.set('all');
+    } else if (!searching && this.#filterBeforeSearch) {
+      this.listFilter.set(this.#filterBeforeSearch);
+      this.#filterBeforeSearch = null;
+    }
     this.currentPage.set(1);
   }
 

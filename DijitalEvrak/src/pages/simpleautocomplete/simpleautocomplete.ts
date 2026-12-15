@@ -409,6 +409,18 @@ export class SimpleAutocompleteComponent implements OnInit, OnChanges, OnDestroy
         this.show = false;
         this.searchText = null;
         break;
+
+      // Tab: vurgulu seçenek (ya da yazılana uyan tek seçenek) seçilir, liste kapanır; odak engellenmeden sonraki
+      // alana geçer
+      case 'Tab':
+        if (this.activeIndex >= 0 && this.filteredOptions[this.activeIndex]) {
+          this.select(this.filteredOptions[this.activeIndex]);
+        } else if (this.filteredOptions.length === 1 && (this.searchText ?? '').trim()) {
+          this.select(this.filteredOptions[0]);
+        } else {
+          this.close();
+        }
+        break;
     }
   }
 

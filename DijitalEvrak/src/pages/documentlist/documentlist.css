@@ -1342,6 +1342,11 @@ dialog.dl-pdf-dialog::backdrop {
 .in-page .dl-active-chip { color: var(--sq-err); border-color: color-mix(in srgb, var(--sq-err) 35%, transparent); background: var(--sq-err-bg); }
 .in-page .dl-active-chip .material-symbols-outlined:last-child { margin-left: 2px; font-size: 16px; }
 
+/* Teslim süzgeci etiketi: hata değil, nötr seçili görünüm; renk noktası durumu söyler */
+.in-page .dl-delivery-chip { color: var(--sq-text-2); border-color: var(--sq-border-strong); background: var(--sq-surface-2); }
+.in-page .dl-delivery-chip .dl-delivery-dot[data-tone="ok"] { background: #22c55e; }
+.in-page .dl-delivery-chip .dl-delivery-dot[data-tone="wait"] { background: #f59e0b; }
+
 /* Aktarılmadı: Dijitalleştirme Takip'e giden bağlantı */
 .in-page .dl-delivery.is-link {
     border: 1px solid transparent;
@@ -1355,19 +1360,17 @@ dialog.dl-pdf-dialog::backdrop {
 
 [data-theme="dark"] .in-page .dl-delivery.is-link { color: #fca5a5; background: rgba(239, 68, 68, 0.12); }
 
-/* Teslim gecikti: yayınlanmış ama birime teslim edilmemiş (DELIVERY_LATE_DAYS) */
-.in-page .dl-delivery[data-tone="late"] { color: #9a3412; background: #fff7ed; }
-
-.in-page .dl-delivery[data-tone="late"] .dl-delivery-mark {
-    background: #ea580c;
-    box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.16);
-}
-
-[data-theme="dark"] .in-page .dl-delivery[data-tone="late"] { color: #fdba74; background: rgba(234, 88, 12, 0.12); }
-[data-theme="dark"] .in-page .dl-delivery[data-tone="late"] .dl-delivery-mark { background: #fb923c; }
-
-/* Durum sütunu "Teslim gecikti" etiketine yer açsın */
+/* Durum sütunu en uzun etikete ("Yayınlanmadı", "Teslim edildi") yer açsın */
 .in-page .dl-col-delivery { width: 128px; }
+
+/* Gizlilik ile Durum arasındaki boş sütun (genişliği yok): kalan alanı Nereye ile paylaşır; Belge Tarihi,
+   İvedilik ve Gizlilik Nereye'nin yanında kalır, Durum ve düğmeler en sağa yaslanır. Dar ekranda kalan alan
+   zaten az olduğundan gizlenir, Nereye tamamını alır. */
+.in-page .dl-table .dl-col-gap { padding: 0; }
+
+@media (max-width: 1600px) {
+    .in-page .dl-table .dl-col-gap { display: none; }
+}
 
 /* Önizle düğmesi: dosyası olmayan evrakta pasif, yerini korur */
 .in-page .dl-btn-icon:disabled { opacity: 0.3; cursor: not-allowed; }

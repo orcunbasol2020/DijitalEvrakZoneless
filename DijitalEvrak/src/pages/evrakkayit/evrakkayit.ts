@@ -733,8 +733,26 @@ export default class Evrakkayit implements OnInit {
 
   addRecipientRow() {
     if (this.recipientsReadOnly() || this.recipientsLoading() || this.recipientsLoadFailed()) return;
-    const row = this.createRecipientRow(null, DETAIL_DEFAULTS.actionRequired);
+    // İlk birim Gereği, sonradan eklenenler Bilgi gelir (satırda değiştirilebilir)
+    const row = this.createRecipientRow(null, this.recipientRows().length ? false : DETAIL_DEFAULTS.actionRequired);
     this.recipientRows.update(rows => [...rows, row]);
+  }
+
+  // Nereden'de Tab: odak Nereye'nin birim kutusuna geçer (Seri Kayıt'taki gibi). Alıcı satırı yoksa boş satır
+  // açılır; varsa ilk boş satıra, o da yoksa ilk satıra gidilir. Otomatik tamamlama Tab'ı önce işler (vurgulu kurum
+  // seçilir), bu dinleyici kabarcıkla sonra çalışır. Shift+Tab ve salt okunur listede tarayıcının sırası geçerli.
+  onInstitutionKeydown(event: KeyboardEvent) {
+    if (event.key !== 'Tab' || event.shiftKey) return;
+    if (this.recipientsReadOnly() || this.recipientsLoading() || this.recipientsLoadFailed()) return;
+    event.preventDefault();
+    if (!this.recipientRows().length) this.addRecipientRow();
+    const rows = this.recipientRows();
+    const index = Math.max(0, rows.findIndex(r => !r.control.value?.id));
+    // Yeni satır bir sonraki çizimde DOM'a girer
+    setTimeout(() => {
+      const inputs = document.querySelectorAll<HTMLInputElement>('.ek-recipients .ek-recipient-target input');
+      inputs[index]?.focus();
+    });
   }
 
   removeRecipientRow(row: RecipientRow) {
@@ -1361,7 +1379,7 @@ export default class Evrakkayit implements OnInit {
   }
 
   // "Diğer Bilgiler" formunu belgeden doldurur; backend'de boş olan alanlar varsayılanla gelir.
-  // Belgesiz kayıt varsayılanları: yalnızca boş ve düzenlenebilir alana yazılır (yayınlanmış evrakta alanlar
+  // Belgesiz kayıt varsayılanları (Evrak Türü Yazı, Belge Tarihi bugün, Konu Fiziki Evrak): yalnızca boş ve düzenlenebilir alana yazılır (yayınlanmış evrakta alanlar
   // kilitli olduğundan dokunulmaz; daha önce girilmiş tür / tarih korunur)
   private applyNoFileDefaults() {
     const type = this.form.get('documentTypeId');
@@ -1373,6 +1391,9 @@ export default class Evrakkayit implements OnInit {
       const pad = (n: number) => String(n).padStart(2, '0');
       date.setValue(`${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`);
     }
+
+    const subject = this.form.get('subject');
+    if (subject?.enabled && !subject.value?.trim()) subject.setValue('Fiziki Evrak');
   }
 
   private patchDetail(doc: IncomingDocumentModel) {

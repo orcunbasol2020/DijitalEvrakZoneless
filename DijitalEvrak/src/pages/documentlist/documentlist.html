@@ -1,5 +1,5 @@
-<app-generic pageTitle="Tüm Gelen Evraklar"
-  [breadcrumbs]="[{title: 'Tüm Gelen Evraklar', url: 'documentlist', icon: ''}]">
+<app-generic pageTitle="Gelen Evraklar"
+  [breadcrumbs]="[{title: 'Gelen Evraklar', url: 'documentlist', icon: ''}]">
 </app-generic>
 
 <!-- in-page: bu sayfaya özel stiller (documentlist.css Giden Evraklar ve Zarflar ile ortak) -->
@@ -11,7 +11,7 @@
         <span class="material-symbols-outlined">folder</span>
       </span>
       <div>
-        <h4 class="sp-hero-title">Tüm Gelen Evraklar</h4>
+        <h4 class="sp-hero-title">Gelen Evraklar</h4>
       </div>
     </div>
 
@@ -69,6 +69,21 @@
             <span class="sq-filter-count">{{ selectFilterCount() }}</span>
           }
         </button>
+        <!-- Bugün: kayıt tarihi bugün olanlar (kriter panelindeki tarih süzgeciyle aynı); açılışta seçili -->
+        <button type="button" class="sq-toggle" [class.is-on]="todayOnly()" [attr.aria-pressed]="todayOnly()"
+          title="Yalnızca bugün kaydedilen evraklar" (click)="toggleToday()">
+          <span class="material-symbols-outlined">today</span>
+          Bugün
+        </button>
+        <!-- Kriter panelinden seçilen teslim durumu: panel kapalıyken de görünür, tek tıkla kaldırılır -->
+        @if (deliveryChip(); as dc) {
+          <button type="button" class="sq-toggle is-on dl-active-chip dl-delivery-chip" title="Teslim süzgecini kaldır"
+            (click)="setFilter(deliveryFilter, 'all')">
+            <i class="dl-delivery-dot" [attr.data-tone]="dc.tone"></i>
+            {{ dc.label }}
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        }
         <!-- "N hatalı" uyarısından gelinen durum süzgeci: görünür ve tek tıkla kaldırılır -->
         @if (publishFilter() === 'failed') {
           <button type="button" class="sq-toggle is-on dl-active-chip" title="Durum süzgecini kaldır" (click)="clearPublishFilter()">
@@ -93,18 +108,6 @@
               [attr.aria-checked]="releaseView() === o.value" [title]="o.hint" (click)="setFilter(releaseView, o.value)">
               {{ o.label }}
               <span class="dl-seg-count">{{ releaseCounts()[o.value] }}</span>
-            </button>
-          }
-        </div>
-        <div class="dl-segment" role="radiogroup" aria-label="Teslim durumu">
-          @for (o of deliveryOptions; track o.value) {
-            <button type="button" role="radio" [class.is-active]="deliveryFilter() === o.value" [class.dl-seg-wide]="!!o.tone"
-              [attr.aria-checked]="deliveryFilter() === o.value" [title]="o.hint" (click)="setFilter(deliveryFilter, o.value)">
-              @if (o.tone) {
-                <i class="dl-delivery-dot" [attr.data-tone]="o.tone"></i>
-              }
-              {{ o.label }}
-              <span class="dl-seg-count">{{ deliveryCounts()[o.value] }}</span>
             </button>
           }
         </div>
@@ -210,6 +213,16 @@
                   <option [ngValue]="null">Tüm birimler</option>
                   @for (o of departmentOptions(); track o.id) {
                     <option [ngValue]="o.id">{{ o.label }}</option>
+                  }
+                </select>
+              </label>
+              <!-- Teslim durumu (birime teslim edildi mi); seçilince araç çubuğunda kaldırılabilir etiket olarak da görünür -->
+              <label class="dl-field">
+                <span class="dl-field-label">Teslim</span>
+                <select class="sq-select" [ngModel]="deliveryFilter()" (ngModelChange)="setFilter(deliveryFilter, $event)"
+                  [class.is-set]="deliveryFilter() !== 'all'">
+                  @for (o of deliveryOptions; track o.value) {
+                    <option [ngValue]="o.value">{{ o.value === 'all' ? 'Tümü' : o.label }} ({{ deliveryCounts()[o.value] }})</option>
                   }
                 </select>
               </label>
@@ -354,6 +367,8 @@
               <th scope="col" class="dl-col-urgency" [attr.aria-sort]="sortAria('security')">
                 <ng-container *ngTemplateOutlet="sortHead; context: { key: 'security', label: 'GİZLİLİK' }" />
               </th>
+              <!-- Ara boşluk: geniş ekranda Belge Tarihi / İvedilik / Gizlilik Nereye'nin yanında kalır, Durum ve düğmeler en sağda -->
+              <th class="dl-col-gap" aria-hidden="true"></th>
               <th scope="col" class="dl-col-delivery" [attr.aria-sort]="sortAria('delivery')">
                 <ng-container *ngTemplateOutlet="sortHead; context: { key: 'delivery', label: 'DURUM' }" />
               </th>
@@ -408,6 +423,7 @@
                     <span class="dl-none" title="Gizlilik girilmemiş">–</span>
                   }
                 </td>
+                <td class="dl-col-gap" aria-hidden="true"></td>
                 <td class="dl-col-delivery">
                   @let dv = deliveryView(item);
                   <!-- Aktarılmadı: tıklanınca Dijitalleştirme Takip'te hata detayı ve Yeniden Dene -->

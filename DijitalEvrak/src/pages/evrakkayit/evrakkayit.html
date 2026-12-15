@@ -113,7 +113,8 @@
                 <span class="material-symbols-outlined">apartment</span>
                 KURUM / BİRİM
               </div>
-              <div class="zm-field ek-span-2">
+              <!-- Tab ile doğrudan Nereye'nin birim kutusuna geçilir (onInstitutionKeydown) -->
+              <div class="zm-field ek-span-2" (keydown)="onInstitutionKeydown($event)">
                 <label class="zm-field-label">
                   <span class="material-symbols-outlined ek-label-icon">call_made</span>
                   Nereden

@@ -43,6 +43,8 @@ export interface UserListFilter {
     /** departmentId ile birlikte: parentId zinciriyle bağlı tüm alt birimlerin kullanıcıları da gelir */
     includeSubDepartments?: boolean;
     roleId?: string | null;
+    /** Yalnızca birimi kaynakta silinmiş (eski yapıdan kalmış) kullanıcılar */
+    staleDepartment?: boolean;
 }
 
 // Giriş ekranı hataları kendisi gösterir (ör. 401 hatalı şifre, 403 tanımsız kullanıcı); genel toast çıkmaz

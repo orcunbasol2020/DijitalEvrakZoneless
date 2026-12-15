@@ -27,9 +27,10 @@ import {
 import { ATLAS_MAPPING_NOTE, ATLAS_TEST_MODE_NOTE, AtlasTransferService } from '../../services/atlas-transfer';
 import { SecurityDegreeEnum, SecurityDegreeLabels } from '../../models/securitydegree.model';
 import { UrgencyDegreeEnum, UrgencyDegreeLabels } from '../../models/urgencydegree.model';
-import { extraIncomingDocumentType, incomingDocumentTypeOptions } from '../../models/documenttype.model';
+import { DocumentTypeEnum, extraIncomingDocumentType, incomingDocumentTypeOptions } from '../../models/documenttype.model';
 import { idKey } from '../../models/ids';
 import { normalizeDocumentNo } from '../../utils/document-number';
+import { printSingleLabels, readLabelFormat } from '../../utils/label-print';
 
 /** Evrak numarası biçimi (Atlas): 2026/45678923 */
 const DOCUMENT_NO_PATTERN = /^\d{4}\/\d+$/;
@@ -217,6 +218,16 @@ export default class SeriKayit implements OnInit, OnDestroy {
   private nextAt = 0;
 
   readonly item = computed(() => this.current()?.item ?? null);
+
+  // Formun üstündeki kaynak rozeti: havuzdaki taramanın kaynağı (nota / evrak). Numarayla açılan evrakta
+  // tarama olmadığından kaynak bilinmez, rozet çıkmaz.
+  readonly sourceBadge = computed(() => {
+    const it = this.item();
+    if (!it || it.kind !== 'scan') return null;
+    return it.source === 'nota'
+      ? { key: 'nota', label: 'Nota', icon: 'mail', hint: 'Nota kaynağından taranan belge' }
+      : { key: 'evrak', label: 'Kurum Evrakı', icon: 'domain', hint: 'Kurum evrakı kaynağından taranan belge' };
+  });
   readonly pdfUrl = computed<SafeResourceUrl | null>(() => {
     const url = this.current()?.blobUrl;
     return url ? this.sanitizer.bypassSecurityTrustResourceUrl(url + '#view=FitH') : null;
@@ -297,6 +308,23 @@ export default class SeriKayit implements OnInit, OnDestroy {
   });
   readonly stamp = computed(() => STAMP_LABELS[this.selectedSecurity() ?? 0] ?? null);
 
+  // ---- Etiket bas (Evrak Kayıt'taki gibi) ----
+  // Evrak numarasının tekli etiketi (TSC 50 × 30 mm); Etiket Oluştur'daki tekli baskıyla aynı kod ve biçim (QR / barkod)
+  readonly documentNumberValue = toSignal(this.form.controls.documentNumber.valueChanges, {
+    initialValue: this.form.controls.documentNumber.value
+  });
+
+  printLabel(): void {
+    const no = (this.documentNumberValue() ?? '').trim();
+    if (!no) return;
+    try {
+      printSingleLabels([no], readLabelFormat());
+    } catch (err) {
+      // Barkod (Code 128) yalnızca İngilizce harf, rakam ve işaretleri basabilir
+      this.toast.showToast('Etiket basılamadı', err instanceof Error ? err.message : 'Etiket oluşturulamadı.', 'error');
+    }
+  }
+
   // ---- Sabitlenen alanlar ----
   readonly pins = signal<Set<PinKey>>(this.readPins());
   private pinned: PinnedValues | null = null;
@@ -327,7 +355,8 @@ export default class SeriKayit implements OnInit, OnDestroy {
     this.recipientPicker.valueChanges.subscribe(dep => {
       if (!dep?.id) return;
       if (!this.recipients().some(r => idKey(r.departmentId) === idKey(dep.id))) {
-        this.recipients.update(list => [...list, { departmentId: dep.id, name: dep.name, actionRequired: true }]);
+        // İlk birim Gereği, sonradan eklenenler Bilgi gelir (alıcı satırında değiştirilebilir)
+        this.recipients.update(list => [...list, { departmentId: dep.id, name: dep.name, actionRequired: list.length === 0 }]);
       }
       // Seçici kutusu da boşalsın diye olayla yazılır (null'da yukarıdaki koşul çıkar)
       this.recipientPicker.setValue(null);
@@ -655,6 +684,11 @@ export default class SeriKayit implements OnInit, OnDestroy {
         patch['institution'] = { id: d.externalInstitutionId, name: d.externalInstitutionName || '', type: 0 };
       }
       this.form.patchValue(patch);
+    }
+    // Havuzdaki taramanın kaynağına göre Evrak Türü: nota -> Nota, kurum evrakı -> Yazı. Ön kaydında tür girilmişse
+    // o korunur; sabitlenen türün önüne geçer (kaynak belgenin türünü zaten söyler).
+    if (item.kind === 'scan' && !d?.documentTypeId) {
+      this.form.patchValue({ documentTypeId: item.source === 'nota' ? DocumentTypeEnum.Nota : DocumentTypeEnum.Yazi });
     }
     const saved = (item.recipients ?? []).filter(r => !r.isDeleted && r.departmentId);
     if (saved.length) {

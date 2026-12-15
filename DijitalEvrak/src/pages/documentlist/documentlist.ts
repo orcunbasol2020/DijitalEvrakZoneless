@@ -125,9 +125,6 @@ const DEFAULT_PAGE_SIZE = 20;
 const PAGE_SIZE_STORAGE_KEY = 'documentlist.pageSize';
 // Sayfalamada aynı anda gösterilen sayfa numarası düğmesi
 const PAGE_WINDOW = 5;
-// Yayınlanıp bu kadar gün içinde birime teslim edilmeyen evrak 'Teslim gecikti' görünür
-const DELIVERY_LATE_DAYS = 2;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 type DocumentRow = IncomingDocumentModel & { currentAssignmentUser?: string | null };
 
@@ -422,6 +419,8 @@ export default class Documentlist {
   showFailedOnly(): void {
     this.releaseView.set('unpublished');
     this.publishFilter.set('failed');
+    // Hatalı aktarımlar her tarihten listelenir (Bugün süzgeci kalkar)
+    if (this.todayOnly()) { this.dateFrom.set(''); this.dateTo.set(''); }
     this.page.set(1);
   }
 
@@ -438,14 +437,14 @@ export default class Documentlist {
   readonly selectFilterCount = computed(() =>
     (this.urgencyFilter() != null ? 1 : 0) + (this.securityFilter() != null ? 1 : 0)
     + (this.typeFilter() != null ? 1 : 0) + (this.departmentFilter() ? 1 : 0)
-    + (this.fromFilter().trim() ? 1 : 0)
+    + (this.fromFilter().trim() ? 1 : 0) + (this.deliveryFilter() !== 'all' ? 1 : 0)
     + (this.dateFrom() || this.dateTo() ? 1 : 0));
 
   // Kriterler panelinde grup başlıklarındaki seçim sayıları
   readonly groupCounts = computed(() => ({
     document: (this.typeFilter() != null ? 1 : 0) + (this.urgencyFilter() != null ? 1 : 0)
       + (this.securityFilter() != null ? 1 : 0),
-    routing: (this.fromFilter().trim() ? 1 : 0) + (this.departmentFilter() ? 1 : 0),
+    routing: (this.fromFilter().trim() ? 1 : 0) + (this.departmentFilter() ? 1 : 0) + (this.deliveryFilter() !== 'all' ? 1 : 0),
     date: this.dateFrom() || this.dateTo() ? 1 : 0
   }));
 
@@ -460,6 +459,12 @@ export default class Documentlist {
     { value: 'delivered', label: 'Teslim edildi', tone: 'ok', hint: 'Birime teslim edilen evraklar' },
     { value: 'undelivered', label: 'Teslim edilmedi', tone: 'wait', hint: 'Birime henüz teslim edilmemiş evraklar' }
   ];
+
+  // Teslim süzgeci kriter panelinde seçilir; seçiliyken araç çubuğunda kaldırılabilir etiket olarak görünür
+  readonly deliveryChip = computed(() => {
+    const value = this.deliveryFilter();
+    return value === 'all' ? null : this.deliveryOptions.find(o => o.value === value) ?? null;
+  });
 
   // ---- Hazır belge tarihi aralıkları ----
   readonly datePresets = DATE_PRESETS;
@@ -499,14 +504,36 @@ export default class Documentlist {
     this.page.set(1);
   }
 
-  // Paneldeki "Kriterleri temizle": yalnızca paneldeki alanlar; arama, yayın durumu, teslim
-  // durumu ve Birimim (araç çubuğundakiler) korunur
+  // Araç çubuğundaki "Bugün" düğmesi: kriter panelindeki tarih süzgecinin kayıt tarihi + Bugün aralığı.
+  // Açılışta seçili; kaldırılınca tarih süzgeci tamamen kalkar (tüm tarihler)
+  readonly todayOnly = computed(() => this.dateField() === 'created' && this.activeDatePreset() === 'today');
+
+  toggleToday(): void {
+    if (this.todayOnly()) {
+      this.dateFrom.set('');
+      this.dateTo.set('');
+    } else {
+      this.applyToday();
+    }
+    this.page.set(1);
+  }
+
+  private applyToday(): void {
+    const today = this.presetRange('today');
+    this.dateField.set('created');
+    this.dateFrom.set(today.from);
+    this.dateTo.set(today.to);
+  }
+
+  // Paneldeki "Kriterleri temizle": yalnızca paneldeki alanlar (teslim durumu dahil); arama, yayın durumu
+  // ve Birimim (araç çubuğundakiler) korunur
   clearCriteria(): void {
     this.urgencyFilter.set(null);
     this.securityFilter.set(null);
     this.typeFilter.set(null);
     this.departmentFilter.set(null);
     this.fromFilter.set('');
+    this.deliveryFilter.set('all');
     this.dateFrom.set('');
     this.dateTo.set('');
     this.page.set(1);
@@ -535,6 +562,9 @@ export default class Documentlist {
   });
 
   readonly emptyText = computed(() => {
+    if (this.todayOnly() && this.selectFilterCount() === 1 && !this.search().trim()) {
+      return { title: 'Bugün kaydedilen evrak yok', desc: 'Önceki günlerin evrakları için "Bugün" süzgecini kaldırın.' };
+    }
     if (this.hasActiveFilters()) return { title: 'Kriterlere uyan evrak yok', desc: 'Arama metnini ya da kriterleri değiştirip yeniden deneyin.' };
     return { title: 'Gelen evrak yok', desc: 'Kaydedilen gelen evraklar burada görünür.' };
   });
@@ -611,25 +641,15 @@ export default class Documentlist {
   // Durum sütunu: evrakın gerçek aşaması. Önceden teslim edilmeyen her evrak "Aktarımda" görünüyordu;
   // yayına hiç gönderilmemiş evrak da öyle yazıyordu. Sıra: teslim > yayın durumu > kayıt aşaması.
   // hint, etiketin üzerine gelince görünen açıklamadır.
-  deliveryView(d: IncomingDocumentModel): { label: string; tone: 'ok' | 'info' | 'late' | 'wait' | 'fail' | 'neutral'; hint: string } {
-    if (this.isDelivered(d)) return { label: 'Teslim edildi', tone: 'ok', hint: 'Evrak birime teslim edildi' };
-    if (isPublished(d)) {
-      const days = this.#daysSinceRelease(d);
-      return days != null && days >= DELIVERY_LATE_DAYS
-        ? { label: 'Teslim gecikti', tone: 'late', hint: `Yayınlanalı ${days} gün oldu; birime henüz teslim edilmedi` }
-        : { label: 'Yayınlandı', tone: 'info', hint: "Atlas'a aktarıldı; birime teslim bekleniyor" };
-    }
+  deliveryView(d: IncomingDocumentModel): { label: string; tone: 'ok' | 'info' | 'wait' | 'fail' | 'neutral'; hint: string } {
+    if (this.isDelivered(d)) return { label: 'Teslim edildi', tone: 'ok', hint: 'Evrak yayınlandı ve birime teslim edildi' };
+    // Yayınlanmış evrak, teslimi ne kadar beklerse beklesin "Yayınlandı" görünür (önemli olan yayın durumu)
+    if (isPublished(d)) return { label: 'Yayınlandı', tone: 'info', hint: "Atlas'a aktarıldı; birime teslim bekleniyor" };
     if (isPublishFailed(d)) return { label: 'Aktarılmadı', tone: 'fail', hint: 'Atlas aktarımı hata aldı; tıklayınca Dijitalleştirme Takip\'te hata detayı ve Yeniden Dene' };
     if (isPublishing(d)) return { label: 'Aktarımda', tone: 'wait', hint: "Yayına gönderildi; Atlas'a aktarılmayı bekliyor" };
     return d.status === STATUS_PRE_RECORD
       ? { label: 'Ön Kayıt', tone: 'neutral', hint: 'Ön kaydı yapıldı, evrak kaydı bekliyor' }
       : { label: 'Yayınlanmadı', tone: 'neutral', hint: 'Kaydı yapıldı, henüz yayına gönderilmedi' };
-  }
-
-  /** Yayın (Atlas'a aktarım) tarihinden bu yana geçen tam gün; tarih yoksa null */
-  #daysSinceRelease(d: IncomingDocumentModel): number | null {
-    const t = d.releaseDate ? new Date(d.releaseDate).getTime() : NaN;
-    return Number.isFinite(t) ? Math.floor((Date.now() - t) / DAY_MS) : null;
   }
 
   // Durum sütununun sırası: iş akışındaki yerine göre (ön kayıt → yayınlanmadı → aktarımda →
@@ -763,12 +783,10 @@ export default class Documentlist {
   }
 
   constructor() {
+    // Sayfa her açılışta Bugün (kayıt tarihi) süzgeciyle gelir
+    this.applyToday();
     // Yönetici Paneli'nin "Bugün Gelen" kartından gelindiğinde: bugün kaydedilen tüm evraklar (durum fark etmeksizin)
     if (inject(ActivatedRoute).snapshot.queryParamMap.get('filtre') === 'bugun-gelen') {
-      const today = this.presetRange('today');
-      this.dateField.set('created');
-      this.dateFrom.set(today.from);
-      this.dateTo.set(today.to);
       this.releaseView.set('all');
     }
     this.loadDocuments();
@@ -842,7 +860,7 @@ export default class Documentlist {
     const a = document.createElement('a');
     a.href = url;
     const view = this.releaseOptions.find(o => o.value === this.releaseView())?.label ?? 'Tümü';
-    a.download = `Tüm Gelen Evraklar - ${view}.csv`;
+    a.download = `Gelen Evraklar - ${view}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   }

@@ -854,18 +854,30 @@ dialog.bs-confirm-dialog::backdrop {
     font-size: 18px;
 }
 
-.bs-holders-empty {
-    display: flex;
+
+/* Sorumlu atanmamış: başlığın sağ üstünde küçük uyarı rozeti */
+.bs-unassigned {
+    display: inline-flex;
     align-items: center;
-    gap: 8px;
-    width: 100%;
-    padding: 10px 12px;
-    font-size: 13px;
-    color: #b91c1c;
-    background: #fef2f2;
+    gap: 4px;
+    align-self: flex-start;
+    margin-left: auto;
+    padding: 2px 9px 2px 7px;
     border: 1px solid #fecaca;
-    border-radius: 10px;
+    border-radius: 999px;
+    background: #fef2f2;
+    color: #b91c1c;
+    font-size: 11.5px;
+    font-weight: 600;
+    white-space: nowrap;
 }
+
+.bs-unassigned .material-symbols-outlined { font-size: 14px; }
+
+[data-theme="dark"] .bs-unassigned { color: #fecaca; background: rgba(239, 68, 68, 0.1); border-color: rgba(248, 113, 113, 0.35); }
+
+/* Sorumlu yokken boş kalan liste alanı yer kaplamasın */
+.bs-holders:empty { display: none; }
 
 .bs-tools {
     display: flex;
@@ -956,6 +968,28 @@ dialog.bs-confirm-dialog::backdrop {
 .bs-group-head.bs-lv-8,
 .bs-group-head.bs-lv-9,
 .bs-group-head.bs-lv-x { --lv: #94a3b8; --lv-bg: #f8fafc; }
+/* Güncel olmayan (kaynakta silinmiş) birim: amber, aktif birimlerden ayrışsın */
+.bs-group-head.bs-lv-stale { --lv: #b45309; --lv-bg: #fffbeb; }
+
+/* "Güncel olmayan birimler" ara başlığı: aktif birimlerden sonra, en altta */
+.bs-stale-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 8px;
+    margin: 18px 0 6px;
+    padding-top: 12px;
+    border-top: 1px dashed #fcd34d;
+    color: #92400e;
+}
+
+.bs-stale-head .material-symbols-outlined { font-size: 18px; }
+.bs-stale-title { font-size: 13px; font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase; }
+.bs-stale-note { flex-basis: 100%; font-size: 12px; color: #a16207; }
+
+[data-theme="dark"] .bs-group-head.bs-lv-stale { --lv: #fbbf24; --lv-bg: rgba(245, 158, 11, 0.12); }
+[data-theme="dark"] .bs-stale-head { border-top-color: rgba(251, 191, 36, 0.4); color: #fcd34d; }
+[data-theme="dark"] .bs-stale-note { color: #fde68a; }
 
 .bs-group-head .material-symbols-outlined {
     font-size: 18px;
@@ -1443,12 +1477,6 @@ dialog.bs-confirm-dialog::backdrop {
 
 [data-theme="dark"] .bs-switch.is-on {
     color: #67e8f9;
-}
-
-[data-theme="dark"] .bs-holders-empty {
-    color: #fecaca;
-    background: rgba(239, 68, 68, 0.1);
-    border-color: rgba(248, 113, 113, 0.35);
 }
 
 [data-theme="dark"] .bs-tools {
