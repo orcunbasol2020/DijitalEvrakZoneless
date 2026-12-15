@@ -733,7 +733,8 @@ export default class Evrakkayit implements OnInit {
 
   addRecipientRow() {
     if (this.recipientsReadOnly() || this.recipientsLoading() || this.recipientsLoadFailed()) return;
-    const row = this.createRecipientRow(null, DETAIL_DEFAULTS.actionRequired);
+    // İlk birim Gereği, sonradan eklenenler Bilgi gelir (satırda değiştirilebilir)
+    const row = this.createRecipientRow(null, this.recipientRows().length ? false : DETAIL_DEFAULTS.actionRequired);
     this.recipientRows.update(rows => [...rows, row]);
   }
 

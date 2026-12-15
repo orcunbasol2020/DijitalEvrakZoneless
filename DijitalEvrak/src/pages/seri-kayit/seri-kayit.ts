@@ -355,7 +355,8 @@ export default class SeriKayit implements OnInit, OnDestroy {
     this.recipientPicker.valueChanges.subscribe(dep => {
       if (!dep?.id) return;
       if (!this.recipients().some(r => idKey(r.departmentId) === idKey(dep.id))) {
-        this.recipients.update(list => [...list, { departmentId: dep.id, name: dep.name, actionRequired: true }]);
+        // İlk birim Gereği, sonradan eklenenler Bilgi gelir (alıcı satırında değiştirilebilir)
+        this.recipients.update(list => [...list, { departmentId: dep.id, name: dep.name, actionRequired: list.length === 0 }]);
       }
       // Seçici kutusu da boşalsın diye olayla yazılır (null'da yukarıdaki koşul çıkar)
       this.recipientPicker.setValue(null);
