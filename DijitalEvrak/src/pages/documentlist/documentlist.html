@@ -354,6 +354,8 @@
               <th scope="col" class="dl-col-urgency" [attr.aria-sort]="sortAria('security')">
                 <ng-container *ngTemplateOutlet="sortHead; context: { key: 'security', label: 'GİZLİLİK' }" />
               </th>
+              <!-- Ara boşluk: geniş ekranda Belge Tarihi / İvedilik / Gizlilik Nereye'nin yanında kalır, Durum ve düğmeler en sağda -->
+              <th class="dl-col-gap" aria-hidden="true"></th>
               <th scope="col" class="dl-col-delivery" [attr.aria-sort]="sortAria('delivery')">
                 <ng-container *ngTemplateOutlet="sortHead; context: { key: 'delivery', label: 'DURUM' }" />
               </th>
@@ -408,6 +410,7 @@
                     <span class="dl-none" title="Gizlilik girilmemiş">–</span>
                   }
                 </td>
+                <td class="dl-col-gap" aria-hidden="true"></td>
                 <td class="dl-col-delivery">
                   @let dv = deliveryView(item);
                   <!-- Aktarılmadı: tıklanınca Dijitalleştirme Takip'te hata detayı ve Yeniden Dene -->

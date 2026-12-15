@@ -1358,6 +1358,15 @@ dialog.dl-pdf-dialog::backdrop {
 /* Durum sütunu en uzun etikete ("Yayınlanmadı", "Teslim edildi") yer açsın */
 .in-page .dl-col-delivery { width: 128px; }
 
+/* Gizlilik ile Durum arasındaki boş sütun (genişliği yok): kalan alanı Nereye ile paylaşır; Belge Tarihi,
+   İvedilik ve Gizlilik Nereye'nin yanında kalır, Durum ve düğmeler en sağa yaslanır. Dar ekranda kalan alan
+   zaten az olduğundan gizlenir, Nereye tamamını alır. */
+.in-page .dl-table .dl-col-gap { padding: 0; }
+
+@media (max-width: 1600px) {
+    .in-page .dl-table .dl-col-gap { display: none; }
+}
+
 /* Önizle düğmesi: dosyası olmayan evrakta pasif, yerini korur */
 .in-page .dl-btn-icon:disabled { opacity: 0.3; cursor: not-allowed; }
 
