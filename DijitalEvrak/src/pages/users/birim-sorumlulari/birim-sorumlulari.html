@@ -109,6 +109,13 @@
             @if (gm.by) { · {{ gm.by }} yönetici }
           </div>
         </div>
+        <!-- Sorumlu yoksa sağ üstte küçük uyarı (personel aşağıdan seçilerek atanır) -->
+        @if (!holders().length && !peopleResult.isLoading()) {
+          <span class="bs-unassigned" title="Aşağıdan personel seçerek atayın">
+            <span class="material-symbols-outlined" aria-hidden="true">person_off</span>
+            Sorumlu Atanmamış
+          </span>
+        }
         <!-- Yayında otomatik zimmet: başlığın sağında, kime gideceği (uç yoksa gösterilmez) -->
         @if (autoAllocationAvailable() && gm.bes) {
             <div class="bs-auto-line">
@@ -166,13 +173,6 @@
                 }
               </div>
             }
-          }
-        } @empty {
-          @if (!peopleResult.isLoading()) {
-            <div class="bs-holders-empty">
-              <span class="material-symbols-outlined" aria-hidden="true">person_off</span>
-              Bu genel müdürlüğe henüz sorumlu atanmamış. Aşağıdan personel seçerek atayın.
-            </div>
           }
         }
       </div>
