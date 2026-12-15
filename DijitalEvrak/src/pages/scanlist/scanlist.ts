@@ -42,7 +42,7 @@ import { DocNoCopyButton } from '../../../components/doc-no-copy-button/doc-no-c
 import { DegreeTip, DegreeTipState, degreeTipAt } from '../../../components/degree-tip/degree-tip';
 import { isPublished, isPublishFailed, isPublishing, isSentToPublish, publishStatusLabel } from '../../models/publishstatus.model';
 import { FormsModule } from '@angular/forms';
-import { DocumentTypeLabels } from '../../models/documenttype.model';
+import { DocumentTypeLabels, isNotaType } from '../../models/documenttype.model';
 import { actionRequiredBadgeClass, actionRequiredIcon, actionRequiredLabel } from '../../models/actionrequired.model';
 import { Department } from '../../services/department';
 import { DocumentTransaction } from '../../services/documenttransaction';
@@ -214,6 +214,8 @@ export default class Scanlist {
   readonly ocrReadyVisible = false;
   // Yalnızca bugün kaydedilen evraklar (kayıt tarihi); açılışta seçili
   readonly todayOnly = signal(true);
+  // Nota / Kurum Evrakı ayrımı (evrak türünden: Nota ve e-Nota nota, diğerleri kurum evrakı); null = ikisi de
+  readonly kindFilter = signal<'nota' | 'evrak' | null>(null);
   readonly publishFilter = signal<PublishView>('all');
   // Varsayılan: kayıt tarihine göre, son kaydedilen üstte
   readonly sortBy = signal<SortView>('newest');
@@ -355,9 +357,11 @@ export default class Scanlist {
     const ocrReady = this.ocrReadyOnly();
     const publish = this.activeQueue() === 'published' ? this.publishFilter() : 'all';
     const todayStart = this.todayOnly() ? new Date().setHours(0, 0, 0, 0) : null;
+    const kind = this.kindFilter();
 
     const rows = this.queueRows().filter(d => {
       if (todayStart != null && !(new Date(d.createdDate ?? 0).getTime() >= todayStart)) return false;
+      if (kind && (kind === 'nota') !== isNotaType(d.documentTypeId)) return false;
       if (urgency != null && d.urgencyDegree !== urgency) return false;
       if (security != null && d.securityDegree !== security) return false;
       if (person && (d.currentAssignmentUser?.trim() ?? '') !== person) return false;
@@ -388,7 +392,7 @@ export default class Scanlist {
   readonly hasActiveFilters = computed(() =>
     !!this.search().trim() || this.urgencyFilter() != null || this.securityFilter() != null
     || (this.showPersonFilter() && !!this.personFilter()) || this.fileFilter() !== 'all'
-    || this.ocrReadyOnly() || this.todayOnly() || (this.activeQueue() === 'published' && this.publishFilter() !== 'all'));
+    || this.ocrReadyOnly() || this.todayOnly() || !!this.kindFilter() || (this.activeQueue() === 'published' && this.publishFilter() !== 'all'));
 
   readonly pageCount = computed(() => Math.max(1, Math.ceil(this.filteredRows().length / this.pageSize())));
   readonly currentPage = computed(() => Math.min(this.page(), this.pageCount()));
@@ -462,6 +466,7 @@ export default class Scanlist {
     this.fileFilter.set('all');
     this.ocrReadyOnly.set(false);
     this.todayOnly.set(false);
+    this.kindFilter.set(null);
     this.publishFilter.set('all');
     this.page.set(1);
   }
@@ -473,7 +478,7 @@ export default class Scanlist {
   readonly emptyText = computed(() => {
     // Açılıştaki tek süzgeç Bugün gelenler ise: önceki günlere nasıl bakılacağı söylenir
     const onlyToday = this.todayOnly() && !this.search().trim() && this.selectFilterCount() === 0
-      && !this.ocrReadyOnly() && !(this.activeQueue() === 'published' && this.publishFilter() !== 'all');
+      && !this.ocrReadyOnly() && !this.kindFilter() && !(this.activeQueue() === 'published' && this.publishFilter() !== 'all');
     if (onlyToday) return { title: 'Bugün kaydedilen evrak yok', desc: 'Önceki günlerin evrakları için "Bugün gelenler" süzgecini kaldırın.' };
     if (this.hasActiveFilters()) return { title: 'Kriterlere uyan evrak yok', desc: 'Arama metnini ya da kriterleri değiştirip yeniden deneyin.' };
     switch (this.activeQueue()) {

@@ -97,6 +97,19 @@
           <span class="material-symbols-outlined">today</span>
           Bugün gelenler
         </button>
+        <!-- Nota / Kurum Evrakı: evrak türüne göre (Nota ve e-Nota nota sayılır); biri seçilir, tekrar basınca kalkar -->
+        <button type="button" class="sq-toggle" [class.is-on]="kindFilter() === 'nota'"
+          [attr.aria-pressed]="kindFilter() === 'nota'" title="Yalnızca notalar (Nota, e-Nota)"
+          (click)="setFilter(kindFilter, kindFilter() === 'nota' ? null : 'nota')">
+          <span class="material-symbols-outlined">mail</span>
+          Nota
+        </button>
+        <button type="button" class="sq-toggle" [class.is-on]="kindFilter() === 'evrak'"
+          [attr.aria-pressed]="kindFilter() === 'evrak'" title="Yalnızca kurum evrakları (nota dışındaki türler)"
+          (click)="setFilter(kindFilter, kindFilter() === 'evrak' ? null : 'evrak')">
+          <span class="material-symbols-outlined">domain</span>
+          Kurum Evrakı
+        </button>
         @if (hasActiveFilters()) {
           <button type="button" class="sq-link" (click)="clearFilters()">
             <span class="material-symbols-outlined">filter_alt_off</span>
