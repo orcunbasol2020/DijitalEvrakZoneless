@@ -201,7 +201,7 @@
       } @else {
         <div class="bs-groups">
           <!-- Sütun başlıkları bir kez, listeyle birlikte kayarken üstte kalır; satırlarda yalnızca anahtar -->
-          @if (groups().length) {
+          @if (groups().length || staleGroups().length) {
             <div class="bs-cols" aria-hidden="true">
               <span>Personel</span>
               @for (role of unitRoles; track role.key) {
@@ -210,65 +210,26 @@
             </div>
           }
           @for (group of groups(); track group.name) {
-            <div class="bs-group">
-              <!-- Zemin seviyeye göre: GM kendisi en koyu, GMY / Daire Başkanlığı / alt birim giderek açık -->
-              <div class="bs-group-head" [class]="'bs-lv-' + (group.dept?.id === gm.dept.id ? 'gm' : (group.dept?.level ?? 'x'))">
-                <span class="material-symbols-outlined" aria-hidden="true">{{ group.dept?.id === gm.dept.id ? 'account_balance' : 'apartment' }}</span>
-                <span class="bs-group-name">{{ group.name }}</span>
-              </div>
-
-              <div class="bs-rows" role="table" [attr.aria-label]="group.name">
-                @for (p of group.people; track p.user.id) {
-                  <div class="bs-row" role="row" [class.is-holder]="p.has.bes || p.has.by" [class.is-inactive]="!p.user.isActive">
-                    <span class="bs-person" role="cell">
-                      <span class="bs-avatar" aria-hidden="true">
-                        <app-user-photo [user]="p.user"><span class="bs-initials">{{ initials(p.user) }}</span></app-user-photo>
-                      </span>
-                      <span class="bs-person-text">
-                        <span class="bs-person-name" [title]="p.user.userName">
-                          {{ p.user.name }} {{ p.user.surname }}
-                          @if (!p.user.isActive) { <span class="bs-pasif">Pasif</span> }
-                        </span>
-                        @if (p.user.titleName) { <span class="bs-person-title">{{ p.user.titleName }}</span> }
-                      </span>
-                      <!-- Yalnızca elle düzeltilen birimde; ipucu kapsayıcıda (ikon fontuna girmesin) -->
-                      @if (p.user.departmentAssignmentSource === 'Elle') {
-                        <span class="bs-dept-fixed" flexiTooltip="top"
-                          [title]="'Birim elle düzeltildi' + (p.user.sourceDepartmentName ? ' · Kaynak sistemde: ' + p.user.sourceDepartmentName : '')">
-                          <span class="material-symbols-outlined" aria-hidden="true">edit_location_alt</span>
-                        </span>
-                      }
-                      <!-- Yanlış birimde görünen kişiyi buradan düzelt -->
-                      <button type="button" class="bs-dept-btn" title="Birimini düzelt"
-                        [attr.aria-label]="'Birimini düzelt: ' + p.user.name + ' ' + p.user.surname" (click)="deptUser.set(p.user)">
-                        <span class="material-symbols-outlined" aria-hidden="true">edit_location_alt</span>
-                      </button>
-                    </span>
-
-                    @for (role of unitRoles; track role.key) {
-                      @let on = p.has[role.key];
-                      <span class="bs-role-cell" role="cell">
-                        <button type="button" class="bs-switch" role="switch" [attr.aria-checked]="on"
-                          [class.is-on]="on" [class.is-pending]="isPending(p, role.key)"
-                          [disabled]="!canAssign || isPending(p, role.key) || (!on && !p.user.isActive)"
-                          [attr.aria-label]="role.name + ': ' + p.user.name + ' ' + p.user.surname"
-                          [title]="!p.user.isActive && !on ? 'Pasif personele rol atanamaz' : role.name"
-                          (click)="toggle(p, role.key)">
-                          <span class="bs-switch-track"><span class="bs-switch-knob"></span></span>
-                          <!-- Dar ekranda sütun başlığı gizli; etiket yalnızca orada görünür -->
-                          <span class="bs-switch-label">{{ role.short }}</span>
-                        </button>
-                      </span>
-                    }
-                  </div>
-                }
-              </div>
-            </div>
+            <ng-container *ngTemplateOutlet="unitGroup; context: { $implicit: group, gm: gm, stale: false }" />
           } @empty {
-            <div class="bs-empty">
-              <span class="material-symbols-outlined">search_off</span>
-              {{ peopleSearch().trim() ? 'Aramaya uyan personel yok.' : 'Bu genel müdürlükte personel bulunamadı.' }}
+            @if (!staleGroups().length) {
+              <div class="bs-empty">
+                <span class="material-symbols-outlined">search_off</span>
+                {{ peopleSearch().trim() ? 'Aramaya uyan personel yok.' : 'Bu genel müdürlükte personel bulunamadı.' }}
+              </div>
+            }
+          }
+          <!-- Güncel olmayan birimler: birimi kaynakta silinmiş personel (birim kodundan bu genel müdürlüğe bağlanır);
+               aktif birimlerden sonra en altta. Rol atanabilir, ama birimi düzeltilene kadar genel müdürlük kapsamı çalışmaz -->
+          @if (staleGroups().length) {
+            <div class="bs-stale-head">
+              <span class="material-symbols-outlined" aria-hidden="true">history</span>
+              <span class="bs-stale-title">Güncel olmayan birimler</span>
+              <span class="bs-stale-note">Kaynakta kaldırılmış eski birimler. Rol verilebilir, ancak kişinin birimi düzeltilmeden genel müdürlük evrakını göremez; "Birimini düzelt" ile güncel birimi seçin.</span>
             </div>
+            @for (group of staleGroups(); track group.name) {
+              <ng-container *ngTemplateOutlet="unitGroup; context: { $implicit: group, gm: gm, stale: true }" />
+            }
           }
         </div>
       }
@@ -339,6 +300,9 @@
         @if (c.wasAutoOfficer && !c.lastOfficer) {
           <li class="is-warn"><span class="material-symbols-outlined">star_half</span>Otomatik zimmet kişisiydi; yayınlanan evrak bundan sonra en az zimmetli sorumluya gider.</li>
         }
+        @if (c.staleUnit) {
+          <li class="is-warn"><span class="material-symbols-outlined">history</span>Kişinin birimi <strong>güncel değil</strong>; birimi düzeltilene kadar genel müdürlüğün evrakını göremez ve otomatik zimmet almaz.</li>
+        }
         @if (c.lastOfficer) {
           <li class="is-danger"><span class="material-symbols-outlined">warning</span>Bu genel müdürlükte <strong>başka Birim Evrak Sorumlusu kalmayacak</strong>; yayınlanan evrak otomatik zimmetlenemez.</li>
         }
@@ -364,3 +328,61 @@
   <span class="material-symbols-outlined" aria-hidden="true">arrow_back</span>Kullanıcı Listesi
 </a>
 </div>
+
+<!-- Birim grubu (aktif ya da güncel olmayan birim): başlık ve personel satırları -->
+<ng-template #unitGroup let-group let-gm="gm" let-stale="stale">
+    <div class="bs-group" [class.is-stale]="stale">
+      <!-- Zemin seviyeye göre: GM kendisi en koyu, GMY / Daire Başkanlığı / alt birim giderek açık -->
+      <div class="bs-group-head" [class]="stale ? 'bs-lv-stale' : 'bs-lv-' + (group.dept?.id === gm.dept.id ? 'gm' : (group.dept?.level ?? 'x'))">
+        <span class="material-symbols-outlined" aria-hidden="true">{{ stale ? 'domain_disabled' : group.dept?.id === gm.dept.id ? 'account_balance' : 'apartment' }}</span>
+        <span class="bs-group-name">{{ group.name }}</span>
+      </div>
+
+      <div class="bs-rows" role="table" [attr.aria-label]="group.name">
+        @for (p of group.people; track p.user.id) {
+          <div class="bs-row" role="row" [class.is-holder]="p.has.bes || p.has.by" [class.is-inactive]="!p.user.isActive">
+            <span class="bs-person" role="cell">
+              <span class="bs-avatar" aria-hidden="true">
+                <app-user-photo [user]="p.user"><span class="bs-initials">{{ initials(p.user) }}</span></app-user-photo>
+              </span>
+              <span class="bs-person-text">
+                <span class="bs-person-name" [title]="p.user.userName">
+                  {{ p.user.name }} {{ p.user.surname }}
+                  @if (!p.user.isActive) { <span class="bs-pasif">Pasif</span> }
+                </span>
+                @if (p.user.titleName) { <span class="bs-person-title">{{ p.user.titleName }}</span> }
+              </span>
+              <!-- Yalnızca elle düzeltilen birimde; ipucu kapsayıcıda (ikon fontuna girmesin) -->
+              @if (p.user.departmentAssignmentSource === 'Elle') {
+                <span class="bs-dept-fixed" flexiTooltip="top"
+                  [title]="'Birim elle düzeltildi' + (p.user.sourceDepartmentName ? ' · Kaynak sistemde: ' + p.user.sourceDepartmentName : '')">
+                  <span class="material-symbols-outlined" aria-hidden="true">edit_location_alt</span>
+                </span>
+              }
+              <!-- Yanlış birimde görünen kişiyi buradan düzelt -->
+              <button type="button" class="bs-dept-btn" title="Birimini düzelt"
+                [attr.aria-label]="'Birimini düzelt: ' + p.user.name + ' ' + p.user.surname" (click)="deptUser.set(p.user)">
+                <span class="material-symbols-outlined" aria-hidden="true">edit_location_alt</span>
+              </button>
+            </span>
+
+            @for (role of unitRoles; track role.key) {
+              @let on = p.has[role.key];
+              <span class="bs-role-cell" role="cell">
+                <button type="button" class="bs-switch" role="switch" [attr.aria-checked]="on"
+                  [class.is-on]="on" [class.is-pending]="isPending(p, role.key)"
+                  [disabled]="!canAssign || isPending(p, role.key) || (!on && !p.user.isActive)"
+                  [attr.aria-label]="role.name + ': ' + p.user.name + ' ' + p.user.surname"
+                  [title]="!p.user.isActive && !on ? 'Pasif personele rol atanamaz' : role.name"
+                  (click)="toggle(p, role.key)">
+                  <span class="bs-switch-track"><span class="bs-switch-knob"></span></span>
+                  <!-- Dar ekranda sütun başlığı gizli; etiket yalnızca orada görünür -->
+                  <span class="bs-switch-label">{{ role.short }}</span>
+                </button>
+              </span>
+            }
+          </div>
+        }
+      </div>
+    </div>
+</ng-template>

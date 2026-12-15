@@ -1,4 +1,5 @@
 import { ChangeDetectionStrategy, Component, computed, ElementRef, inject, signal, viewChild, ViewEncapsulation } from '@angular/core';
+import { NgTemplateOutlet } from '@angular/common';
 import { httpResource, HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { FlexiToastService } from 'flexi-toast';
@@ -24,6 +25,22 @@ const GENERAL_DIRECTORATE_LEVEL = 4;
 /** Birim adında ya da kısa adında geçer mi; q küçük harfe çevrilmiş (tr) olmalı */
 function matchesDepartment(d: DepartmentModel, q: string): boolean {
   return d.name.toLocaleLowerCase('tr').includes(q) || (d.shortName ?? '').toLocaleLowerCase('tr').includes(q);
+}
+
+/**
+ * Birim adının başındaki kod (ör. "PRTY Protokol ..." -> "PRTY"). Kaynakta silinmiş eski birimin üst bağı olmadığından
+ * genel müdürlüğü bu koddan, aynı kodu taşıyan güncel birim üzerinden bulunur. Kod 3-5 büyük harftir; "Antalya
+ * Temsilciliği" gibi kodsuz adlar eşleşmez.
+ */
+function unitCode(name: string | null | undefined): string | null {
+  const first = (name ?? '').trim().split(/\s+/)[0] ?? '';
+  return /^[A-ZÇĞİÖŞÜ]{3,5}$/.test(first) ? first : null;
+}
+
+/** Kullanıcı ve birim rolleri (ekranda satır) */
+function toPersonRow(user: UserModel): PersonRow {
+  const names = new Set((user.roles ?? []).map(r => normalizeRoleName(r.name)));
+  return { user, has: { bes: names.has(UNIT_ROLES[0].name), by: names.has(UNIT_ROLES[1].name) } };
 }
 
 /** Bu ekranda atanan birim rolleri; anahtar ekrandaki sütun, ad backend'deki rol adı */
@@ -56,6 +73,8 @@ interface RoleConfirm {
   becomesAutoOfficer: boolean;
   wasAutoOfficer: boolean;
   lastOfficer: boolean;
+  /** Kişinin birimi kaynakta silinmiş: rol verilir ama birimi düzeltilene kadar genel müdürlük kapsamı çalışmaz */
+  staleUnit: boolean;
 }
 
 interface UnitGroup {
@@ -74,7 +93,7 @@ interface UnitGroup {
  * (degisiklik_notlari/birim_sorumlusu_genel_mudurluk_kapsami.md).
  */
 @Component({
-  imports: [GenericModel, RouterLink, UserPhoto, DepartmentAssignmentDialog, FlexiTooltipDirective],
+  imports: [GenericModel, RouterLink, NgTemplateOutlet, UserPhoto, DepartmentAssignmentDialog, FlexiTooltipDirective],
   templateUrl: './birim-sorumlulari.html',
   styleUrls: ['../../settings/settings.css', './birim-sorumlulari.css'],
   encapsulation: ViewEncapsulation.None,
@@ -219,20 +238,58 @@ export default class BirimSorumlulari {
   /** Pasif personel varsayılan gizli; atanmış rolü olan pasif kişi yine gösterilir (rolü kaldırılabilsin) */
   readonly showInactive = signal(false);
 
-  readonly #people = computed<PersonRow[]>(() =>
-    (this.peopleResult.value() ?? []).map(user => {
-      const names = new Set((user.roles ?? []).map(r => normalizeRoleName(r.name)));
-      return { user, has: { bes: names.has(UNIT_ROLES[0].name), by: names.has(UNIT_ROLES[1].name) } };
-    }));
+  readonly #people = computed<PersonRow[]>(() => (this.peopleResult.value() ?? []).map(toPersonRow));
 
   /** Seçili GM'de mevcut sorumlular (üstte kart olarak) */
   readonly holders = computed(() => this.#people().filter(p => p.has.bes || p.has.by));
 
   readonly groups = computed<UnitGroup[]>(() => {
-    const q = this.peopleSearch().trim().toLocaleLowerCase('tr');
     const map = this.#deptById();
+    const gmId = this.selectedGmId();
+    return this.#groupByUnit(this.#people())
+      .map(g => ({ ...g, dept: g.id != null ? map.get(g.id) ?? null : null }))
+      // Genel müdürlüğün kendisi en üstte, alt birimler ada göre alfabetik
+      .sort((a, b) => Number(b.dept?.id === gmId) - Number(a.dept?.id === gmId)
+        || (a.dept && b.dept ? a.name.localeCompare(b.name, 'tr') : a.dept ? -1 : b.dept ? 1 : 0))
+      .map(({ dept, name, people }) => ({ dept, name, people }));
+  });
+
+  // ---- Güncel olmayan birimler ----
+  // Birimi kaynakta silinmiş (eski yapıdan kalmış) kullanıcılar birim ağacında olmadığından genel müdürlüğün
+  // personel listesine gelmez. Ayrı istekle alınır, birim kodundan genel müdürlüğe bağlanır ve aktif birimlerden
+  // sonra en altta gösterilir; rol buradan da atanır, birim "Birimini düzelt" ile güncellenir.
+  readonly staleResult = httpResource<UserModel[]>(() =>
+    this.selectedGmId() ? this.#userService.listUrl({ staleDepartment: true }) : undefined);
+
+  /** Birim kodu -> o kodu taşıyan güncel birimin genel müdürlüğü */
+  readonly #gmByCode = computed(() => {
+    const map = new Map<string, DepartmentId>();
+    for (const d of this.departmentsResult.value() ?? []) {
+      const code = unitCode(d.name);
+      if (!code || map.has(code)) continue;
+      const gm = this.gmOf(d.id);
+      if (gm != null) map.set(code, gm);
+    }
+    return map;
+  });
+
+  readonly staleGroups = computed<UnitGroup[]>(() => {
+    const gmId = this.selectedGmId();
+    if (gmId == null) return [];
+    const byCode = this.#gmByCode();
+    const people = (this.staleResult.value() ?? [])
+      .filter(u => { const code = unitCode(u.departmentName); return !!code && byCode.get(code) === gmId; })
+      .map(toPersonRow);
+    return this.#groupByUnit(people)
+      .sort((a, b) => a.name.localeCompare(b.name, 'tr'))
+      .map(({ name, people: list }) => ({ dept: null, name, people: list }));
+  });
+
+  /** Kişiler birimlerine göre gruplanır (pasif ve arama süzgeci uygulanır); sorumlular grubun üstünde */
+  #groupByUnit(rows: PersonRow[]): { id: DepartmentId | null; name: string; people: PersonRow[] }[] {
+    const q = this.peopleSearch().trim().toLocaleLowerCase('tr');
     const byDept = new Map<DepartmentId | null, PersonRow[]>();
-    for (const p of this.#people()) {
+    for (const p of rows) {
       const u = p.user;
       if (!u.isActive && !this.showInactive() && !p.has.bes && !p.has.by) continue;
       if (q && !`${u.name} ${u.surname} ${u.userName} ${u.titleName ?? ''} ${u.departmentName ?? ''}`
@@ -241,20 +298,17 @@ export default class BirimSorumlulari {
       list.push(p);
       byDept.set(u.departmentId, list);
     }
-    const gmId = this.selectedGmId();
-    return [...byDept.entries()]
-      .map(([id, people]) => ({
-        dept: id != null ? map.get(id) ?? null : null,
-        name: people[0].user.departmentName || 'Birimi tanımsız',
-        people: people.sort((a, b) =>
-          Number(b.has.bes || b.has.by) - Number(a.has.bes || a.has.by)
-          || `${a.user.name} ${a.user.surname}`.localeCompare(`${b.user.name} ${b.user.surname}`, 'tr'))
-      }))
-      // Genel müdürlüğün kendisi en üstte, alt birimler ada göre alfabetik
-      .sort((a, b) => Number(b.dept?.id === gmId) - Number(a.dept?.id === gmId)
-        || (a.dept && b.dept ? a.name.localeCompare(b.name, 'tr') : a.dept ? -1 : b.dept ? 1 : 0));
-  });
-  readonly visiblePeopleCount = computed(() => this.groups().reduce((n, g) => n + g.people.length, 0));
+    return [...byDept.entries()].map(([id, people]) => ({
+      id,
+      name: people[0].user.departmentName || 'Birimi tanımsız',
+      people: people.sort((a, b) =>
+        Number(b.has.bes || b.has.by) - Number(a.has.bes || a.has.by)
+        || `${a.user.name} ${a.user.surname}`.localeCompare(`${b.user.name} ${b.user.surname}`, 'tr'))
+    }));
+  }
+
+  readonly visiblePeopleCount = computed(() =>
+    [...this.groups(), ...this.staleGroups()].reduce((n, g) => n + g.people.length, 0));
   readonly activePeopleCount = computed(() => this.#people().filter(p => p.user.isActive).length);
 
   selectGm(id: DepartmentId): void {
@@ -289,6 +343,7 @@ export default class BirimSorumlulari {
       wasAutoOfficer: !adding && isBes && this.isAutoOfficer(p),
       // Son Evrak Sorumlusu kaldırılıyorsa: bu GM'ye yayınlanan evrak artık otomatik zimmetlenemez
       lastOfficer: !adding && isBes && !this.holders().some(h => h.has.bes && !sameId(h.user.id, userId)),
+      staleUnit: adding && p.user.departmentId != null && !this.#deptById().has(p.user.departmentId),
     });
     this.confirmDialog()?.nativeElement.showModal();
   }
@@ -368,6 +423,7 @@ export default class BirimSorumlulari {
   #reload(): void {
     this.officersResult.reload();
     this.peopleResult.reload();
+    this.staleResult.reload();
     this.besHolders.reload();
     this.byHolders.reload();
   }
