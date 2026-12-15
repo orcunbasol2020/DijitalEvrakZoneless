@@ -496,8 +496,8 @@ dialog.sq-confirm-dialog {
 
 .sq-row {
     --sq-stripe: transparent;
+    display: grid;
     /* Bilgi alanı solda (no/kurum en fazla 380px, yanında tür, ivedilik, gizlilik, belge tarihi, kayıt tarihi, yayın etiketi),
-    /* Bilgi alanı solda (no/kurum en fazla 380px, yanında tarih, ivedilik, gizlilik, yayın etiketi),
        işlem alanı sağda; aradaki boşluğu son sütun alır ve düğmeler sağa yaslanır. Sabit genişlikler
        satırlar arasında hizayı korur. */
     grid-template-columns: minmax(0, 380px) 132px 32px 32px 96px 128px minmax(206px, 1fr);
