@@ -666,9 +666,10 @@ export default class SeriKayit implements OnInit, OnDestroy {
       }
       this.form.patchValue(patch);
     }
-    // Nota kaynağından taranan belge: ön kaydında tür yoksa Evrak Türü Nota gelir (sabitlenen tür de geçilir)
-    if (item.kind === 'scan' && item.source === 'nota' && !d?.documentTypeId) {
-      this.form.patchValue({ documentTypeId: DocumentTypeEnum.Nota });
+    // Havuzdaki taramanın kaynağına göre Evrak Türü: nota -> Nota, kurum evrakı -> Yazı. Ön kaydında tür girilmişse
+    // o korunur; sabitlenen türün önüne geçer (kaynak belgenin türünü zaten söyler).
+    if (item.kind === 'scan' && !d?.documentTypeId) {
+      this.form.patchValue({ documentTypeId: item.source === 'nota' ? DocumentTypeEnum.Nota : DocumentTypeEnum.Yazi });
     }
     const saved = (item.recipients ?? []).filter(r => !r.isDeleted && r.departmentId);
     if (saved.length) {
