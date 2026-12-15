@@ -277,7 +277,10 @@ export default class BirimSorumlulari {
     const gmId = this.selectedGmId();
     if (gmId == null) return [];
     const byCode = this.#gmByCode();
+    const current = this.#deptById();
     const people = (this.staleResult.value() ?? [])
+      // Birimi güncel ağaçta olan kişi bu bölüme girmez (backend süzgeci yoksa gelen sıradan liste de elenir)
+      .filter(u => u.departmentId != null && !current.has(u.departmentId))
       .filter(u => { const code = unitCode(u.departmentName); return !!code && byCode.get(code) === gmId; })
       .map(toPersonRow);
     return this.#groupByUnit(people)
