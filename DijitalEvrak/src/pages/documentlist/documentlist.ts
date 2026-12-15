@@ -842,7 +842,7 @@ export default class Documentlist {
     const a = document.createElement('a');
     a.href = url;
     const view = this.releaseOptions.find(o => o.value === this.releaseView())?.label ?? 'Tümü';
-    a.download = `Tüm Gelen Evraklar - ${view}.csv`;
+    a.download = `Gelen Evraklar - ${view}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   }
