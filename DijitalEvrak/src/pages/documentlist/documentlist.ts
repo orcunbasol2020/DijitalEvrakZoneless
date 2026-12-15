@@ -437,14 +437,14 @@ export default class Documentlist {
   readonly selectFilterCount = computed(() =>
     (this.urgencyFilter() != null ? 1 : 0) + (this.securityFilter() != null ? 1 : 0)
     + (this.typeFilter() != null ? 1 : 0) + (this.departmentFilter() ? 1 : 0)
-    + (this.fromFilter().trim() ? 1 : 0)
+    + (this.fromFilter().trim() ? 1 : 0) + (this.deliveryFilter() !== 'all' ? 1 : 0)
     + (this.dateFrom() || this.dateTo() ? 1 : 0));
 
   // Kriterler panelinde grup başlıklarındaki seçim sayıları
   readonly groupCounts = computed(() => ({
     document: (this.typeFilter() != null ? 1 : 0) + (this.urgencyFilter() != null ? 1 : 0)
       + (this.securityFilter() != null ? 1 : 0),
-    routing: (this.fromFilter().trim() ? 1 : 0) + (this.departmentFilter() ? 1 : 0),
+    routing: (this.fromFilter().trim() ? 1 : 0) + (this.departmentFilter() ? 1 : 0) + (this.deliveryFilter() !== 'all' ? 1 : 0),
     date: this.dateFrom() || this.dateTo() ? 1 : 0
   }));
 
@@ -459,6 +459,12 @@ export default class Documentlist {
     { value: 'delivered', label: 'Teslim edildi', tone: 'ok', hint: 'Birime teslim edilen evraklar' },
     { value: 'undelivered', label: 'Teslim edilmedi', tone: 'wait', hint: 'Birime henüz teslim edilmemiş evraklar' }
   ];
+
+  // Teslim süzgeci kriter panelinde seçilir; seçiliyken araç çubuğunda kaldırılabilir etiket olarak görünür
+  readonly deliveryChip = computed(() => {
+    const value = this.deliveryFilter();
+    return value === 'all' ? null : this.deliveryOptions.find(o => o.value === value) ?? null;
+  });
 
   // ---- Hazır belge tarihi aralıkları ----
   readonly datePresets = DATE_PRESETS;
@@ -519,14 +525,15 @@ export default class Documentlist {
     this.dateTo.set(today.to);
   }
 
-  // Paneldeki "Kriterleri temizle": yalnızca paneldeki alanlar; arama, yayın durumu, teslim
-  // durumu ve Birimim (araç çubuğundakiler) korunur
+  // Paneldeki "Kriterleri temizle": yalnızca paneldeki alanlar (teslim durumu dahil); arama, yayın durumu
+  // ve Birimim (araç çubuğundakiler) korunur
   clearCriteria(): void {
     this.urgencyFilter.set(null);
     this.securityFilter.set(null);
     this.typeFilter.set(null);
     this.departmentFilter.set(null);
     this.fromFilter.set('');
+    this.deliveryFilter.set('all');
     this.dateFrom.set('');
     this.dateTo.set('');
     this.page.set(1);

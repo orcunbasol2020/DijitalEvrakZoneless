@@ -1342,6 +1342,11 @@ dialog.dl-pdf-dialog::backdrop {
 .in-page .dl-active-chip { color: var(--sq-err); border-color: color-mix(in srgb, var(--sq-err) 35%, transparent); background: var(--sq-err-bg); }
 .in-page .dl-active-chip .material-symbols-outlined:last-child { margin-left: 2px; font-size: 16px; }
 
+/* Teslim süzgeci etiketi: hata değil, nötr seçili görünüm; renk noktası durumu söyler */
+.in-page .dl-delivery-chip { color: var(--sq-text-2); border-color: var(--sq-border-strong); background: var(--sq-surface-2); }
+.in-page .dl-delivery-chip .dl-delivery-dot[data-tone="ok"] { background: #22c55e; }
+.in-page .dl-delivery-chip .dl-delivery-dot[data-tone="wait"] { background: #f59e0b; }
+
 /* Aktarılmadı: Dijitalleştirme Takip'e giden bağlantı */
 .in-page .dl-delivery.is-link {
     border: 1px solid transparent;
