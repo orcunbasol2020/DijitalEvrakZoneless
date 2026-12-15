@@ -941,8 +941,10 @@ body.sb-mini .sb-group.is-active .sb-category::after {
     transition: margin-left var(--sb-transition), width var(--sb-transition);
     will-change: margin-left, width;
     /* contain: layout kullanılmaz: içerideki position:fixed popup'ları (modal-overlay) ekran yerine
-       bu kapsayıcıya bağlar ve uzun sayfalarda popup sayfanın altında açılır. */
-    overflow-x: hidden;
+       bu kapsayıcıya bağlar ve uzun sayfalarda popup sayfanın altında açılır.
+       hidden yerine clip: taşanı aynı şekilde keser ama kaydırma kapsayıcısı oluşturmaz; içerideki
+       position: sticky öğeler (liste başlıkları, yardım kartları) sayfa kaydırılırken yapışık kalabilir. */
+    overflow-x: clip;
 }
 
 .recent-activity-card {

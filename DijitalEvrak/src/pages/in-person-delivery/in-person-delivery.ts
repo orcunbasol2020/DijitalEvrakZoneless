@@ -25,7 +25,7 @@ type Phase = 'pick' | 'loading' | 'ready' | 'empty' | 'noPin' | 'locked' | 'erro
 /**
  * Evrak biriminde yerinde teslim penceresi: teslim alan kişi, evrak memurunun ekranında kişisel
  * teslim PIN'ini girerek evrak biriminden bekleyen zimmetlerini onaylar. Kişi verilmezse önce seçilir
- * ("Teslim Ver"); zimmet sonrası açıldığında yalnızca o işlemde onaya gönderilen talepler işaretli gelir.
+ * ("Teslim Et"); zimmet sonrası açıldığında yalnızca o işlemde onaya gönderilen talepler işaretli gelir.
  */
 @Component({
   selector: 'app-in-person-delivery',

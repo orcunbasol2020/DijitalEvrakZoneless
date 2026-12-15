@@ -215,7 +215,7 @@
         <div class="sq-row sq-colhead" aria-hidden="true">
           <span>Evrak No · Nereden</span>
           <span class="sq-type-cell">Tür</span>
-          <span class="sq-colhead-center" title="İvedilik">İv.</span>
+          <span class="sq-colhead-center" title="İvedilik">İVD.</span>
           <span class="sq-colhead-center" title="Gizlilik">Giz.</span>
           <span class="sq-date">Belge Tarihi</span>
           <span class="sq-publish">Yayın</span>
@@ -281,6 +281,11 @@
 
   <!-- İvedilik / gizlilik bilgi kartı (ortak bileşen): rozetin üzerine gelince açılır -->
   <app-degree-tip [tip]="degreeTip()" />
+
+  <!-- Satırın üzerinde imlecin yanında çıkan bilgi kutusu: satıra tıklayınca evrak detayı açılır -->
+  @if (rowTip(); as tip) {
+    <div class="sq-row-tip" role="tooltip" [style.left.px]="tip.x" [style.top.px]="tip.y">Evrak detayını görmek için tıklayınız</div>
+  }
 </div>
 
 <!-- Evrak satırı: ana liste ve OCR Hataları penceresi aynı satırı kullanır -->
@@ -293,7 +298,8 @@
   <article class="sq-row is-clickable" [class.is-attention]="isAttention(item)" [class.is-mine]="mine"
     [attr.data-tier]="urgencyDegreeBadgeClassMap[item.urgencyDegree] || 'degree-tier-1'"
     tabindex="0" [attr.aria-label]="(item.qrCode || 'Evrak') + ' evrak bilgilerini aç'"
-    (click)="openInfo(item)" (keydown)="onRowKey($event, item)">
+    (click)="hideRowTip(); openInfo(item)" (keydown)="onRowKey($event, item)"
+    (mousemove)="onRowPointer($event)" (mouseleave)="hideRowTip()">
     <!-- Sol: üstte evrak no, altta gönderen kurum; başka personeldeki evrakta kimde olduğu -->
     <div class="sq-main">
       <div class="sq-head">
@@ -389,7 +395,7 @@
           </button>
         }
       </div>
-      <!-- Birincil düğme (İşleme Al, Detay...) en sağda; Evrak Bilgileri yazılı düğme olarak çıkmaz, satıra tıklayınca açılır -->
+      <!-- Birincil düğme (İşleme Al, Evrak Kayıt...) en sağda; Evrak Bilgileri yazılı düğme olarak çıkmaz, satıra tıklayınca açılır -->
       @if (act.kind !== 'info') {
         <button type="button" class="sq-primary is-{{ act.kind }}" [title]="act.title" (click)="runPrimary(item)">
           <span class="material-symbols-outlined">{{ act.icon }}</span>
@@ -758,7 +764,7 @@
 }
 
 <!-- Önizle: evrakın PDF'i. showModal() ile tarayıcının üst katmanında açılır; Esc ve arka plana
-     tıklama kapatır. Satırın ana eylemine (İşleme Al, Devam Et, Detay...) buradan geçilebilir. -->
+     tıklama kapatır. Satırın ana eylemine (İşleme Al, Evrak Kayıt...) buradan geçilebilir. -->
 <dialog #pdfDialog class="sq-pdf-dialog" aria-labelledby="sq-pdf-title"
   (close)="closePdf()" (click)="onPdfDialogClick($event)" (keydown)="onPdfKeydown($event)">
   @if (pdfPreview(); as pv) {

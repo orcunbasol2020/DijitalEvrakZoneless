@@ -83,6 +83,8 @@ export default class Qrokut implements OnInit, AfterViewInit, OnDestroy {
   proceedWithoutFile(): void {
     const code = this.lastResult()?.code;
     if (!this.canActOnUnscanned || !code) return;
+    // Belgesiz kayıtta Evrak Türü Yazı, Belge Tarihi bugün gelir (alanlar boşsa)
+    this.incomingDocumentService.requestNoFileDefaults();
     this.openEvrakKayit(code);
   }
 

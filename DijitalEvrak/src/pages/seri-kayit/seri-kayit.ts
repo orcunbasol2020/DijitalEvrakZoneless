@@ -15,7 +15,7 @@ import { UPLOAD_DOCUMENT_ROLES, UploadDocumentModal } from '../../../components/
 import { RoleService } from '../../services/role-service';
 import { IncomingDocumentModel } from '../../models/incoming-document/incoming-document.model';
 import { Common } from '../../services/common';
-import { Department, DepartmentModel } from '../../services/department';
+import { Department, DepartmentModel, recipientDepartments } from '../../services/department';
 import { ExternalInstitutionModel, INSTITUTION_CREATOR_ROLES, INSTITUTION_MIN_SEARCH, institutionSearch } from '../../services/external-institution';
 import { InstitutionCreateDialog } from '../../components/institution-create-dialog/institution-create-dialog';
 import { IncomingDocumentService } from '../../services/incomingdocument';
@@ -171,9 +171,11 @@ export default class SeriKayit implements OnInit, OnDestroy {
 
   readonly recipients = signal<SerialRecipient[]>([]);
   readonly recipientPicker = new FormControl<DepartmentModel | null>(null);
+  // Nereye'de seçilebilen birimler: daire başkanlığı ve üstü (altındaki şube / birimler listelenmez)
+  private readonly recipientDepartmentList = computed(() => recipientDepartments(this.departments()));
   readonly recipientOptions = computed(() => {
     const taken = new Set(this.recipients().map(r => idKey(r.departmentId)));
-    return this.departments().filter(d => !taken.has(idKey(d.id)));
+    return this.recipientDepartmentList().filter(d => !taken.has(idKey(d.id)));
   });
 
   // ---- Sıra durumu ----

@@ -161,8 +161,9 @@ function writeStored(key: string, value: string): void {
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
-    '(window:scroll)': 'hideDegreeTip()',
-    '(document:keydown.escape)': 'hideDegreeTip()'
+    '(window:scroll)': 'hideDegreeTip(); hideRowTip()',
+    '(document:keydown.escape)': 'onEscape()',
+    '(document:keydown)': 'onPageKey($event)'
   }
 })
 export default class Scanlist {
@@ -452,7 +453,7 @@ export default class Scanlist {
       const v = sessionStorage.getItem(QUEUE_STORAGE_KEY);
       if (v && QUEUES.some(q => q.key === v)) return v as QueueView;
     } catch { /* depolama kapalı olabilir */ }
-    return 'waiting';
+    return 'mine';
   }
 
   // Süzgeç değişince ilk sayfaya dönülür
@@ -480,7 +481,7 @@ export default class Scanlist {
   readonly emptyText = computed(() => {
     if (this.hasActiveFilters()) return { title: 'Kriterlere uyan evrak yok', desc: 'Arama metnini ya da kriterleri değiştirip yeniden deneyin.' };
     switch (this.activeQueue()) {
-      case 'waiting': return { title: 'Kayıt bekleyen evrak yok', desc: 'Yeni taranan ya da ön kaydı yapılan evraklar burada görünür.' };
+      case 'waiting': return { title: 'Kayıt bekleyen evrak yok', desc: 'Kimsenin işleme almadığı evraklar burada görünür.' };
       case 'mine': return { title: 'Üzerinizde bekleyen evrak yok', desc: 'İşleme aldığınız ve henüz yayınlanmamış evraklar burada görünür.' };
       case 'others': return { title: 'Başka personelde evrak yok', desc: 'Diğer personelin işleme aldığı evraklar burada görünür.' };
       case 'published': return { title: 'Yayınlanan evrak yok', desc: 'Yayına gönderilen evraklar burada görünür.' };
@@ -627,7 +628,8 @@ export default class Scanlist {
       switchMap(f => this.incomingDocumentService.getAllIncomingDocuments(f?.departmentId, f?.includeSubDepartments ?? false))
     ).subscribe({
       next: (docs) => {
-        const rows = (docs ?? []).filter(d => !d.isDeleted);
+        // Ön kayıtlar Ön Kayıtlar ekranında izlenir; bu ekranda yalnızca kayda geçmiş evraklar listelenir
+        const rows = (docs ?? []).filter(d => !d.isDeleted && d.status !== STATUS_PRE_RECORD);
         if (fromTimer && (this.listHovered || this.listFocused) && this.scanListData().length) {
           this.pendingData.set(rows);
         } else {
@@ -865,7 +867,7 @@ export default class Scanlist {
     if (event.target === this.pdfDialog()?.nativeElement) this.closePdf();
   }
 
-  /** Pencereden satırın ana eylemine (İşleme Al, Devam Et, Detay...) geçiş */
+  /** Pencereden satırın ana eylemine (İşleme Al, Evrak Kayıt...) geçiş */
   runPrimaryFromPdf(): void {
     const item = this.pdfPreview()?.item;
     this.closePdf();
@@ -1134,20 +1136,20 @@ export default class Scanlist {
 
   // Satırın ana eylemi:
   //  - akış durumu uygun (Ön Kayıt / Kayıt Tamamlandı / Eşleştirme) ise dosya olsun olmasın:
-  //      bende -> Devam Et, başkasında -> Personel Ata (atama popup'ı), kimsede değil -> İşleme Al
+  //      bende -> Evrak Kayıt (devam), başkasında -> Personel Ata (atama popup'ı), kimsede değil -> İşleme Al
   //    Belge yüklemek zorunlu değildir; dosyasız evrak Evrak Kayıt'ta "Belge henüz yüklenmedi"
   //    durumuyla açılır ve dosya orada sonradan yüklenebilir.
   //  - durum uygun değilse ya da evrak yayına gönderildiyse (Yayınlanan kuyruğu):
-  //      dosyası varsa Belge Detayı, yoksa evrak bilgileri
+  //      dosyası varsa Evrak Kayıt (belge detayı), yoksa evrak bilgileri
   primaryAction(item: ScanListRow): { kind: 'take' | 'continue' | 'reassign' | 'detail' | 'info'; label: string; icon: string; title: string } {
     const fileNote = item.documentName ? '' : ' · Belge dosyası henüz yüklenmedi';
     if (!PROCESSABLE_STATUSES.has(item.status) || isSentToPublish(item)) {
       if (!item.documentName) {
         return { kind: 'info', label: 'Bilgiler', icon: 'info', title: `Evrak ${DOCUMENT_STATUS_LABELS[item.status] ?? 'bu'} durumunda · Evrak bilgilerini göster` };
       }
-      return { kind: 'detail', label: 'Detay', icon: 'open_in_new', title: 'Belge Detayına Git' };
+      return { kind: 'detail', label: 'Evrak Kayıt', icon: 'open_in_new', title: 'Belge Detayına Git' };
     }
-    if (this.isMine(item)) return { kind: 'continue', label: 'Devam Et', icon: 'motion_play', title: 'İşleme Devam Et' + fileNote };
+    if (this.isMine(item)) return { kind: 'continue', label: 'Evrak Kayıt', icon: 'motion_play', title: 'İşleme Devam Et' + fileNote };
     if (item.currentAssignmentUserId) {
       return { kind: 'reassign', label: 'Personel Ata', icon: 'key', title: 'Evrak başka personele atanmış · Atamayı değiştir' };
     }
@@ -1216,11 +1218,57 @@ export default class Scanlist {
     if (this.degreeTip()) this.degreeTip.set(null);
   }
 
+  // ---- Satır bilgi kutusu ----
+  // İmleç satırda kısa bir süre durunca yanında "Evrak detayını görmek için tıklayınız" kutusu çıkar ve imleci
+  // izler. Liste taranırken yanıp sönmesin diye gecikmeyle açılır. İmleç düğmelerde ya da ivedilik / gizlilik
+  // rozetlerindeyken (kendi işlevleri / bilgi kartları var) çıkmaz. OCR Hataları penceresindeki satırlarda da
+  // çıkmaz: kutu sayfada, pencere üst katmanda olduğundan arkada kalırdı.
+  readonly rowTip = signal<{ x: number; y: number } | null>(null);
+  private rowTipTimer?: ReturnType<typeof setTimeout>;
+  private rowTipPos = { x: 0, y: 0 };
+  private readonly rowTipDelayMs = 350;
+  readonly #rowTipCleanup = inject(DestroyRef).onDestroy(() => clearTimeout(this.rowTipTimer));
+
+  onRowPointer(event: MouseEvent): void {
+    const target = event.target as HTMLElement | null;
+    if (target?.closest('.sq-actions, .sq-degree, dialog')) {
+      this.hideRowTip();
+      return;
+    }
+    this.rowTipPos = this.rowTipPlacement(event.clientX, event.clientY);
+    if (this.rowTip()) {
+      this.rowTip.set(this.rowTipPos);
+    } else if (this.rowTipTimer == null) {
+      this.rowTipTimer = setTimeout(() => {
+        this.rowTipTimer = undefined;
+        this.rowTip.set(this.rowTipPos);
+      }, this.rowTipDelayMs);
+    }
+  }
+
+  hideRowTip(): void {
+    clearTimeout(this.rowTipTimer);
+    this.rowTipTimer = undefined;
+    if (this.rowTip()) this.rowTip.set(null);
+  }
+
+  // İmlecin sağ altında; pencere kenarına yakınsa sola / yukarı geçer (kutu yaklaşık 240 × 30 px)
+  private rowTipPlacement(x: number, y: number): { x: number; y: number } {
+    const w = 240, h = 30, gap = 14;
+    return {
+      x: x + gap + w > window.innerWidth ? x - gap - w : x + gap,
+      y: y + gap + 4 + h > window.innerHeight ? y - gap - h : y + gap + 4
+    };
+  }
+
   // ---- Satır klavye kısayolları ----
   // ↑ ↓ satırlar arasında gezinir, Enter evrak bilgileri, Boşluk önizleme, İ satırın ana eylemi
-  // (İşleme Al, Devam Et, Detay...). Yalnızca odak satırın kendisindeyken çalışır.
+  // (İşleme Al, Evrak Kayıt...). Yalnızca odak satırın kendisindeyken çalışır.
   onRowKey(event: KeyboardEvent, item: ScanListRow): void {
     if (event.target !== event.currentTarget || event.altKey || event.ctrlKey || event.metaKey) return;
+    // Evrak Bilgileri penceresi (dialog değil, katman) açıkken odak arkadaki satırda kalır; tuşlar arkadaki
+    // satıra işlemesin (Boşluk önizleme açmasın, İ sayfadan çıkarmasın)
+    if (this.infoVisible()) return;
     const row = event.currentTarget as HTMLElement;
     const key = event.key;
     if (key === 'Enter') {
@@ -1230,13 +1278,34 @@ export default class Scanlist {
     } else if (key === 'ArrowDown' || key === 'ArrowUp') {
       const rows = Array.from(row.parentElement?.querySelectorAll<HTMLElement>(':scope > .sq-row.is-clickable') ?? []);
       rows[rows.indexOf(row) + (key === 'ArrowDown' ? 1 : -1)]?.focus();
-    } else if (key.toLocaleLowerCase('tr') === 'i') {
+    } else if (key === 'i' || key === 'İ' || key === 'I') {
+      // 'I'.toLocaleLowerCase('tr') 'ı' olur; Caps Lock ya da İngilizce klavyede de çalışsın diye açıkça
       if (this.primaryAction(item).kind === 'info') return;
       this.runPrimary(item);
     } else {
       return;
     }
     event.preventDefault();
+  }
+
+  // Odak hiçbir yerde değilken (sayfa yeni açıldı, pencere kapandı) ↓ / ↑ ilk satıra odaklanır; kısayollar
+  // bunun için önce satıra Tab ile gelmeyi gerektirmez. Yazı alanlarında ve açık pencerelerde çalışmaz.
+  onPageKey(event: KeyboardEvent): void {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return;
+    if (event.altKey || event.ctrlKey || event.metaKey || this.infoVisible()) return;
+    if (event.target !== document.body) return;
+    const first = document.querySelector<HTMLElement>('.sq-page .sq-list > .sq-row.is-clickable');
+    if (!first) return;
+    event.preventDefault();
+    first.focus();
+  }
+
+  // Esc açık Evrak Bilgileri penceresini kapatır (önizleme ve onay pencereleri dialog, Esc'i kendileri işler)
+  onEscape(): void {
+    this.hideDegreeTip();
+    this.hideRowTip();
+    // Bilgiler üzerinde açılmış bir dialog (önizleme, onay) varsa Esc yalnızca onu kapatır
+    if (this.infoVisible() && !document.querySelector('dialog[open]')) this.closeInfo();
   }
 
   // Popup içeriği: başlıkta evrak no + konu ve durum çipleri, altında sınıflandırma
@@ -1327,6 +1396,8 @@ export default class Scanlist {
 
   openInfo(item: ScanListRow): void {
     if (!item.id) return;
+    const active = document.activeElement;
+    this.infoReturnRow = active instanceof HTMLElement && active.classList.contains('sq-row') ? active : null;
     this.infoDoc.set(item);
     this.infoTab.set('info');
     this.infoVisible.set(true);
@@ -1353,8 +1424,22 @@ export default class Scanlist {
     });
   }
 
+  // Pencere içindeki bir düğmeye tıklanınca odak pencereye geçer, pencere kapanınca boşa düşer; odak açılan
+  // satıra döner ki ↑ ↓ kaldığı yerden devam etsin
+  private infoReturnRow: HTMLElement | null = null;
+
   closeInfo(): void {
     this.infoVisible.set(false);
+    const row = this.infoReturnRow;
+    this.infoReturnRow = null;
+    if (!row) return;
+    // Pencere bir sonraki çizimde DOM'dan kalkar; odağın nereye düştüğüne ondan sonra bakılır
+    setTimeout(() => {
+      const active = document.activeElement;
+      if (row.isConnected && (!active || active === document.body || !active.isConnected)) {
+        row.focus({ preventScroll: true });
+      }
+    });
   }
 
   // Nereden / Nereye adları için birim ve dış kurum listeleri popup ilk açıldığında bir kez çekilir
@@ -1458,12 +1543,12 @@ export default class Scanlist {
         this.rowConfirm.set(null);
         const dialog = this.rowConfirmDialog()?.nativeElement;
         if (dialog?.open) dialog.close();
+        // Silinen de ön kayda dönen de bu listeden çıkar; liste yenilenene kadar satır hemen kalkar
+        this.scanListData.update(list => list.filter(d => d.id !== id));
         if (isDelete) {
-          // Liste yenilenene kadar satır hemen kalkar
-          this.scanListData.update(list => list.filter(d => d.id !== id));
           this.#toast.showToast('Silindi', res?.message || 'Evrak silindi.', 'success');
         } else {
-          this.#toast.showToast('Ön kayda döndürüldü', res?.message || 'Evrak ön kayda döndürüldü.', 'success');
+          this.#toast.showToast('Ön kayda döndürüldü', res?.message || 'Evrak ön kayda döndürüldü, Ön Kayıtlar ekranında.', 'success');
         }
         this.loadDocuments(true);
       },

@@ -128,12 +128,26 @@
                     <!-- Açık görünüm -->
                     <div class="zm-scan-wrap" [hidden]="scanCollapsed">
                         <span class="material-symbols-outlined zm-scan-icon">qr_code_2</span>
+                        <!-- Yıl (QR Okut'taki gibi): elle girişte numaranın başına eklenir; alanda '/' içeren tam numara
+                             varken gizlenir. QR okutulunca okutulan değer (tam numara) olduğu gibi aranır. -->
+                        @if (!qrHasYear()) {
+                            <label class="zm-year" title="Numaranın yılı; yalnızca / sonrasını yazın">
+                                <select aria-label="Numaranın yılı" (change)="setNumberYear($any($event.target).value)">
+                                    @for (y of yearOptions; track y) {
+                                        <option [value]="y" [selected]="y === numberYear()">{{ y }}</option>
+                                    }
+                                </select>
+                                <span class="zm-year-slash" aria-hidden="true">/</span>
+                            </label>
+                        }
                         <input
                             #qrInput
                             type="text"
                             class="zm-scan-input"
-                            placeholder="Belge üzerindeki QR kodu okutun veya evrak numarasını yazıp Enter'a basın"
+                            [class.has-year]="!qrHasYear()"
+                            placeholder="QR kodu okutun ya da / sonrasını yazıp Enter'a basın"
                             (keydown)="onQrKeydown($event)"
+                            (input)="onQrInput($event)"
                             (focus)="qrActive = true"
                             (blur)="qrActive = false"
                             autocomplete="off">
@@ -170,7 +184,7 @@
                         </div>
                         <button type="button" class="btn btn-primary iz-handover-btn" (click)="openInPerson(null, null)">
                             <span class="material-symbols-outlined">how_to_reg</span>
-                            Teslim Ver
+                            Teslim Et
                         </button>
                     </div>
                 }
