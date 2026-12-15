@@ -125,9 +125,6 @@ const DEFAULT_PAGE_SIZE = 20;
 const PAGE_SIZE_STORAGE_KEY = 'documentlist.pageSize';
 // Sayfalamada aynı anda gösterilen sayfa numarası düğmesi
 const PAGE_WINDOW = 5;
-// Yayınlanıp bu kadar gün içinde birime teslim edilmeyen evrak 'Teslim gecikti' görünür
-const DELIVERY_LATE_DAYS = 2;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 type DocumentRow = IncomingDocumentModel & { currentAssignmentUser?: string | null };
 
@@ -611,25 +608,15 @@ export default class Documentlist {
   // Durum sütunu: evrakın gerçek aşaması. Önceden teslim edilmeyen her evrak "Aktarımda" görünüyordu;
   // yayına hiç gönderilmemiş evrak da öyle yazıyordu. Sıra: teslim > yayın durumu > kayıt aşaması.
   // hint, etiketin üzerine gelince görünen açıklamadır.
-  deliveryView(d: IncomingDocumentModel): { label: string; tone: 'ok' | 'info' | 'late' | 'wait' | 'fail' | 'neutral'; hint: string } {
-    if (this.isDelivered(d)) return { label: 'Teslim edildi', tone: 'ok', hint: 'Evrak birime teslim edildi' };
-    if (isPublished(d)) {
-      const days = this.#daysSinceRelease(d);
-      return days != null && days >= DELIVERY_LATE_DAYS
-        ? { label: 'Teslim gecikti', tone: 'late', hint: `Yayınlanalı ${days} gün oldu; birime henüz teslim edilmedi` }
-        : { label: 'Yayınlandı', tone: 'info', hint: "Atlas'a aktarıldı; birime teslim bekleniyor" };
-    }
+  deliveryView(d: IncomingDocumentModel): { label: string; tone: 'ok' | 'info' | 'wait' | 'fail' | 'neutral'; hint: string } {
+    if (this.isDelivered(d)) return { label: 'Teslim edildi', tone: 'ok', hint: 'Evrak yayınlandı ve birime teslim edildi' };
+    // Yayınlanmış evrak, teslimi ne kadar beklerse beklesin "Yayınlandı" görünür (önemli olan yayın durumu)
+    if (isPublished(d)) return { label: 'Yayınlandı', tone: 'info', hint: "Atlas'a aktarıldı; birime teslim bekleniyor" };
     if (isPublishFailed(d)) return { label: 'Aktarılmadı', tone: 'fail', hint: 'Atlas aktarımı hata aldı; tıklayınca Dijitalleştirme Takip\'te hata detayı ve Yeniden Dene' };
     if (isPublishing(d)) return { label: 'Aktarımda', tone: 'wait', hint: "Yayına gönderildi; Atlas'a aktarılmayı bekliyor" };
     return d.status === STATUS_PRE_RECORD
       ? { label: 'Ön Kayıt', tone: 'neutral', hint: 'Ön kaydı yapıldı, evrak kaydı bekliyor' }
       : { label: 'Yayınlanmadı', tone: 'neutral', hint: 'Kaydı yapıldı, henüz yayına gönderilmedi' };
-  }
-
-  /** Yayın (Atlas'a aktarım) tarihinden bu yana geçen tam gün; tarih yoksa null */
-  #daysSinceRelease(d: IncomingDocumentModel): number | null {
-    const t = d.releaseDate ? new Date(d.releaseDate).getTime() : NaN;
-    return Number.isFinite(t) ? Math.floor((Date.now() - t) / DAY_MS) : null;
   }
 
   // Durum sütununun sırası: iş akışındaki yerine göre (ön kayıt → yayınlanmadı → aktarımda →

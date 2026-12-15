@@ -1355,18 +1355,7 @@ dialog.dl-pdf-dialog::backdrop {
 
 [data-theme="dark"] .in-page .dl-delivery.is-link { color: #fca5a5; background: rgba(239, 68, 68, 0.12); }
 
-/* Teslim gecikti: yayınlanmış ama birime teslim edilmemiş (DELIVERY_LATE_DAYS) */
-.in-page .dl-delivery[data-tone="late"] { color: #9a3412; background: #fff7ed; }
-
-.in-page .dl-delivery[data-tone="late"] .dl-delivery-mark {
-    background: #ea580c;
-    box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.16);
-}
-
-[data-theme="dark"] .in-page .dl-delivery[data-tone="late"] { color: #fdba74; background: rgba(234, 88, 12, 0.12); }
-[data-theme="dark"] .in-page .dl-delivery[data-tone="late"] .dl-delivery-mark { background: #fb923c; }
-
-/* Durum sütunu "Teslim gecikti" etiketine yer açsın */
+/* Durum sütunu en uzun etikete ("Yayınlanmadı", "Teslim edildi") yer açsın */
 .in-page .dl-col-delivery { width: 128px; }
 
 /* Önizle düğmesi: dosyası olmayan evrakta pasif, yerini korur */
