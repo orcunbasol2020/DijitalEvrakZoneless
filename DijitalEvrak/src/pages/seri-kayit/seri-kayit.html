@@ -77,6 +77,12 @@
 
     @if (phase() === 'working') {
       <div class="sk-bar-actions">
+        <!-- Tek tıkla tekli etiket (TSC 50 × 30 mm), Evrak Kayıt'taki gibi; biçim Etiket Oluştur'daki son seçim.
+             Formdaki Evrak No'yu basar; numara yokken pasif -->
+        <button type="button" class="sk-print" (click)="printLabel()" [disabled]="!documentNumberValue()?.trim()"
+          title="Evrak numarasının etiketini TSC etiket yazıcısına bas" aria-label="Etiket bas">
+          <span class="material-symbols-outlined">print</span>Etiket
+        </button>
         <!-- Taramanın kaynağı: Nota ya da Kurum Evrakı (yalnızca havuzdan gelen taramada bilinir); sayacın solunda -->
         @if (sourceBadge(); as b) {
           <span class="sk-source-badge" [attr.data-source]="b.key" [title]="b.hint">

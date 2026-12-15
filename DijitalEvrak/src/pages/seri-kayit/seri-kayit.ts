@@ -30,6 +30,7 @@ import { UrgencyDegreeEnum, UrgencyDegreeLabels } from '../../models/urgencydegr
 import { DocumentTypeEnum, extraIncomingDocumentType, incomingDocumentTypeOptions } from '../../models/documenttype.model';
 import { idKey } from '../../models/ids';
 import { normalizeDocumentNo } from '../../utils/document-number';
+import { printSingleLabels, readLabelFormat } from '../../utils/label-print';
 
 /** Evrak numarası biçimi (Atlas): 2026/45678923 */
 const DOCUMENT_NO_PATTERN = /^\d{4}\/\d+$/;
@@ -306,6 +307,23 @@ export default class SeriKayit implements OnInit, OnDestroy {
     initialValue: this.form.controls.securityDegree.value
   });
   readonly stamp = computed(() => STAMP_LABELS[this.selectedSecurity() ?? 0] ?? null);
+
+  // ---- Etiket bas (Evrak Kayıt'taki gibi) ----
+  // Evrak numarasının tekli etiketi (TSC 50 × 30 mm); Etiket Oluştur'daki tekli baskıyla aynı kod ve biçim (QR / barkod)
+  readonly documentNumberValue = toSignal(this.form.controls.documentNumber.valueChanges, {
+    initialValue: this.form.controls.documentNumber.value
+  });
+
+  printLabel(): void {
+    const no = (this.documentNumberValue() ?? '').trim();
+    if (!no) return;
+    try {
+      printSingleLabels([no], readLabelFormat());
+    } catch (err) {
+      // Barkod (Code 128) yalnızca İngilizce harf, rakam ve işaretleri basabilir
+      this.toast.showToast('Etiket basılamadı', err instanceof Error ? err.message : 'Etiket oluşturulamadı.', 'error');
+    }
+  }
 
   // ---- Sabitlenen alanlar ----
   readonly pins = signal<Set<PinKey>>(this.readPins());
