@@ -217,6 +217,16 @@ export default class SeriKayit implements OnInit, OnDestroy {
   private nextAt = 0;
 
   readonly item = computed(() => this.current()?.item ?? null);
+
+  // Formun üstündeki kaynak rozeti: havuzdaki taramanın kaynağı (nota / evrak). Numarayla açılan evrakta
+  // tarama olmadığından kaynak bilinmez, rozet çıkmaz.
+  readonly sourceBadge = computed(() => {
+    const it = this.item();
+    if (!it || it.kind !== 'scan') return null;
+    return it.source === 'nota'
+      ? { key: 'nota', label: 'Nota', icon: 'mail', hint: 'Nota kaynağından taranan belge' }
+      : { key: 'evrak', label: 'Kurum Evrakı', icon: 'domain', hint: 'Kurum evrakı kaynağından taranan belge' };
+  });
   readonly pdfUrl = computed<SafeResourceUrl | null>(() => {
     const url = this.current()?.blobUrl;
     return url ? this.sanitizer.bypassSecurityTrustResourceUrl(url + '#view=FitH') : null;
