@@ -252,7 +252,7 @@
                 <div class="zm-field">
                   <label for="sk-security" class="zm-field-label sk-label">
                     Gizlilik Derecesi
-                    <button type="button" class="sk-pin" [class.is-on]="isPinned('securityDegree')" (click)="togglePin('securityDegree')"
+                    <button type="button" class="sk-pin" tabindex="-1" [class.is-on]="isPinned('securityDegree')" (click)="togglePin('securityDegree')"
                       title="Sabitle: sonraki belgede de dolu gelsin">
                       <span class="material-symbols-outlined">keep</span>
                     </button>
@@ -280,7 +280,7 @@
                 <div class="zm-field">
                   <label for="sk-type" class="zm-field-label sk-label">
                     Evrak Türü
-                    <button type="button" class="sk-pin" [class.is-on]="isPinned('documentTypeId')" (click)="togglePin('documentTypeId')"
+                    <button type="button" class="sk-pin" tabindex="-1" [class.is-on]="isPinned('documentTypeId')" (click)="togglePin('documentTypeId')"
                       title="Sabitle: sonraki belgede de dolu gelsin">
                       <span class="material-symbols-outlined">keep</span>
                     </button>
@@ -302,7 +302,7 @@
                 <div class="zm-field">
                   <label for="sk-urgency" class="zm-field-label sk-label">
                     İvedilik Derecesi
-                    <button type="button" class="sk-pin" [class.is-on]="isPinned('urgencyDegree')" (click)="togglePin('urgencyDegree')"
+                    <button type="button" class="sk-pin" tabindex="-1" [class.is-on]="isPinned('urgencyDegree')" (click)="togglePin('urgencyDegree')"
                       title="Sabitle: sonraki belgede de dolu gelsin">
                       <span class="material-symbols-outlined">keep</span>
                     </button>
@@ -331,7 +331,7 @@
               <div class="zm-field" id="sk-institution">
                 <label class="zm-field-label sk-label">
                   Nereden
-                  <button type="button" class="sk-pin" [class.is-on]="isPinned('institution')" (click)="togglePin('institution')"
+                  <button type="button" class="sk-pin" tabindex="-1" [class.is-on]="isPinned('institution')" (click)="togglePin('institution')"
                     [title]="isPinned('institution') ? 'Sabitlendi: sonraki belgede de dolu gelir' : 'Sabitle: sonraki belgede de dolu gelsin'">
                     <span class="material-symbols-outlined">keep</span>
                   </button>
@@ -351,7 +351,7 @@
                 <label class="zm-field-label sk-label">
                   Nereye
                   @if (recipients().length) { <span class="sk-count">{{ recipients().length }}</span> }
-                  <button type="button" class="sk-pin" [class.is-on]="isPinned('recipients')" (click)="togglePin('recipients')"
+                  <button type="button" class="sk-pin" tabindex="-1" [class.is-on]="isPinned('recipients')" (click)="togglePin('recipients')"
                     title="Sabitle: sonraki belgede de dolu gelsin">
                     <span class="material-symbols-outlined">keep</span>
                   </button>
