@@ -218,6 +218,7 @@
           <span class="sq-colhead-center" title="İvedilik">İVD.</span>
           <span class="sq-colhead-center" title="Gizlilik">Giz.</span>
           <span class="sq-date">Belge Tarihi</span>
+          <span class="sq-date sq-created">Kayıt Tarihi</span>
           <span class="sq-publish">Yayın</span>
           <span class="sq-colhead-actions">İşlemler</span>
         </div>
@@ -269,9 +270,9 @@
         <label class="sq-sort">
           <span>Sırala</span>
           <select [ngModel]="sortBy()" (ngModelChange)="setFilter(sortBy, $event)" aria-label="Sıralama">
+            <option ngValue="newest">Kayıt tarihi (yeni → eski)</option>
+            <option ngValue="oldest">Kayıt tarihi (eski → yeni)</option>
             <option ngValue="priority">Önceliğe göre</option>
-            <option ngValue="newest">En yeni</option>
-            <option ngValue="oldest">En eski</option>
             <option ngValue="number">Evrak numarası</option>
           </select>
         </label>
@@ -352,6 +353,11 @@
     <div class="sq-date" [class.is-empty]="!item.documentDate"
       [title]="item.documentDate ? 'Belge tarihi' : 'Belge tarihi girilmemiş'">
       {{ item.documentDate ? (item.documentDate | date:'dd.MM.yyyy') : '–' }}
+    </div>
+
+    <!-- Kayıt tarihi (evrak kaydının oluşturulduğu an); liste varsayılan olarak buna göre yeniden eskiye sıralı -->
+    <div class="sq-date sq-created" [class.is-empty]="!item.createdDate" title="Kayıt tarihi">
+      {{ item.createdDate ? (item.createdDate | date:'dd.MM.yyyy HH:mm') : '–' }}
     </div>
 
     <!-- Yayın etiketi: düğmelerin solunda, sabit genişlikli yuvada -->

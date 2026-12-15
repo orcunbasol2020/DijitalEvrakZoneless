@@ -215,7 +215,8 @@ export default class Scanlist {
   // Yalnızca bugün kaydedilen evraklar (kayıt tarihi); Gelen Evrak Paneli'nin "Bugün Gelen" kartı açar
   readonly todayOnly = signal(false);
   readonly publishFilter = signal<PublishView>('all');
-  readonly sortBy = signal<SortView>('priority');
+  // Varsayılan: kayıt tarihine göre, son kaydedilen üstte
+  readonly sortBy = signal<SortView>('newest');
   readonly page = signal(1);
   readonly pageSizes = PAGE_SIZES;
   readonly pageSize = signal<number>(this.readStoredPageSize());
