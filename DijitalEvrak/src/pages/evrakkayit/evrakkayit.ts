@@ -1378,7 +1378,7 @@ export default class Evrakkayit implements OnInit {
   }
 
   // "Diğer Bilgiler" formunu belgeden doldurur; backend'de boş olan alanlar varsayılanla gelir.
-  // Belgesiz kayıt varsayılanları: yalnızca boş ve düzenlenebilir alana yazılır (yayınlanmış evrakta alanlar
+  // Belgesiz kayıt varsayılanları (Evrak Türü Yazı, Belge Tarihi bugün, Konu Fiziki Evrak): yalnızca boş ve düzenlenebilir alana yazılır (yayınlanmış evrakta alanlar
   // kilitli olduğundan dokunulmaz; daha önce girilmiş tür / tarih korunur)
   private applyNoFileDefaults() {
     const type = this.form.get('documentTypeId');
@@ -1390,6 +1390,9 @@ export default class Evrakkayit implements OnInit {
       const pad = (n: number) => String(n).padStart(2, '0');
       date.setValue(`${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`);
     }
+
+    const subject = this.form.get('subject');
+    if (subject?.enabled && !subject.value?.trim()) subject.setValue('Fiziki Evrak');
   }
 
   private patchDetail(doc: IncomingDocumentModel) {
