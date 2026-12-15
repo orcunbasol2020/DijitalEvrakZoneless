@@ -419,6 +419,8 @@ export default class Documentlist {
   showFailedOnly(): void {
     this.releaseView.set('unpublished');
     this.publishFilter.set('failed');
+    // Hatalı aktarımlar her tarihten listelenir (Bugün süzgeci kalkar)
+    if (this.todayOnly()) { this.dateFrom.set(''); this.dateTo.set(''); }
     this.page.set(1);
   }
 
@@ -496,6 +498,27 @@ export default class Documentlist {
     this.page.set(1);
   }
 
+  // Araç çubuğundaki "Bugün" düğmesi: kriter panelindeki tarih süzgecinin kayıt tarihi + Bugün aralığı.
+  // Açılışta seçili; kaldırılınca tarih süzgeci tamamen kalkar (tüm tarihler)
+  readonly todayOnly = computed(() => this.dateField() === 'created' && this.activeDatePreset() === 'today');
+
+  toggleToday(): void {
+    if (this.todayOnly()) {
+      this.dateFrom.set('');
+      this.dateTo.set('');
+    } else {
+      this.applyToday();
+    }
+    this.page.set(1);
+  }
+
+  private applyToday(): void {
+    const today = this.presetRange('today');
+    this.dateField.set('created');
+    this.dateFrom.set(today.from);
+    this.dateTo.set(today.to);
+  }
+
   // Paneldeki "Kriterleri temizle": yalnızca paneldeki alanlar; arama, yayın durumu, teslim
   // durumu ve Birimim (araç çubuğundakiler) korunur
   clearCriteria(): void {
@@ -532,6 +555,9 @@ export default class Documentlist {
   });
 
   readonly emptyText = computed(() => {
+    if (this.todayOnly() && this.selectFilterCount() === 1 && !this.search().trim()) {
+      return { title: 'Bugün kaydedilen evrak yok', desc: 'Önceki günlerin evrakları için "Bugün" süzgecini kaldırın.' };
+    }
     if (this.hasActiveFilters()) return { title: 'Kriterlere uyan evrak yok', desc: 'Arama metnini ya da kriterleri değiştirip yeniden deneyin.' };
     return { title: 'Gelen evrak yok', desc: 'Kaydedilen gelen evraklar burada görünür.' };
   });
@@ -750,12 +776,10 @@ export default class Documentlist {
   }
 
   constructor() {
+    // Sayfa her açılışta Bugün (kayıt tarihi) süzgeciyle gelir
+    this.applyToday();
     // Yönetici Paneli'nin "Bugün Gelen" kartından gelindiğinde: bugün kaydedilen tüm evraklar (durum fark etmeksizin)
     if (inject(ActivatedRoute).snapshot.queryParamMap.get('filtre') === 'bugun-gelen') {
-      const today = this.presetRange('today');
-      this.dateField.set('created');
-      this.dateFrom.set(today.from);
-      this.dateTo.set(today.to);
       this.releaseView.set('all');
     }
     this.loadDocuments();

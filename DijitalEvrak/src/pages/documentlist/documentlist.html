@@ -69,6 +69,12 @@
             <span class="sq-filter-count">{{ selectFilterCount() }}</span>
           }
         </button>
+        <!-- Bugün: kayıt tarihi bugün olanlar (kriter panelindeki tarih süzgeciyle aynı); açılışta seçili -->
+        <button type="button" class="sq-toggle" [class.is-on]="todayOnly()" [attr.aria-pressed]="todayOnly()"
+          title="Yalnızca bugün kaydedilen evraklar" (click)="toggleToday()">
+          <span class="material-symbols-outlined">today</span>
+          Bugün
+        </button>
         <!-- "N hatalı" uyarısından gelinen durum süzgeci: görünür ve tek tıkla kaldırılır -->
         @if (publishFilter() === 'failed') {
           <button type="button" class="sq-toggle is-on dl-active-chip" title="Durum süzgecini kaldır" (click)="clearPublishFilter()">
