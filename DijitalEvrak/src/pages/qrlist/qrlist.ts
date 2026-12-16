@@ -4,6 +4,7 @@ import {
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute, Router } from '@angular/router';
 import { QRCodeComponent } from 'angularx-qrcode';
 import { FlexiToastService } from 'flexi-toast';
 import GenericModel from '../../../components/generic-model/generic-model';
@@ -25,10 +26,12 @@ import type { TDocumentDefinitions } from 'pdfmake/interfaces';
 pdfMake.vfs = pdfFonts.vfs;
 
 /**
- * Etiket kâğıdı: A4'te 4 × 16 = 64 ya da 4 × 10 = 40 etiket, ya da tekli etiket yazıcısı (TSC, rulo 50 × 30 mm;
+ * Etiket kâğıdı: A4'te 4 × 16 = 64 ya da 4 × 10 = 40 etiket, ya da tekli etiket yazıcısı (TSC, rulo 40 × 30 mm;
  * her etiket ayrı sayfa). Sayfa her açılışta TSC tekli ile başlar; seçim hatırlanmaz.
  */
 export type SheetKind = '64' | '40' | 'tsc';
+
+export type EtiketTab = 'yeni' | 'numara';
 const DEFAULT_SHEET: SheetKind = 'tsc';
 
 /**
@@ -211,6 +214,26 @@ export default class Qrlist implements OnInit {
   readonly #numbers = inject(AtlasDocumentNumberService);
   readonly #common = inject(Common);
   readonly #toast = inject(FlexiToastService);
+  readonly #route = inject(ActivatedRoute);
+  readonly #router = inject(Router);
+
+  /**
+   * Sekmeler: Yeni Numara Al (havuzdan numara ayırıp basar) ve Numara ile Bas (elindeki numaranın etiketini yeniden
+   * basar). Biçim ve kâğıt ikisinde ortak. ?tab=numara ile doğrudan ikinci sekme açılır.
+   */
+  readonly tab = signal<EtiketTab>(this.#route.snapshot.queryParamMap.get('tab') === 'numara' ? 'numara' : 'yeni');
+
+  setTab(tab: EtiketTab) {
+    if (tab === this.tab()) return;
+    this.tab.set(tab);
+    this.#router.navigate([], {
+      relativeTo: this.#route,
+      queryParams: { tab: tab === 'numara' ? 'numara' : null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true
+    });
+    if (tab === 'numara') setTimeout(() => document.getElementById('et-manual-no')?.focus());
+  }
 
   /** Etiket biçimi: QR ya da barkod; ekrandaki önizleme ve yazdırma buna göre */
   readonly format = signal<LabelFormat>(readLabelFormat());
@@ -226,9 +249,20 @@ export default class Qrlist implements OnInit {
 
   setSheet(kind: SheetKind) {
     if (kind === this.sheetKind()) return;
+    const fromSingle = this.single();
     this.sheetKind.set(kind);
-    // Tekli etikette sayfa birimi yok: miktar adetle girilir
-    if (SHEETS[kind].single) this.unit.set('adet');
+    // Tekli etikette sayfa birimi yok: miktar adetle girilir, 1 etiketle başlar (kullanıcı değiştirebilir)
+    if (SHEETS[kind].single) {
+      this.unit.set('adet');
+      this.amount.set(1);
+      return;
+    }
+    // Tekliden sayfalı kâğıda geçince 1 tam sayfa (64 / 40 etiket) önerilir; aksi hâlde "1 adet" kalırdı
+    else if (fromSingle) {
+      this.unit.set('sayfa');
+      this.amount.set(1);
+      return;
+    }
     // Adet birimindeki miktar yeni kâğıdın sınırına çekilir (64'lükte en fazla 320, 40'lıkta 200 etiket)
     this.amount.set(Math.min(Math.max(Number(this.amount()) || 1, this.minAmount), this.maxAmount()));
   }
@@ -247,6 +281,32 @@ export default class Qrlist implements OnInit {
   readonly labelSizeText = computed(() => {
     const f = (v: number) => (Math.round(v * 10) / 10).toString().replace('.', ',');
     return `${f(labelWidthMm(this.layout()))} × ${f(labelHeightMm(this.layout()))}`;
+  });
+
+  /**
+   * Numara ile Bas önizlemesi: etiket baskıdaki milimetre ölçüleriyle çizilir. Ölçüler etiket genişliğinin yüzdesi
+   * (CSS cqw) olarak verilir; böylece önizleme hangi büyüklükte gösterilirse gösterilsin oranlar baskıdaki gibidir.
+   */
+  readonly manualPreview = computed(() => {
+    const s = this.layout();
+    const w = labelWidthMm(s);
+    const h = labelHeightMm(s);
+    const pct = (valueMm: number) => valueMm / w * 100;
+    const pt = 25.4 / 72;
+    const f = (v: number) => (Math.round(v * 10) / 10).toString().replace('.', ',');
+    return {
+      w, h,
+      widthText: `${f(w)} mm`,
+      heightText: `${f(h)} mm`,
+      qr: pct(QR_BASE_MM * QR_SCALE * (s.single ? SINGLE_QR_GROW : 1)),
+      qrPad: pct(s.qrPadXMm),
+      gap: pct(s.qrTextGapMm),
+      caption: pct(s.qrCaptionPt * pt),
+      number: pct(s.qrNumberPt * pt),
+      barcodeWidth: pct(s.barcodeMaxWidthMm),
+      barcodeHeight: pct(s.barcodeHeightMm),
+      barcodeText: pct(s.barcodeTextPt * pt)
+    };
   });
 
   /**
@@ -363,7 +423,10 @@ export default class Qrlist implements OnInit {
   readonly cardHeight = signal<number | null>(null);
 
   constructor() {
-    afterNextRender(() => this.fitCard());
+    afterNextRender(() => {
+      this.fitCard();
+      if (this.tab() === 'numara') document.getElementById('et-manual-no')?.focus();
+    });
   }
 
   @HostListener('window:resize')
@@ -494,14 +557,17 @@ export default class Qrlist implements OnInit {
   // ---- Numara ile etiket bas ----
   // Elle girilen numaranın etiketi (ör. kaybolan / bozulan etiket): numara ayrılmaz, havuz değişmez, Numara Al
   // listesine ve Son Liste'ye karışmaz. Numara denetlenmez; yazılan ne ise o basılır.
-  /** Akordeon: sayfa açılışında kapalı; açılınca numara kutusuna odaklanılır */
-  readonly manualOpen = signal(false);
   readonly manualNo = signal('');
-
-  toggleManual() {
-    this.manualOpen.update(open => !open);
-    if (this.manualOpen()) setTimeout(() => document.getElementById('et-manual-no')?.focus());
-  }
+  /** Barkodda Code 128'in basamadığı karakter varsa önizlemede uyarı gösterilir */
+  readonly manualBarcodeInvalid = computed(() => {
+    if (this.format() !== 'barkod' || !this.manualNo()) return false;
+    try {
+      code128Bars(this.manualNo());
+      return false;
+    } catch {
+      return true;
+    }
+  });
   readonly manualCopies = signal(1);
   readonly manualMaxCopies = MAX_MANUAL_COPIES;
   /** A4 kâğıtta ilk basılacak etiket yeri (1'den, soldan sağa satır satır); yarım kullanılmış kâğıt için */
@@ -511,6 +577,20 @@ export default class Qrlist implements OnInit {
     const cols = this.layout().columns;
     return `${Math.floor(index / cols) + 1}. satır, ${index % cols + 1}. sütun`;
   });
+
+  /** Mini kâğıt haritası: her yer için boş / başlangıç / basılacak; tıklanan yer başlangıç olur */
+  readonly manualSlots = computed(() => {
+    const start = this.#manualStartIndex();
+    const end = start + Math.min(Math.max(Math.round(Number(this.manualCopies()) || 1), 1), MAX_MANUAL_COPIES);
+    return Array.from({ length: this.labelsPerPage() }, (_, i) => i < start ? 'skip' : i < end ? 'fill' : 'empty');
+  });
+  /** Basılacak etiketler kâğıdın sonunu aşarsa kalanlar yeni sayfaya geçer */
+  readonly manualOverflow = computed(() =>
+    Math.max(0, this.#manualStartIndex() + Math.round(Number(this.manualCopies()) || 1) - this.labelsPerPage()));
+
+  setManualStart(index: number) {
+    this.manualStart.set(index + 1);
+  }
 
   #manualStartIndex(): number {
     const n = Math.round(Number(this.manualStart()) || 1);

@@ -309,7 +309,7 @@ export default class SeriKayit implements OnInit, OnDestroy {
   readonly stamp = computed(() => STAMP_LABELS[this.selectedSecurity() ?? 0] ?? null);
 
   // ---- Etiket bas (Evrak Kayıt'taki gibi) ----
-  // Evrak numarasının tekli etiketi (TSC 50 × 30 mm); Etiket Oluştur'daki tekli baskıyla aynı kod ve biçim (QR / barkod)
+  // Evrak numarasının tekli etiketi (TSC 40 × 30 mm); Etiket Oluştur'daki tekli baskıyla aynı kod ve biçim (QR / barkod)
   readonly documentNumberValue = toSignal(this.form.controls.documentNumber.valueChanges, {
     initialValue: this.form.controls.documentNumber.value
   });

@@ -51,13 +51,13 @@ export interface SingleLabelLayout {
 }
 
 /**
- * TSC tekli etiket yazıcısı (rulo): 50 × 30 mm etiket. İçerik ölçüleri A4 40'lık etiketle (52,5 × 29,7) aynı;
- * barkod 0,33 mm çubukla ~44 mm tutar, iki yanda ~3 mm sessiz boşluk kalır.
+ * TSC tekli etiket yazıcısı (rulo): 40 × 30 mm etiket. Yazı ve QR ölçüleri A4 40'lık etiketle (52,5 × 29,7) aynı;
+ * barkod en fazla 34 mm (14 haneli numarada çubuk ≈ 0,25 mm), iki yanda ~3 mm sessiz boşluk kalır.
  */
 export const TSC_LABEL: SingleLabelLayout = {
-  widthMm: 50, heightMm: 30,
+  widthMm: 40, heightMm: 30,
   qrTextGapMm: 2.5, qrCaptionPt: 7.15, qrNumberPt: 10.45,
-  barcodeMaxWidthMm: 44, barcodeHeightMm: 12, barcodeTextPt: 9
+  barcodeMaxWidthMm: 34, barcodeHeightMm: 12, barcodeTextPt: 9
 };
 
 /**

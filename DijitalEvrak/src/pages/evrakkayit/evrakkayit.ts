@@ -115,7 +115,7 @@ export default class Evrakkayit implements OnInit {
   // Başlık kutusu ve alt özette gösterilen evrak sayısı (qrCode)
   readonly documentNo = signal<string>('');
 
-  // Evrak numarasının tekli etiketi (TSC 50 × 30 mm); Etiket Oluştur'daki tekli baskıyla aynı kod ve biçim (QR / barkod)
+  // Evrak numarasının tekli etiketi (TSC 40 × 30 mm); Etiket Oluştur'daki tekli baskıyla aynı kod ve biçim (QR / barkod)
   printLabel() {
     const no = this.documentNo().trim();
     if (!no) return;

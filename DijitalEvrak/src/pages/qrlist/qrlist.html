@@ -5,7 +5,8 @@
 
 <section class="et-card" #card [style.height.px]="cardHeight()">
 
-  <!-- Başlık: ne yapıldığı ve havuz durumu -->
+  <!-- Başlık: ne yapıldığı, havuz durumu ve sağda sekmeler (yeni numara alıp basmak / elindeki numaranın etiketini
+       yeniden basmak). Biçim ve kâğıt iki sekmede ortak -->
   <header class="et-head">
     <span class="et-head-icon material-symbols-outlined" aria-hidden="true">qr_code</span>
     <div class="et-head-text">
@@ -18,6 +19,19 @@
         Havuzda <strong>{{ s.available }}</strong> numara var
       </span>
     }
+    <nav class="et-tabs" role="tablist" aria-label="Etiket işlemi">
+      <button type="button" role="tab" class="et-tab" [class.is-active]="tab() === 'yeni'"
+              [attr.aria-selected]="tab() === 'yeni'" (click)="setTab('yeni')">
+        <span class="material-symbols-outlined" aria-hidden="true">confirmation_number</span>
+        Yeni Numara Al
+      </button>
+      <button type="button" role="tab" class="et-tab" [class.is-active]="tab() === 'numara'"
+              [attr.aria-selected]="tab() === 'numara'" (click)="setTab('numara')"
+              title="Kaybolan ya da bozulan etiketi elinizdeki numarayla yeniden basın">
+        <span class="material-symbols-outlined" aria-hidden="true">edit_note</span>
+        Numara ile Bas
+      </button>
+    </nav>
   </header>
 
   <!-- Ayarlar ve işlemler: biçim → kâğıt → miktar → numara al → yazdır -->
@@ -40,7 +54,7 @@
       <span class="et-field-label" id="et-sheet-label">Kâğıt</span>
       <div class="et-segment" role="group" aria-labelledby="et-sheet-label">
         <button type="button" [class.is-active]="sheetKind() === 'tsc'" [attr.aria-pressed]="sheetKind() === 'tsc'"
-                (click)="setSheet('tsc')" title="TSC etiket yazıcısı: 50 × 30 mm tekli etiket, her etiket ayrı sayfa">Tekli</button>
+                (click)="setSheet('tsc')" title="TSC etiket yazıcısı: 40 × 30 mm tekli etiket, her etiket ayrı sayfa">Tekli</button>
         <button type="button" [class.is-active]="sheetKind() === '64'" [attr.aria-pressed]="sheetKind() === '64'"
                 (click)="setSheet('64')" title="A4'te 4 × 16 = 64 etiket">64'lük</button>
         <button type="button" [class.is-active]="sheetKind() === '40'" [attr.aria-pressed]="sheetKind() === '40'"
@@ -48,6 +62,7 @@
       </div>
     </div>
 
+    @if (tab() === 'yeni') {
     <div class="et-field">
       <span class="et-field-label" id="et-amount-label">Miktar</span>
       <div class="et-amount">
@@ -116,62 +131,11 @@
         Yazdır
       </button>
     </div>
-  </div>
-
-  <!-- Numara ile etiket bas: elle girilen numaranın etiketi (ör. kaybolan / bozulan etiket). Numara ayrılmaz, havuz
-       değişmez; numara denetlenmez. Biçim ve kâğıt yukarıdaki seçimden gelir. Sayfa açılışında kapalı (akordeon). -->
-  <div class="et-manual" [class.is-open]="manualOpen()">
-    <button type="button" class="et-manual-title" (click)="toggleManual()"
-            [attr.aria-expanded]="manualOpen()" aria-controls="et-manual-body">
-      <span class="material-symbols-outlined" aria-hidden="true">edit_note</span>
-      Numara ile Etiket Bas
-      <span class="material-symbols-outlined et-manual-chevron" aria-hidden="true">expand_more</span>
-    </button>
-
-    @if (manualOpen()) {
-    <div class="et-manual-body" id="et-manual-body">
-    <div class="et-manual-field">
-      <label class="et-manual-label" for="et-manual-no">Evrak no</label>
-      <input id="et-manual-no" type="text" class="et-manual-input" autocomplete="off"
-             [value]="manualNo()" (input)="onManualInput($any($event.target).value)" (keydown.enter)="printManual()">
-    </div>
-
-    <div class="et-manual-field">
-      <span class="et-manual-label" id="et-manual-copies">Adet</span>
-      <div class="et-manual-stepper" role="group" aria-labelledby="et-manual-copies">
-        <button type="button" (click)="stepManualCopies(-1)" [disabled]="manualCopies() <= 1" aria-label="Bir etiket azalt">
-          <span class="material-symbols-outlined" aria-hidden="true">remove</span>
-        </button>
-        <span class="et-manual-count">{{ manualCopies() }}</span>
-        <button type="button" (click)="stepManualCopies(1)" [disabled]="manualCopies() >= manualMaxCopies" aria-label="Bir etiket artır">
-          <span class="material-symbols-outlined" aria-hidden="true">add</span>
-        </button>
-      </div>
-    </div>
-
-    <!-- A4 kâğıtta ilk etiketin yeri; tekli etiket yazıcısında gerekmez -->
-    @if (!single()) {
-      <div class="et-manual-field">
-        <label class="et-manual-label" for="et-manual-start">Kâğıtta başlangıç</label>
-        <div class="et-manual-start">
-          <input id="et-manual-start" type="number" class="et-manual-input is-short" [min]="1" [max]="labelsPerPage()"
-                 [ngModel]="manualStart()" (ngModelChange)="manualStart.set($event)"
-                 [title]="'Kâğıttaki etiket yeri (1–' + labelsPerPage() + ', soldan sağa satır satır)'">
-          <span class="et-manual-hint">{{ manualStartText() }}</span>
-        </div>
-      </div>
-    }
-
-    <button type="button" class="et-btn et-btn-primary et-manual-print" (click)="printManual()" [disabled]="!manualNo()"
-            [title]="'Girilen numaranın etiketini ' + (format() === 'barkod' ? 'barkod' : 'QR kod') + ' olarak yazdırır'">
-      <span class="material-symbols-outlined" aria-hidden="true">print</span>
-      Etiketi Yazdır
-    </button>
-    </div>
     }
   </div>
 
   <div class="et-body">
+    @if (tab() === 'yeni') {
 
     @if (notice(); as n) {
       <div class="et-notice" [class.is-error]="n.error" [attr.role]="n.error ? 'alert' : 'status'">
@@ -200,18 +164,42 @@
               </div>
             }
           }
+          <!-- Nasıl çalışır: üç adım bilgi kutusu (üstte ikon + adım, altında başlık, altında açıklama); ilki o anki seçimi gösterir -->
           <ol class="et-steps">
-            <li>
-              <span class="et-step-no">1</span>
-              <span><strong>Biçim, kâğıt ve miktarı seçin</strong>QR kod ya da barkod; tekli etiket ya da 64'lük, 40'lık kâğıt; adet ya da tam sayfa</span>
+            <li class="et-info">
+              <div class="et-info-head">
+                <span class="et-info-icon" aria-hidden="true">
+                  <span class="material-symbols-outlined">tune</span>
+                </span>
+                <span class="et-info-eyebrow">Adım 1</span>
+              </div>
+              <strong class="et-info-title">Biçim, kâğıt ve miktarı seçin</strong>
+              <span class="et-info-text">QR kod ya da barkod; tekli etiket ya da 64'lük, 40'lık kâğıt; adet ya da tam sayfa.</span>
+              <span class="et-info-chips">
+                <span class="et-info-chip">{{ format() === 'qr' ? 'QR kod' : 'Barkod' }}</span>
+                <span class="et-info-chip">{{ layout().name }}</span>
+                <span class="et-info-chip">{{ requestedCount() || 0 }} etiket</span>
+              </span>
             </li>
-            <li>
-              <span class="et-step-no">2</span>
-              <span><strong>Numara Al'a basın</strong>Numaralar havuzdan ayrılır, başka kullanıcıya verilmez</span>
+            <li class="et-info">
+              <div class="et-info-head">
+                <span class="et-info-icon" aria-hidden="true">
+                  <span class="material-symbols-outlined">confirmation_number</span>
+                </span>
+                <span class="et-info-eyebrow">Adım 2</span>
+              </div>
+              <strong class="et-info-title">Numara Al'a basın</strong>
+              <span class="et-info-text">Numaralar havuzdan size ayrılır; başka kullanıcıya verilmez.</span>
             </li>
-            <li>
-              <span class="et-step-no">3</span>
-              <span><strong>Yazdırın</strong>Etiketler aşağıda kâğıttaki yerleriyle görünür</span>
+            <li class="et-info">
+              <div class="et-info-head">
+                <span class="et-info-icon" aria-hidden="true">
+                  <span class="material-symbols-outlined">print</span>
+                </span>
+                <span class="et-info-eyebrow">Adım 3</span>
+              </div>
+              <strong class="et-info-title">Yazdırın</strong>
+              <span class="et-info-text">Etiketler burada kâğıttaki yerleriyle görünür; {{ single() ? 'TSC yazıcıda her etiket ayrı basılır.' : 'A4 kâğıda %100 ölçekle basın.' }}</span>
             </li>
           </ol>
         </div>
@@ -271,6 +259,116 @@
         }
       }
     </div>
+    } @else {
+    <!-- Numara ile bas: elle girilen numaranın etiketi (ör. kaybolan / bozulan etiket). Numara ayrılmaz, havuz
+         değişmez, Numara Al listesine ve Son Liste'ye karışmaz; numara denetlenmez. Biçim ve kâğıt üstteki seçimden. -->
+    <div class="et-scroll">
+      <div class="et-manual">
+        <section class="et-manual-form">
+          <div class="et-manual-field">
+            <label class="et-manual-heading" for="et-manual-no">Belge Numarası Giriniz</label>
+            <input id="et-manual-no" type="text" class="et-manual-input is-main" autocomplete="off"
+                   [value]="manualNo()" (input)="onManualInput($any($event.target).value)" (keydown.enter)="printManual()">
+          </div>
+
+          <div class="et-manual-row">
+            <div class="et-manual-field">
+              <span class="et-manual-label" id="et-manual-copies">Adet</span>
+              <div class="et-manual-stepper" role="group" aria-labelledby="et-manual-copies">
+                <button type="button" (click)="stepManualCopies(-1)" [disabled]="manualCopies() <= 1" aria-label="Bir etiket azalt">
+                  <span class="material-symbols-outlined" aria-hidden="true">remove</span>
+                </button>
+                <span class="et-manual-count">{{ manualCopies() }}</span>
+                <button type="button" (click)="stepManualCopies(1)" [disabled]="manualCopies() >= manualMaxCopies" aria-label="Bir etiket artır">
+                  <span class="material-symbols-outlined" aria-hidden="true">add</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- A4 kâğıtta ilk etiketin yeri (yarım kullanılmış kâğıt); tekli etiket yazıcısında gerekmez -->
+            @if (!single()) {
+              <div class="et-manual-field">
+                <label class="et-manual-label" for="et-manual-start">Kâğıtta başlangıç</label>
+                <div class="et-manual-start">
+                  <input id="et-manual-start" type="number" class="et-manual-input is-short" [min]="1" [max]="labelsPerPage()"
+                         [ngModel]="manualStart()" (ngModelChange)="manualStart.set($event)"
+                         [title]="'Kâğıttaki etiket yeri (1–' + labelsPerPage() + ', soldan sağa satır satır)'">
+                  <span class="et-manual-hint">{{ manualStartText() }}</span>
+                </div>
+              </div>
+            }
+          </div>
+
+          <button type="button" class="et-btn et-btn-primary et-manual-print" (click)="printManual()" [disabled]="!manualNo()"
+                  [title]="'Girilen numaranın etiketini ' + (format() === 'barkod' ? 'barkod' : 'QR kod') + ' olarak yazdırır'">
+            <span class="material-symbols-outlined" aria-hidden="true">print</span>
+            {{ manualCopies() > 1 ? manualCopies() + ' Etiketi Yazdır' : 'Etiketi Yazdır' }}
+          </button>
+        </section>
+
+        <section class="et-manual-side">
+          <span class="et-manual-label">Önizleme</span>
+          <!-- Etiket baskıdaki ölçüleriyle: rulo / kâğıt zemininde yapışkan etiket, kenarlarında ölçü -->
+          @let p = manualPreview();
+          <div class="et-manual-preview">
+            <div class="et-real"
+                 [style.--et-w]="p.w" [style.--et-h]="p.h"
+                 [style.--et-r-qr]="p.qr" [style.--et-r-qr-pad]="p.qrPad" [style.--et-r-gap]="p.gap"
+                 [style.--et-r-caption]="p.caption" [style.--et-r-number]="p.number"
+                 [style.--et-r-bc-w]="p.barcodeWidth" [style.--et-r-bc-h]="p.barcodeHeight" [style.--et-r-bc-text]="p.barcodeText">
+              <span class="et-real-dim is-width">{{ p.widthText }}</span>
+              <div class="et-real-row">
+                <!-- Dış kutu ölçü kabı (container); içerik iç katmanda cqw ile etiket genişliğine göre ölçeklenir -->
+                <div class="et-real-label">
+                  <div class="et-real-face"
+                       [class.is-barcode]="format() === 'barkod'"
+                       [class.is-stacked]="single() && format() !== 'barkod'"
+                       [class.is-empty]="!manualNo()">
+                    @if (!manualNo()) {
+                      <span class="et-real-empty">Numara yazınca etiket burada görünür</span>
+                    } @else if (format() === 'barkod') {
+                      <div class="et-real-barcode">
+                        <app-barcode128 [value]="manualNo()" [height]="40" />
+                      </div>
+                      <span class="et-real-bc-no">{{ manualNo() }}</span>
+                    } @else {
+                      <qrcode class="et-real-qr" [qrdata]="manualNo()" [width]="256" [margin]="0" [errorCorrectionLevel]="'L'"></qrcode>
+                      <span class="et-real-text">
+                        <span class="et-real-caption">Belge Numarası</span>
+                        <span class="et-real-no">{{ manualNo() }}</span>
+                      </span>
+                    }
+                  </div>
+                </div>
+                <span class="et-real-dim is-height">{{ p.heightText }}</span>
+              </div>
+            </div>
+            @if (manualBarcodeInvalid()) {
+              <div class="et-manual-warn" role="alert">
+                <span class="material-symbols-outlined" aria-hidden="true">error</span>
+                Barkod bu numaradaki bazı karakterleri (ör. ş, ğ) basamaz; QR kod seçin ya da numarayı düzeltin.
+              </div>
+            }
+          </div>
+
+          <!-- A4 kâğıtta yer seçimi: kullanılmış yerler soluk, basılacaklar dolu; yere tıklayınca başlangıç olur -->
+          @if (!single()) {
+            <span class="et-manual-label">Kâğıtta yer <small>(başlangıcı seçmek için tıklayın)</small></span>
+            <div class="et-mini-sheet" [style.--et-cols]="layout().columns" role="group" aria-label="Kâğıtta başlangıç yeri">
+              @for (slot of manualSlots(); track $index) {
+                <button type="button" class="et-mini-slot" [class.is-skip]="slot === 'skip'" [class.is-fill]="slot === 'fill'"
+                        [attr.aria-label]="($index + 1) + '. yer'" [attr.aria-pressed]="slot === 'fill' && $index === manualStart() - 1"
+                        (click)="setManualStart($index)"></button>
+              }
+            </div>
+            @if (manualOverflow() > 0) {
+              <span class="et-manual-hint">Son {{ manualOverflow() }} etiket yeni sayfanın başına basılır.</span>
+            }
+          }
+        </section>
+      </div>
+    </div>
+    }
 
   </div>
 
@@ -281,7 +379,7 @@
       @if (single()) {
         <strong>TSC etiket yazıcısına</strong> {{ labelSizeText() }} mm tekli etiket olarak, her etiket ayrı sayfa basılır.
         Yazdırma penceresinde TSC yazıcıyı seçin; kenar boşluğu <strong>Yok</strong>, ölçek <strong>%100</strong> olsun.
-        TSC sürücüsünde kâğıt (stok) <strong>50 × 30 mm</strong> tanımlı olmalı.
+        TSC sürücüsünde kâğıt (stok) <strong>40 × 30 mm</strong> tanımlı olmalı.
       } @else {
         <strong>{{ layout().name }} etiket kâğıdına</strong> (etiket {{ labelSizeText() }} mm, sayfada {{ labelsPerPage() }} etiket) göre basılır.
         Yazdırma penceresinde ölçeği <strong>Gerçek boyut</strong> (ya da Özel: %100) seçin;

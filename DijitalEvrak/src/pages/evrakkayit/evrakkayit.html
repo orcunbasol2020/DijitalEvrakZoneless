@@ -53,7 +53,7 @@
           <div class="ek-lookup-body">
             <div class="ek-lookup-no">{{ documentNo() || '—' }}</div>
           </div>
-          <!-- Tek tıkla tekli etiket (TSC 50 × 30 mm): Etiket Oluştur'daki tekli baskıyla aynı; biçim oradaki son seçim -->
+          <!-- Tek tıkla tekli etiket (TSC 40 × 30 mm): Etiket Oluştur'daki tekli baskıyla aynı; biçim oradaki son seçim -->
           <button type="button" class="ek-lookup-print" (click)="printLabel()" [disabled]="!documentNo()"
             title="Evrak numarasının etiketini TSC etiket yazıcısına bas" aria-label="Etiket bas">
             <span class="material-symbols-outlined">print</span>

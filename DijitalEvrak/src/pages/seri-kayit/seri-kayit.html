@@ -77,7 +77,7 @@
 
     @if (phase() === 'working') {
       <div class="sk-bar-actions">
-        <!-- Tek tıkla tekli etiket (TSC 50 × 30 mm), Evrak Kayıt'taki gibi; biçim Etiket Oluştur'daki son seçim.
+        <!-- Tek tıkla tekli etiket (TSC 40 × 30 mm), Evrak Kayıt'taki gibi; biçim Etiket Oluştur'daki son seçim.
              Formdaki Evrak No'yu basar; numara yokken pasif -->
         <button type="button" class="sk-print" (click)="printLabel()" [disabled]="!documentNumberValue()?.trim()"
           title="Evrak numarasının etiketini TSC etiket yazıcısına bas" aria-label="Etiket bas">
