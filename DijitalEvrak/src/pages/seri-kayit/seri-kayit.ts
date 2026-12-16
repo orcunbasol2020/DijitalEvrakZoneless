@@ -34,10 +34,15 @@ import { printSingleLabels, readLabelFormat } from '../../utils/label-print';
 
 /** Evrak numarası biçimi (Atlas): 2026/45678923 */
 const DOCUMENT_NO_PATTERN = /^\d{4}\/\d+$/;
+/** Konu en fazla bu kadar karakter (belgeden okunan konu da backend'de bu sınıra kısaltılır) */
+const SUBJECT_MAX = 100;
+/** Konu belgeden okunamazsa nota taramalarına yazılan konu; kurum evrakında boş kalır */
+const NOTA_SUBJECT = 'Nota';
 /** Ekranın altındaki "son kayıtlar" listesinde tutulan kayıt sayısı */
 const RECENT_MAX = 8;
 /** Sabitlenen alanlar tarayıcıda hatırlanır */
-const PINS_STORAGE_KEY = 'seriKayit.pins';
+// v2: Nereden / Nereye çivileri varsayılan kapalı başlasın diye eski kayıtlı tercihler okunmaz; kullanıcı isterse açar
+const PINS_STORAGE_KEY = 'seriKayit.pins.v2';
 /**
  * Kilit: açılan belge 1 dk boyunca başkasına gösterilmez ve uzatılmaz; süre dolunca başkalarının sırasına "kimde"
  * bilgisiyle döner (Kilidi Aç). Önceden alınan sıradaki belge bu süreden eskiyse kullanılmaz, yeniden alınır.
@@ -156,7 +161,7 @@ export default class SeriKayit implements OnInit, OnDestroy {
     institution: new FormControl<ExternalInstitutionModel | null>(null),
     orginalNo: [''],
     documentDate: [''],
-    subject: [''],
+    subject: ['', Validators.maxLength(SUBJECT_MAX)],
     documentTypeId: [null as number | null],
     securityDegree: [DEFAULTS.securityDegree as number | null],
     urgencyDegree: [DEFAULTS.urgencyDegree as number | null],
@@ -708,39 +713,40 @@ export default class SeriKayit implements OnInit, OnDestroy {
     this.suggestFromPdf(item);
   }
 
-  // ---- Belgeden okunan öneriler (orijinal no, evrak tarihi) ----
-  // PDF'in metin katmanından okunur; yalnızca boş alanlara (ön kayıtta ya da sabitlemede gelmemişse) yazılır,
-  // yanında "Belgeden okundu" işareti çıkar. Okunamazsa ya da istek başarısızsa hiçbir şey yapılmaz.
+  // ---- Belgeden okunan öneriler (orijinal no, evrak tarihi, konu) ----
+  // PDF'in metin katmanından okunur; yalnızca boş alanlara (ön kayıtta ya da sabitlemede gelmemişse) yazılır.
+  // Okunamazsa ya da istek başarısızsa hiçbir şey yapılmaz; konu okunamazsa nota taramasına "Nota" yazılır.
   readonly #scannedDocuments = inject(ScannedDocumentService);
-  readonly pdfSuggestions = signal<{ orginalNo?: string; documentDate?: string }>({});
 
   private suggestFromPdf(item: SerialQueueItem): void {
-    this.pdfSuggestions.set({});
     const fileName = item.kind === 'scan' ? item.fileName : item.documentName;
-    if (!fileName) return;
+    if (!fileName) {
+      this.applyNotaSubject(item);
+      return;
+    }
 
     this.#scannedDocuments.getPdfFields(fileName).subscribe(fields => {
       // Bu arada sıradaki evraka geçildiyse dokunulmaz
-      if (!fields || this.current()?.item.key !== item.key) return;
-      const suggested: { orginalNo?: string; documentDate?: string } = {};
-      const { orginalNo, documentDate } = this.form.controls;
-      if (fields.originalNo && !String(orginalNo.value ?? '').trim()) {
-        orginalNo.setValue(fields.originalNo);
-        suggested.orginalNo = fields.originalNo;
+      if (this.current()?.item.key !== item.key) return;
+      if (!fields) {
+        this.applyNotaSubject(item);
+        return;
       }
+      const { orginalNo, documentDate, subject } = this.form.controls;
+      if (fields.originalNo && !String(orginalNo.value ?? '').trim()) orginalNo.setValue(fields.originalNo);
       const date = fields.documentDate?.split('T')[0];
-      if (date && !documentDate.value) {
-        documentDate.setValue(date);
-        suggested.documentDate = date;
-      }
-      this.pdfSuggestions.set(suggested);
+      if (date && !documentDate.value) documentDate.setValue(date);
+      if (fields.subject && !String(subject.value ?? '').trim()) subject.setValue(fields.subject);
+      else this.applyNotaSubject(item);
     });
   }
 
-  /** Alan hâlâ belgeden okunan değeri taşıyor mu (işaret için) */
-  isPdfSuggested(field: 'orginalNo' | 'documentDate'): boolean {
-    const value = this.pdfSuggestions()[field];
-    return value !== undefined && String(this.form.controls[field].value ?? '') === value;
+  // Konu belgeden okunamadıysa ve boşsa: nota taramasına "Nota" yazılır, kurum evrakında boş kalır
+  private applyNotaSubject(item: SerialQueueItem): void {
+    const subject = this.form.controls.subject;
+    if (item.kind === 'scan' && item.source === 'nota' && !String(subject.value ?? '').trim()) {
+      subject.setValue(NOTA_SUBJECT);
+    }
   }
 
   onNumberInput(event: Event): void {

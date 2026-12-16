@@ -301,9 +301,6 @@
                 <div class="zm-field">
                   <label for="sk-date" class="zm-field-label">Evrak Tarihi</label>
                   <input id="sk-date" type="date" class="form-control ok-input" formControlName="documentDate">
-                  @if (isPdfSuggested('documentDate')) {
-                    <span class="pdf-hint"><span class="material-symbols-outlined">auto_awesome</span>Belgeden okundu, kontrol edin</span>
-                  }
                 </div>
                 <div class="zm-field">
                   <label for="sk-urgency" class="zm-field-label sk-label">
@@ -322,15 +319,12 @@
                 <div class="zm-field">
                   <label for="sk-original" class="zm-field-label">Orjinal Belge No</label>
                   <input id="sk-original" type="text" class="form-control ok-input" formControlName="orginalNo">
-                  @if (isPdfSuggested('orginalNo')) {
-                    <span class="pdf-hint"><span class="material-symbols-outlined">auto_awesome</span>Belgeden okundu, kontrol edin</span>
-                  }
                 </div>
               </div>
 
               <div class="zm-field">
                 <label for="sk-subject" class="zm-field-label">Konusu</label>
-                <input id="sk-subject" type="text" class="form-control ok-input" formControlName="subject">
+                <input id="sk-subject" type="text" class="form-control ok-input" formControlName="subject" maxlength="100">
               </div>
 
               <!-- Nereden -->
@@ -348,8 +342,7 @@
                   [searching]="institutionSearch.loading()"
                   (search)="institutionSearch.search($event)"
                   [addLabel]="canAddInstitution() ? 'Yeni kurum ekle' : null"
-                  (add)="addingInstitution.set($event)"
-                  placeholder="Kurum adı ya da DETSİS no ile arayın" />
+                  (add)="addingInstitution.set($event)" />
               </div>
 
               <!-- Nereye: birim ekle; her birimde Gereği / Bilgi -->
@@ -394,7 +387,8 @@
                 </div>
               }
               <div class="sk-buttons">
-                <button id="sk-save" type="button" class="btn btn-light zm-back-btn" [disabled]="busy()" (click)="save(false)">
+                <!-- Kaydet gösterilmez (Evrak Kayıt'taki gibi); Ctrl+Enter kısayolu çalışmaya devam eder -->
+                <button id="sk-save" type="button" class="btn btn-light zm-back-btn" hidden [disabled]="busy()" (click)="save(false)">
                   @if (saving() === 'save') {
                     <span class="spinner-border spinner-border-sm"></span>
                   } @else {

@@ -127,6 +127,8 @@ export interface PdfFields {
   originalNo: string | null;
   /** ISO tarih (ör. 2026-02-21T00:00:00) */
   documentDate: string | null;
+  /** "Konu:" satırındaki metin */
+  subject?: string | null;
 }
 
 export type ScanArchiveReason = 'WrongScan' | 'Duplicate' | 'BlankOrUnreadable' | 'Other';

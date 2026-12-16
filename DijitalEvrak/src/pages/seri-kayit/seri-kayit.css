@@ -403,8 +403,11 @@
 
 .sk-error .material-symbols-outlined { font-size: 18px; }
 
-.sk-buttons { display: grid; grid-template-columns: 1fr 1.4fr; gap: 8px; }
+/* Kaydet gizli; Kaydet + Yayınla sağa yaslı */
+.sk-buttons { display: flex; justify-content: flex-end; gap: 8px; }
 .sk-buttons .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+/* Kaydet + Yayınla: doğal genişlik ~155 px, önce %30 (202 px), sonra %20 daha */
+.sk-buttons .zimmet-submit-btn { min-width: 242px; }
 
 /* Kaydet + Yayınla: üst şeritle aynı mavi → turkuaz geçiş; koyu temada şeridin koyu karşılığı */
 .sk-buttons .zimmet-submit-btn,

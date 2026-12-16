@@ -118,9 +118,6 @@
               <div class="zm-field">
                 <label for="belgeTarihi" class="zm-field-label">Evrak Tarihi</label>
                 <input type="date" id="belgeTarihi" class="form-control ok-input" formControlName="documentDate" [class.is-required]="invalidKeys().has('documentDate')">
-                @if (isPdfSuggested('documentDate')) {
-                  <span class="pdf-hint"><span class="material-symbols-outlined">auto_awesome</span>Belgeden okundu, kontrol edin</span>
-                }
               </div>
               <div class="zm-field">
                 <label for="ivedilik" class="zm-field-label ek-label">
@@ -138,9 +135,6 @@
               <div class="zm-field">
                 <label for="orjBelge" class="zm-field-label">Orjinal Belge No</label>
                 <input type="text" id="orjBelge" class="form-control ok-input" formControlName="orginalNo" [class.is-required]="invalidKeys().has('orginalNo')">
-                @if (isPdfSuggested('orginalNo')) {
-                  <span class="pdf-hint"><span class="material-symbols-outlined">auto_awesome</span>Belgeden okundu, kontrol edin</span>
-                }
               </div>
               <div class="zm-field ek-span-2">
                 <label for="konusu" class="zm-field-label ek-label">
@@ -151,7 +145,7 @@
                     <span class="material-symbols-outlined">keep</span>
                   </button>
                 </label>
-                <input type="text" id="konusu" class="form-control ok-input" formControlName="subject" [class.is-required]="invalidKeys().has('subject')">
+                <input type="text" id="konusu" class="form-control ok-input" formControlName="subject" [attr.maxlength]="subjectMax" [class.is-required]="invalidKeys().has('subject')">
               </div>
 
               <!-- Tab ile doğrudan Nereye'nin birim kutusuna geçilir (onInstitutionKeydown) -->
@@ -292,9 +286,6 @@
               <div class="zm-field">
                 <label class="zm-field-label">Sayfa Sayısı</label>
                 <input type="number" min="0" class="form-control ok-input" formControlName="pageCount">
-                @if (isPdfSuggested('pageCount')) {
-                  <span class="pdf-hint"><span class="material-symbols-outlined">auto_awesome</span>Belgeden okundu, kontrol edin</span>
-                }
               </div>
               <div class="zm-field">
                 <label for="ekVarMi" class="zm-field-label">Ek Var mı?</label>

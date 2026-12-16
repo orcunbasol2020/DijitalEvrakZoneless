@@ -86,6 +86,12 @@ interface NextDocumentCarry {
   publish?: boolean;
 }
 
+// Konu en fazla bu kadar karakter (belgeden okunan konu da backend'de bu sınıra kısaltılır)
+const SUBJECT_MAX = 100;
+
+// Belgesiz kayıtta boş Konu'ya yazılan varsayılan; belgeden okunan konu bunun yerine geçebilir
+const NO_FILE_SUBJECT = 'Fiziki Evrak';
+
 // Kaydet öncesi zorunlu alanlar (eksikse turuncu çerçeve)
 type RequiredKey = 'securityDegree' | 'documentTypeId' | 'documentDate' | 'urgencyDegree' | 'orginalNo' | 'subject'
   | 'institution' | 'recipients';
@@ -262,7 +268,6 @@ export default class Evrakkayit implements OnInit {
     this.setTab('general');
     this.clearPdf();
     this.hasDocument.set(false);
-    this.pdfSuggestions.set({});
     this.attachments.set([]);
     this.closeAttachmentPreview();
     this.transactionData.set([]);
@@ -660,48 +665,39 @@ export default class Evrakkayit implements OnInit {
   // Sunucudan yüklenen evrak; yükleme penceresine verilir
   private readonly loadedDoc = signal<IncomingDocumentModel | null>(null);
 
-  // ---- Belgeden okunan öneriler (sayfa sayısı, orijinal no, evrak tarihi) ----
-  // PDF'in metin katmanından okunur; yalnızca boş alanlara yazılır, yanında "Belgeden okundu" işareti çıkar.
-  // Kullanıcı değeri değiştirince işaret kalkar. Okunamazsa ya da istek başarısızsa hiçbir şey yapılmaz.
+  // ---- Belgeden okunan öneriler (sayfa sayısı, orijinal no, evrak tarihi, konu) ----
+  // PDF'in metin katmanından okunur; yalnızca boş alanlara yazılır (Konu'da "Fiziki Evrak" varsayılanının yerine de).
+  // Okunamazsa ya da istek başarısızsa hiçbir şey yapılmaz.
   readonly #scannedDocuments = inject(ScannedDocumentService);
-  readonly pdfSuggestions = signal<{ orginalNo?: string; documentDate?: string; pageCount?: number }>({});
 
   private suggestFromPdf(doc: IncomingDocumentModel) {
-    this.pdfSuggestions.set({});
     const id = doc.id;
     if (!doc.documentName || !id) return;
 
     this.#scannedDocuments.getPdfFields(doc.documentName).subscribe(fields => {
       // Bu arada başka evrak açıldıysa ya da alanlar düzenlemeye kapalıysa (yayınlanmış) dokunulmaz
       if (!fields || this.loadedDoc()?.id !== id) return;
-      const suggested: { orginalNo?: string; documentDate?: string; pageCount?: number } = {};
 
       const orginalNo = this.form.get('orginalNo');
       if (fields.originalNo && orginalNo?.enabled && !String(orginalNo.value ?? '').trim()) {
         orginalNo.setValue(fields.originalNo);
-        suggested.orginalNo = fields.originalNo;
       }
       const documentDate = this.form.get('documentDate');
       const date = fields.documentDate?.split('T')[0];
       if (date && documentDate?.enabled && !documentDate.value) {
         documentDate.setValue(date);
-        suggested.documentDate = date;
+      }
+      // Konu boşsa ya da yalnızca belgesiz kayıt varsayılanı ("Fiziki Evrak") duruyorsa belgedeki konu yazılır
+      const subject = this.form.get('subject');
+      const currentSubject = String(subject?.value ?? '').trim();
+      if (fields.subject && subject?.enabled && (!currentSubject || currentSubject === NO_FILE_SUBJECT)) {
+        subject.setValue(fields.subject);
       }
       const pageCount = this.formDetail.get('pageCount');
       if (fields.pageCount && pageCount?.enabled && (pageCount.value === null || pageCount.value === '' || pageCount.value === undefined)) {
         pageCount.setValue(fields.pageCount);
-        suggested.pageCount = fields.pageCount;
       }
-      this.pdfSuggestions.set(suggested);
     });
-  }
-
-  /** Alan hâlâ belgeden okunan değeri taşıyor mu (işaret için) */
-  isPdfSuggested(field: 'orginalNo' | 'documentDate' | 'pageCount'): boolean {
-    const value = this.pdfSuggestions()[field];
-    if (value === undefined) return false;
-    const control = field === 'pageCount' ? this.formDetail.get(field) : this.form.get(field);
-    return String(control?.value ?? '') === String(value);
   }
 
   readonly uploadDoc = signal<IncomingDocumentModel | null>(null);
@@ -868,6 +864,7 @@ export default class Evrakkayit implements OnInit {
   readonly hasAttachment = signal<boolean | null>(null);
   readonly attachmentDescriptionLength = signal(0);
   readonly attachmentDescriptionMax = ATTACHMENT_DESCRIPTION_MAX;
+  readonly subjectMax = SUBJECT_MAX;
 
   private documentTransactionService = inject(DocumentTransaction);
   transactionData = signal<DocumentTransactionModel[]>([]);
@@ -880,7 +877,7 @@ export default class Evrakkayit implements OnInit {
       id: ['', Validators.required],
       qrCode: [''],
       orginalNo: [''],
-      subject: [''],
+      subject: ['', Validators.maxLength(SUBJECT_MAX)],
       nereden: [''],
       nereye: [''],
       documentDate: [''],
@@ -1844,7 +1841,7 @@ export default class Evrakkayit implements OnInit {
     }
 
     const subject = this.form.get('subject');
-    if (includeSubject && subject?.enabled && !subject.value?.trim()) subject.setValue('Fiziki Evrak');
+    if (includeSubject && subject?.enabled && !subject.value?.trim()) subject.setValue(NO_FILE_SUBJECT);
   }
 
   private patchDetail(doc: IncomingDocumentModel) {
