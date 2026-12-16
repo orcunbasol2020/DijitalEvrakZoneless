@@ -215,6 +215,13 @@ export const navigations: NavigationModel[] = [
         icon: "security",
         roles: ["Yönetici"]
     },
+    {
+        // Yerinde teslim için PIN belirleyen kişiler
+        title: "Teslim PIN'leri",
+        url: "/users/teslim-pinleri",
+        icon: "pin",
+        roles: ["Yönetici"]
+    },
 
     {
         category: "Parametreler",

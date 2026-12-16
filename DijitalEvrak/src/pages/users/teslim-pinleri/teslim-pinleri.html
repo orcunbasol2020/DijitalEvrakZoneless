@@ -1,0 +1,265 @@
+<app-generic pageTitle="Teslim PIN'leri"
+  [breadcrumbs]="[{title: 'Teslim PIN\'leri', url: 'users/teslim-pinleri', icon: ''}]">
+</app-generic>
+
+<div class="st-page">
+  <!-- İstatistik kutuları: aynı zamanda durum filtresi -->
+  <div class="zl-stats tp-stats">
+    <button type="button" class="zl-stat" [class.is-active]="statusFilter() === 'all'" (click)="setStatusFilter('all')">
+      <span class="zl-stat-icon is-total">
+        <span class="material-symbols-outlined">pin</span>
+      </span>
+      <span class="zl-stat-body">
+        <span class="zl-stat-label d-block">PIN BELİRLEYEN</span>
+        <span class="zl-stat-value d-block">{{ allRows().length }}</span>
+      </span>
+      <span class="material-symbols-outlined zl-stat-check">{{ statusFilter() === 'all' ? 'check_circle' : 'radio_button_unchecked' }}</span>
+    </button>
+
+    <button type="button" class="zl-stat" [class.is-active]="statusFilter() === 'used'" (click)="setStatusFilter('used')">
+      <span class="zl-stat-icon ll-stat-success">
+        <span class="material-symbols-outlined">how_to_reg</span>
+      </span>
+      <span class="zl-stat-body">
+        <span class="zl-stat-label d-block">TESLİMDE KULLANAN</span>
+        <span class="zl-stat-value d-block">{{ usedCount() }}</span>
+      </span>
+      <span class="material-symbols-outlined zl-stat-check">{{ statusFilter() === 'used' ? 'check_circle' : 'radio_button_unchecked' }}</span>
+    </button>
+
+    <button type="button" class="zl-stat" [class.is-active]="statusFilter() === 'unused'" (click)="setStatusFilter('unused')">
+      <span class="zl-stat-icon tp-stat-unused">
+        <span class="material-symbols-outlined">hourglass_empty</span>
+      </span>
+      <span class="zl-stat-body">
+        <span class="zl-stat-label d-block">HENÜZ KULLANMAYAN</span>
+        <span class="zl-stat-value d-block">{{ allRows().length - usedCount() }}</span>
+      </span>
+      <span class="material-symbols-outlined zl-stat-check">{{ statusFilter() === 'unused' ? 'check_circle' : 'radio_button_unchecked' }}</span>
+    </button>
+
+    <button type="button" class="zl-stat" [class.is-active]="statusFilter() === 'locked'" (click)="setStatusFilter('locked')">
+      <span class="zl-stat-icon ll-stat-fail">
+        <span class="material-symbols-outlined">lock_clock</span>
+      </span>
+      <span class="zl-stat-body">
+        <span class="zl-stat-label d-block">KİLİTLİ</span>
+        <span class="zl-stat-value d-block">{{ lockedCount() }}</span>
+      </span>
+      <span class="material-symbols-outlined zl-stat-check">{{ statusFilter() === 'locked' ? 'check_circle' : 'radio_button_unchecked' }}</span>
+    </button>
+  </div>
+
+  <section class="st-card">
+    <div class="st-card-head ll-head">
+      <span class="st-card-icon">
+        <span class="material-symbols-outlined">pin</span>
+      </span>
+      <div>
+        <h4 class="st-card-title">Teslim PIN'i Belirleyen Kişiler</h4>
+        <div class="st-card-sub">
+          Evrak biriminde yerinde teslim için kişisel PIN belirlemiş kullanıcılar; son değişiklik yeniden eskiye. PIN'lerin kendisi görüntülenemez.
+        </div>
+      </div>
+      <div class="zl-head-tools ll-head-tools">
+        <span class="st-count" [class.is-none]="!loading() && rows().length === 0">
+          <span class="material-symbols-outlined">filter_list</span>
+          {{ rows().length }} kişi
+        </span>
+        <button type="button" class="zl-icon-btn" title="Güncel Verileri Getir" (click)="refresh()">
+          <span class="material-symbols-outlined">refresh</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="ll-filters">
+      <div class="ll-filter ll-filter-grow">
+        <label class="ll-filter-label" for="tpSearch">Ara</label>
+        <div class="zl-search ll-search">
+          <span class="material-symbols-outlined">person_search</span>
+          <input
+            id="tpSearch"
+            type="text"
+            placeholder="Ad, kullanıcı adı ya da birimde ara..."
+            autocomplete="off"
+            [ngModel]="searchInput()"
+            (ngModelChange)="setSearch($event)" />
+          @if (searchInput().trim()) {
+            <button type="button" class="ll-search-clear" title="Aramayı temizle" (click)="setSearch('')">
+              <span class="material-symbols-outlined">close</span>
+            </button>
+          }
+        </div>
+      </div>
+
+      @if (isFiltering()) {
+        <div class="ll-filter ll-filter-actions">
+          <button type="button" class="zl-btn-ghost" (click)="clearFilters()">
+            <span class="material-symbols-outlined">restart_alt</span>
+            Temizle
+          </button>
+        </div>
+      }
+    </div>
+
+    <div class="st-card-body zl-body">
+      @if (loading() && !allRows().length) {
+        <div class="zl-loading">
+          <span class="spinner-border" role="status"></span>
+          PIN kayıtları yükleniyor...
+        </div>
+      } @else if (error()) {
+        <div class="zl-empty-wrap">
+          <div class="sp-empty">
+            <span class="sp-empty-icon">
+              <span class="material-symbols-outlined">cloud_off</span>
+            </span>
+            <div class="sp-empty-title">Kayıtlar alınamadı</div>
+            <div class="sp-empty-text">Sunucuya ulaşılamadı ya da bir hata oluştu. Lütfen tekrar deneyin.</div>
+            <button type="button" class="sp-pill-btn" (click)="refresh()">
+              <span class="material-symbols-outlined">refresh</span>
+              Tekrar dene
+            </button>
+          </div>
+        </div>
+      } @else if (!rows().length) {
+        <div class="zl-empty-wrap">
+          <div class="sp-empty">
+            <span class="sp-empty-icon">
+              <span class="material-symbols-outlined">{{ isFiltering() ? 'search_off' : 'pin' }}</span>
+            </span>
+            @if (isFiltering()) {
+              <div class="sp-empty-title">Sonuç bulunamadı</div>
+              <div class="sp-empty-text">Seçili filtrelerle eşleşen kişi yok.</div>
+              <button type="button" class="sp-pill-btn" (click)="clearFilters()">
+                <span class="material-symbols-outlined">restart_alt</span>
+                Filtreleri temizle
+              </button>
+            } @else {
+              <div class="sp-empty-title">Henüz PIN belirleyen yok</div>
+              <div class="sp-empty-text">Kullanıcılar Zimmet Onayları ekranından teslim PIN'i belirledikçe burada listelenir.</div>
+            }
+          </div>
+        </div>
+      } @else {
+        <div class="zl-table-wrap ll-table-wrap" [class.is-refreshing]="loading()">
+          <table class="zl-table ll-table">
+            <thead>
+              <tr>
+                <th>KİŞİ</th>
+                <th>BİRİM</th>
+                <th>İLK BELİRLEME</th>
+                <th>SON DEĞİŞİKLİK</th>
+                <th>SON KULLANIM</th>
+                <th class="zl-center">DURUM</th>
+                <th class="zl-center">İŞLEM</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              @for (row of pagedRows(); track row.userId) {
+                <tr class="ll-row" [class.is-fail]="isLocked(row)">
+                  <td>
+                    <span class="zl-doc tp-person">
+                      <span class="zl-doc-no">{{ row.fullName || 'Kullanıcı bulunamadı' }}</span>
+                      <span class="ll-muted tp-username">
+                        {{ row.userName || row.userId }}
+                        @if (row.isActive === false) {
+                          <span class="tp-tag">Pasif</span>
+                        }
+                      </span>
+                    </span>
+                  </td>
+                  <td>
+                    @if (row.departmentName) {
+                      {{ row.departmentName }}
+                    } @else {
+                      <span class="ll-muted">-</span>
+                    }
+                  </td>
+                  <td class="ll-date-cell">
+                    <span class="ll-date-main">{{ toLocalDate(row.createdDate) | date:'dd.MM.yyyy' }}</span>
+                    <span class="ll-date-time">{{ toLocalDate(row.createdDate) | date:'HH:mm' }}</span>
+                  </td>
+                  <td class="ll-date-cell">
+                    @if (wasChanged(row)) {
+                      <span class="ll-date-main">{{ toLocalDate(row.updatedDate) | date:'dd.MM.yyyy' }}</span>
+                      <span class="ll-date-time">{{ toLocalDate(row.updatedDate) | date:'HH:mm' }}</span>
+                    } @else {
+                      <span class="ll-muted">Değiştirilmedi</span>
+                    }
+                  </td>
+                  <td class="ll-date-cell">
+                    @if (row.lastUsedDate) {
+                      <span class="ll-date-main">{{ toLocalDate(row.lastUsedDate) | date:'dd.MM.yyyy' }}</span>
+                      <span class="ll-date-time">{{ toLocalDate(row.lastUsedDate) | date:'HH:mm' }}</span>
+                    } @else {
+                      <span class="ll-muted">Kullanılmadı</span>
+                    }
+                  </td>
+                  <td class="zl-center">
+                    @if (isLocked(row)) {
+                      <span class="ll-result is-fail" title="Art arda hatalı PIN girildi">
+                        <span class="material-symbols-outlined">lock_clock</span>
+                        Kilitli · {{ toLocalDate(row.lockedUntilUtc) | date:'dd.MM HH:mm' }}'e kadar
+                      </span>
+                    } @else if (row.failedAttemptCount > 0) {
+                      <span class="ll-result tp-warn" title="Son doğru girişten bu yana hatalı deneme">
+                        <span class="material-symbols-outlined">warning</span>
+                        {{ row.failedAttemptCount }} hatalı deneme
+                      </span>
+                    } @else {
+                      <span class="ll-result is-ok">
+                        <span class="material-symbols-outlined">check_circle</span>
+                        Hazır
+                      </span>
+                    }
+                  </td>
+                  <td class="zl-center">
+                    @if (canUnlock(row)) {
+                      <button type="button" class="zl-btn-ghost tp-unlock"
+                        [disabled]="!!unlockingId()"
+                        [title]="isLocked(row) ? 'Kilidi aç ve hatalı deneme sayacını sıfırla (PIN değişmez)' : 'Hatalı deneme sayacını sıfırla (PIN değişmez)'"
+                        (click)="unlock(row)">
+                        @if (unlockingId() === row.userId) {
+                          <span class="spinner-border spinner-border-sm" role="status"></span>
+                        } @else {
+                          <span class="material-symbols-outlined">{{ isLocked(row) ? 'lock_open' : 'restart_alt' }}</span>
+                        }
+                        {{ isLocked(row) ? 'Kilidi Aç' : 'Sıfırla' }}
+                      </button>
+                    } @else {
+                      <span class="ll-muted">-</span>
+                    }
+                  </td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    </div>
+
+    @if (!error() && rows().length > 0) {
+      <div class="zl-footer">
+        <div class="zl-range">
+          Toplam <b>{{ rows().length }}</b> kişiden <b>{{ pageRangeStart() }}-{{ pageRangeEnd() }}</b> arası gösteriliyor
+        </div>
+
+        @if (totalPages() > 1) {
+          <div class="zl-pager">
+            <button type="button" class="zl-page" [disabled]="page() === 1" (click)="goToPage(page() - 1)">
+              <span class="material-symbols-outlined">chevron_left</span>
+            </button>
+            @for (p of pageNumbers(); track p) {
+              <button type="button" class="zl-page" [class.is-active]="p === page()" (click)="goToPage(p)">{{ p }}</button>
+            }
+            <button type="button" class="zl-page" [disabled]="page() === totalPages()" (click)="goToPage(page() + 1)">
+              <span class="material-symbols-outlined">chevron_right</span>
+            </button>
+          </div>
+        }
+      </div>
+    }
+  </section>
+</div>

@@ -44,6 +44,13 @@ const routes: Routes = [
         loadComponent: () => import('./login-logs/login-logs'),
         canActivate: [roleGuard],
         data: { roles: ["Yönetici"] }
+    },
+    {
+        // Yerinde teslim için kişisel teslim PIN'i belirleyenler (PIN'in kendisi dönmez); backend ucu yalnızca yöneticiye açık
+        path: 'teslim-pinleri',
+        loadComponent: () => import('./teslim-pinleri/teslim-pinleri'),
+        canActivate: [roleGuard],
+        data: { roles: ["Yönetici"] }
     }
 ]
 

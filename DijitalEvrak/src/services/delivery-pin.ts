@@ -17,4 +17,9 @@ export class DeliveryPinService {
   set(pin: string) {
     return this.http.post<MessageResponse<{ saved: boolean }>>(`${this.baseUrl}/Set`, { pin });
   }
+
+  // Yönetici: kişinin kilidini ve hatalı deneme sayacını sıfırlar, PIN aynı kalır
+  unlock(userId: string) {
+    return this.http.post<MessageResponse<{ unlocked: boolean }>>(`${this.baseUrl}/Unlock`, { userId });
+  }
 }
