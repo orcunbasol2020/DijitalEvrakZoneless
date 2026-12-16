@@ -105,7 +105,7 @@
                 <label for="belgeTuru" class="zm-field-label ek-label">
                   Evrak Türü
                   <button type="button" class="ek-pin" tabindex="-1" [class.is-on]="isPinned('documentTypeId')" (click)="togglePin('documentTypeId')"
-                    [title]="isPinned('documentTypeId') ? 'Sabitlendi: Kaydet/Yayınla sonrası sıradaki evrakta da dolu gelir' : 'Sabitle: Kaydet/Yayınla sonrası sıradaki evrakta da dolu gelsin'"
+                    [title]="isPinned('documentTypeId') ? 'Sabitlendi: Kaydet / Yayınla sonrası sıradaki evrakta da dolu gelir' : 'Sabitle: Kaydet / Yayınla sonrası sıradaki evrakta da dolu gelsin'"
                     [attr.aria-pressed]="isPinned('documentTypeId')" aria-label="Sıradaki evrakta da getir">
                     <span class="material-symbols-outlined">keep</span>
                   </button>
@@ -123,7 +123,7 @@
                 <label for="ivedilik" class="zm-field-label ek-label">
                   İvedilik Derecesi
                   <button type="button" class="ek-pin" tabindex="-1" [class.is-on]="isPinned('urgencyDegree')" (click)="togglePin('urgencyDegree')"
-                    [title]="isPinned('urgencyDegree') ? 'Sabitlendi: Kaydet/Yayınla sonrası sıradaki evrakta da dolu gelir' : 'Sabitle: Kaydet/Yayınla sonrası sıradaki evrakta da dolu gelsin'"
+                    [title]="isPinned('urgencyDegree') ? 'Sabitlendi: Kaydet / Yayınla sonrası sıradaki evrakta da dolu gelir' : 'Sabitle: Kaydet / Yayınla sonrası sıradaki evrakta da dolu gelsin'"
                     [attr.aria-pressed]="isPinned('urgencyDegree')" aria-label="Sıradaki evrakta da getir">
                     <span class="material-symbols-outlined">keep</span>
                   </button>
@@ -140,7 +140,7 @@
                 <label for="konusu" class="zm-field-label ek-label">
                   Konusu
                   <button type="button" class="ek-pin" tabindex="-1" [class.is-on]="isPinned('subject')" (click)="togglePin('subject')"
-                    [title]="isPinned('subject') ? 'Sabitlendi: Kaydet/Yayınla sonrası sıradaki evrakta da dolu gelir' : 'Sabitle: Kaydet/Yayınla sonrası sıradaki evrakta da dolu gelsin'"
+                    [title]="isPinned('subject') ? 'Sabitlendi: Kaydet / Yayınla sonrası sıradaki evrakta da dolu gelir' : 'Sabitle: Kaydet / Yayınla sonrası sıradaki evrakta da dolu gelsin'"
                     [attr.aria-pressed]="isPinned('subject')" aria-label="Sıradaki evrakta da getir">
                     <span class="material-symbols-outlined">keep</span>
                   </button>
@@ -171,7 +171,7 @@
                     Nereye
                     <span class="ek-count" *ngIf="recipientRows().length">{{ recipientRows().length }}</span>
                     <button type="button" class="ek-pin" tabindex="-1" [class.is-on]="isPinned('recipients')" (click)="togglePin('recipients')"
-                    [title]="isPinned('recipients') ? 'Sabitlendi: Kaydet/Yayınla sonrası sıradaki evrakta da dolu gelir' : 'Sabitle: Kaydet/Yayınla sonrası sıradaki evrakta da dolu gelsin'"
+                    [title]="isPinned('recipients') ? 'Sabitlendi: Kaydet / Yayınla sonrası sıradaki evrakta da dolu gelir' : 'Sabitle: Kaydet / Yayınla sonrası sıradaki evrakta da dolu gelsin'"
                     [attr.aria-pressed]="isPinned('recipients')" aria-label="Sıradaki evrakta da getir">
                     <span class="material-symbols-outlined">keep</span>
                   </button>
@@ -209,6 +209,9 @@
                           <span class="material-symbols-outlined">apartment</span>
                         </span>
                         <span class="ek-recipient-name" [title]="row.control.value?.name || ''">{{ row.control.value?.name || '-' }}</span>
+                        @if (recipientOfficer(row.control.value?.id); as officer) {
+                          <span class="ek-recipient-officer" [title]="'Evrak sorumlusu: ' + officer">({{ officer }})</span>
+                        }
                         <span class="badge ek-recipient-badge" [ngClass]="actionRequiredBadgeClass(row.actionRequired)">
                           {{ actionRequiredLabel(row.actionRequired) }}
                         </span>
@@ -227,6 +230,9 @@
                             loadingText="Birimler yükleniyor..."
                             placeholder="Birim seçiniz"></app-simple-autocomplete>
                         </div>
+                        @if (recipientOfficer(row.control.value?.id); as officer) {
+                          <span class="ek-recipient-officer" [title]="'Evrak sorumlusu: ' + officer">({{ officer }})</span>
+                        }
                         <select class="form-select ok-input ek-recipient-action" title="Gereği / Bilgi"
                           [attr.aria-label]="(i + 1) + '. alıcı Gereği / Bilgi'"
                           [ngModel]="row.actionRequired" [ngModelOptions]="{ standalone: true }"
@@ -544,8 +550,7 @@
           </button>
           <button type="submit" form="ekGeneralForm" class="btn btn-primary zimmet-submit-btn" data-mode="self"
             [disabled]="activeStatus() || attachmentsBusy() || (nextOpen() && (!nextCodeValid() || !!nextLoading()))" [title]="mappingNote" (click)="publish.set(true)">
-            <span class="zimmet-submit-icon material-symbols-outlined">publish</span>
-            <span class="zimmet-submit-text">Kaydet/Yayınla</span>
+            <span class="zimmet-submit-text">Kaydet / Yayınla</span>
           </button>
         </div>
 

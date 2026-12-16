@@ -354,6 +354,8 @@
 }
 
 .sk-recipient-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.85rem; color: var(--sk-text); }
+/* Genel Müdürlük / GMY'de birim adının sağında evrak sorumlusu */
+.sk-recipient-officer { flex: 0 1 auto; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.8rem; font-weight: 600; color: var(--sk-accent); }
 
 .sk-action {
     padding: 2px 10px;
@@ -854,3 +856,35 @@
 @media (prefers-reduced-motion: reduce) {
     .sk-timer-tip { transition: none; }
 }
+
+/* ---- Zorunlu alan işareti (Evrak Kayıt ile aynı turuncu): kayıt denemesinden sonra boş kalan alanlar ---- */
+.sk-page .ok-input.is-required,
+.sk-page .zm-field.is-required app-simple-autocomplete input {
+    border-color: #ea580c !important;
+    background-color: #fff7ed !important;
+    box-shadow: 0 0 0 3px rgba(234, 88, 12, 0.15);
+}
+
+.sk-page .zm-field:has(.is-required) > .zm-field-label,
+.sk-page .zm-field.is-required > .zm-field-label {
+    color: #c2410c;
+}
+
+[data-theme="dark"] .sk-page .ok-input.is-required,
+[data-theme="dark"] .sk-page .zm-field.is-required app-simple-autocomplete input {
+    border-color: #fb923c !important;
+    background-color: rgba(251, 146, 60, 0.12) !important;
+}
+
+[data-theme="dark"] .sk-page .zm-field:has(.is-required) > .zm-field-label,
+[data-theme="dark"] .sk-page .zm-field.is-required > .zm-field-label {
+    color: #fdba74;
+}
+
+/* ---- Eksik bilgi penceresi ---- */
+.sk-missing-modal { width: 420px; }
+.sk-missing-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 8px; }
+.sk-missing-list li { display: flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 600; color: #1e293b; }
+.sk-missing-list .material-symbols-outlined { font-size: 18px; color: #ea580c; }
+[data-theme="dark"] .sk-missing-list li { color: #e2e8f0; }
+[data-theme="dark"] .sk-missing-list .material-symbols-outlined { color: #fb923c; }

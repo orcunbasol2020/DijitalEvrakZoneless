@@ -1,8 +1,48 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpContext } from '@angular/common/http';
+import { Observable, catchError, of } from 'rxjs';
 import { HttpService } from './http';
 import { SKIP_ERROR_TOAST } from '../interceptors/error-interceptor';
-import { DepartmentId } from '../models/ids';
+import { DepartmentId, idKey } from '../models/ids';
+import { DepartmentModel } from './department';
+
+const GENERAL_DIRECTORATE_LEVEL = 4;
+const DEPUTY_GENERAL_DIRECTORATE_LEVEL = 5;
+const MAX_DEPTH = 30;
+
+/**
+ * Birimin evrak sorumlusu kapsamının kökü: birimden yukarı ilk Genel Müdürlük (seviye 4); üstünde GM yoksa birimin
+ * kendisi. Backend ManagementRecipients.FindManagementUnits / DepartmentService.GetScopeAsync ile aynı kural.
+ */
+export function scopeRootId(departmentId: DepartmentId, byId: ReadonlyMap<string, DepartmentModel>): DepartmentId {
+  let current = byId.get(idKey(departmentId) ?? '');
+  for (let depth = 0; current && depth < MAX_DEPTH; depth++) {
+    if (current.level === GENERAL_DIRECTORATE_LEVEL) return current.id;
+    if (current.level != null && current.level < GENERAL_DIRECTORATE_LEVEL) break;
+    current = current.parentId != null ? byId.get(idKey(current.parentId) ?? '') : undefined;
+  }
+  return departmentId;
+}
+
+/**
+ * "Nereye"de Genel Müdürlük ya da Genel Müdür Yardımcılığı seçilince birim adının yanında gösterilen evrak sorumlusu:
+ * birimin kapsam kökündeki (GM) otomatik zimmet kişisi (Birim Sorumluları ekranında yıldızlı; yayınlanan evrak ona
+ * zimmetlenir). Diğer birimlerde, kişi seçilmemişse ya da artık geçerli değilse null.
+ */
+export function recipientOfficerName(
+  departmentId: DepartmentId | null | undefined,
+  byId: ReadonlyMap<string, DepartmentModel>,
+  officerByRoot: ReadonlyMap<string, string>
+): string | null {
+  const dept = departmentId != null ? byId.get(idKey(departmentId) ?? '') : undefined;
+  if (!dept || (dept.level !== GENERAL_DIRECTORATE_LEVEL && dept.level !== DEPUTY_GENERAL_DIRECTORATE_LEVEL)) return null;
+  return officerByRoot.get(idKey(scopeRootId(dept.id, byId)) ?? '') ?? null;
+}
+
+/** Geçerli otomatik zimmet kişileri: kapsam kökü (GM) → ad soyad */
+export function officersByRoot(officers: readonly AutoAllocationOfficerModel[]): Map<string, string> {
+  return new Map(officers.filter(o => o.isValid).map(o => [idKey(o.departmentId) ?? '', o.userFullName]));
+}
 
 /** Genel müdürlüğün otomatik zimmet kişisi (yayınlanan evrak bu sorumluya zimmetlenir) */
 export interface AutoAllocationOfficerModel {
@@ -40,6 +80,11 @@ export class AutoAllocationService {
 
   readonly listUrl = `${this.#baseUrl}GetAll`;
   readonly coverageUrl = `${this.#baseUrl}GetCoverage`;
+
+  /** Otomatik zimmet kişileri; uç yoksa ya da yetki yoksa boş liste (Nereye'deki sorumlu adı gösterilmez) */
+  getOfficers(): Observable<AutoAllocationOfficerModel[]> {
+    return this.#http.get<AutoAllocationOfficerModel[]>(this.listUrl, { context: quiet() }).pipe(catchError(() => of([])));
+  }
 
   set(departmentId: DepartmentId, userId: string) {
     return this.#http.post<{ message?: string }>(`${this.#baseUrl}Set`, { departmentId, userId }, { context: quiet() });

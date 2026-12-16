@@ -1,9 +1,9 @@
 import {
   ChangeDetectionStrategy, Component, DestroyRef, ElementRef, OnDestroy, OnInit, ViewChild, ViewEncapsulation,
-  computed, inject, signal
+  computed, effect, inject, signal
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { toSignal } from '@angular/core/rxjs-interop';
+import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { FormBuilder, FormControl, ReactiveFormsModule, Validators } from '@angular/forms';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { Router } from '@angular/router';
@@ -11,6 +11,7 @@ import { FlexiToastService } from 'flexi-toast';
 import { Observable, catchError, map, of, shareReplay, switchMap } from 'rxjs';
 import GenericModel from '../../../components/generic-model/generic-model';
 import { SimpleAutocompleteComponent } from '../simpleautocomplete/simpleautocomplete';
+import { AutoAllocationService, officersByRoot, recipientOfficerName } from '../../services/auto-allocation';
 import { UPLOAD_DOCUMENT_ROLES, UploadDocumentModal } from '../../../components/upload-document-modal/upload-document-modal';
 import { RoleService } from '../../services/role-service';
 import { IncomingDocumentModel } from '../../models/incoming-document/incoming-document.model';
@@ -38,6 +39,9 @@ const DOCUMENT_NO_PATTERN = /^\d{4}\/\d+$/;
 const SUBJECT_MAX = 100;
 /** Konu belgeden okunamazsa nota taramalarına yazılan konu; kurum evrakında boş kalır */
 const NOTA_SUBJECT = 'Nota';
+/** Kaydet öncesi zorunlu alanlar (eksikse turuncu çerçeve) */
+type RequiredKey = 'documentNumber' | 'securityDegree' | 'documentTypeId' | 'documentDate' | 'urgencyDegree' | 'orginalNo'
+  | 'subject' | 'institution' | 'recipients';
 /** Ekranın altındaki "son kayıtlar" listesinde tutulan kayıt sayısı */
 const RECENT_MAX = 8;
 /** Sabitlenen alanlar tarayıcıda hatırlanır */
@@ -153,6 +157,14 @@ export default class SeriKayit implements OnInit, OnDestroy {
   readonly canAddInstitution = computed(() => this.roleService.hasAny(INSTITUTION_CREATOR_ROLES));
   readonly addingInstitution = signal<string | null>(null);
   readonly departments = signal<DepartmentModel[]>([]);
+  // Genel Müdürlük / GMY seçilince birim adının sağında o birimin evrak sorumlusu (otomatik zimmet kişisi) gösterilir
+  readonly #officers = toSignal(inject(AutoAllocationService).getOfficers(), { initialValue: [] });
+  readonly #officerByRoot = computed(() => officersByRoot(this.#officers()));
+  readonly #departmentById = computed(() => new Map(this.departments().map(d => [idKey(d.id) ?? '', d])));
+
+  recipientOfficer(departmentId: DepartmentModel['id'] | null | undefined): string | null {
+    return recipientOfficerName(departmentId, this.#departmentById(), this.#officerByRoot());
+  }
   readonly departmentsLoading = signal(true);
 
   // ---- Form ----
@@ -659,6 +671,7 @@ export default class SeriKayit implements OnInit, OnDestroy {
   /** Form sıfırlanır; sabitlenen alanlar, ardından ön kayıt bilgileri ve barkod numarası uygulanır */
   private applyItem(item: SerialQueueItem): void {
     this.errorText.set(null);
+    this.resetRequired();
     this.form.reset({
       documentNumber: '', institution: null, orginalNo: '', documentDate: '', subject: '', documentTypeId: null,
       securityDegree: DEFAULTS.securityDegree, urgencyDegree: DEFAULTS.urgencyDegree
@@ -792,23 +805,69 @@ export default class SeriKayit implements OnInit, OnDestroy {
 
   // ========== Kaydet ==========
 
-  /** Kayıt / yayın için eksikler; yayın kuralları backend'deki Atlas doğrulamasıyla aynı */
-  private validate(publish: boolean): string | null {
-    const no = this.form.controls.documentNumber;
-    if (!no.value) return 'Evrak numarası girilmedi.';
-    if (no.invalid) return 'Evrak numarası 2026/12345678 biçiminde olmalı.';
-    if (!publish) return null;
+  // ---- Zorunlu alanlar (Evrak Kayıt ile aynı) ----
+  // Kaydet ve Kaydet / Yayınla öncesi tüm alanlar dolu olmalı; eksikse kayıt yapılmaz, eksikler pencerede listelenir ve
+  // alanlar turuncu çerçeveyle işaretlenir. Alan doldukça işaret kalkar; sıradaki belgeye geçince sıfırlanır.
+  readonly missingFields = signal<string[] | null>(null);
+  readonly invalidKeys = signal<ReadonlySet<RequiredKey>>(new Set());
+  private missingFocusId: string | null = null;
+  private showRequired = false;
 
+  private missingRequired(): { key: RequiredKey; label: string; focusId: string | null }[] {
     const v = this.form.getRawValue();
-    const missing: string[] = [];
+    const missing: { key: RequiredKey; label: string; focusId: string | null }[] = [];
+    const no = this.form.controls.documentNumber;
+    if (!no.value) missing.push({ key: 'documentNumber', label: 'Evrak No', focusId: 'sk-number' });
+    else if (no.invalid) missing.push({ key: 'documentNumber', label: 'Evrak No (2026/12345678 biçiminde olmalı)', focusId: 'sk-number' });
+    if (!v.securityDegree) missing.push({ key: 'securityDegree', label: 'Gizlilik Derecesi', focusId: 'sk-security' });
+    if (!v.documentTypeId) missing.push({ key: 'documentTypeId', label: 'Evrak Türü', focusId: 'sk-type' });
+    if (!v.documentDate) missing.push({ key: 'documentDate', label: 'Evrak Tarihi', focusId: 'sk-date' });
+    if (!v.urgencyDegree) missing.push({ key: 'urgencyDegree', label: 'İvedilik Derecesi', focusId: 'sk-urgency' });
+    if (!v.orginalNo?.toString().trim()) missing.push({ key: 'orginalNo', label: 'Orjinal Belge No', focusId: 'sk-original' });
+    if (!v.subject?.trim()) missing.push({ key: 'subject', label: 'Konusu', focusId: 'sk-subject' });
     // "Dilekçe / Talep" kurumunun kimliği -1; seçilmedi = null / 0
     const institutionId = v.institution?.id;
-    if (institutionId === null || institutionId === undefined || institutionId === 0) missing.push('Nereden');
-    if (!v.documentDate) missing.push('Tarih');
-    if (!v.subject?.trim()) missing.push('Konu');
-    if (!v.securityDegree) missing.push('Gizlilik');
-    if (missing.length) return `Yayın için eksik: ${missing.join(', ')}.`;
-    return null;
+    if (institutionId === null || institutionId === undefined || institutionId === 0) {
+      missing.push({ key: 'institution', label: 'Nereden', focusId: null });
+    }
+    if (!this.recipients().length) missing.push({ key: 'recipients', label: 'Nereye (en az bir birim)', focusId: null });
+    return missing;
+  }
+
+  // Form ya da alıcılar değişince işaretler güncellenir (yalnızca bir kayıt denemesinden sonra)
+  private refreshInvalid(): void {
+    if (!this.showRequired) return;
+    this.invalidKeys.set(new Set(this.missingRequired().map(m => m.key)));
+  }
+
+  readonly #invalidOnForm = this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => this.refreshInvalid());
+  readonly #invalidOnRecipients = effect(() => {
+    this.recipients();
+    this.refreshInvalid();
+  });
+
+  private resetRequired(): void {
+    this.showRequired = false;
+    this.invalidKeys.set(new Set());
+  }
+
+  // Eksik varsa pencereyi açar, alanları işaretler ve false döner
+  private checkRequired(): boolean {
+    const missing = this.missingRequired();
+    this.showRequired = missing.length > 0;
+    this.invalidKeys.set(new Set(missing.map(m => m.key)));
+    if (!missing.length) return true;
+    this.missingFocusId = missing[0].focusId;
+    this.missingFields.set(missing.map(m => m.label));
+    setTimeout(() => document.querySelector<HTMLButtonElement>('#sk-missing-ok')?.focus());
+    return false;
+  }
+
+  closeMissing(): void {
+    this.missingFields.set(null);
+    const id = this.missingFocusId;
+    this.missingFocusId = null;
+    if (id) setTimeout(() => document.getElementById(id)?.focus());
   }
 
   save(publish: boolean): void {
@@ -818,12 +877,7 @@ export default class SeriKayit implements OnInit, OnDestroy {
     // Başkasında açık belge: önce Kilidi Aç
     if (this.lock()) return;
 
-    const problem = this.validate(publish);
-    if (problem) {
-      this.errorText.set(problem);
-      this.focusFirstEmpty();
-      return;
-    }
+    if (!this.checkRequired()) return;
     this.errorText.set(null);
 
     const v = this.form.getRawValue();
@@ -892,8 +946,8 @@ export default class SeriKayit implements OnInit, OnDestroy {
   // ========== Klavye / odak ==========
 
   private onKeydown(e: KeyboardEvent): void {
-    // Belge Yükle penceresi açıkken kısayollar çalışmaz
-    if (this.uploadDoc()) return;
+    // Belge Yükle ya da eksik bilgi penceresi açıkken kısayollar çalışmaz
+    if (this.uploadDoc() || this.missingFields()) return;
     // F2: numara okutma alanına odak (zarftaki QR okutulacak); her durumda çalışır
     if (e.key === 'F2') {
       e.preventDefault();

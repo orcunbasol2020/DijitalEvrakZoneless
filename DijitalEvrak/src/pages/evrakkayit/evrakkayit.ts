@@ -2,12 +2,14 @@ import { idKey } from '../../models/ids';
 import { ChangeDetectionStrategy, Component, DestroyRef, ViewEncapsulation, signal, computed, effect, inject, OnInit } from '@angular/core';
 import { FormBuilder, FormGroup, Validators, ReactiveFormsModule, FormsModule, FormControl } from '@angular/forms';
 import { Router } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
 import { FlexiToastService } from 'flexi-toast';
 import GenericModel from '../../../components/generic-model/generic-model';
 import { CommonModule } from '@angular/common';
 import { BreadcrumbModel } from '../layouts/breadcrumb/breadcrumb';
 import { IncomingDocumentService } from '../../services/incomingdocument';
+import { AutoAllocationService, officersByRoot, recipientOfficerName } from '../../services/auto-allocation';
 import { QrDocumentLookup, QrLookupStep } from '../../services/qr-document-lookup';
 import { ScanPoolPullModal } from '../../../components/scan-pool-pull-modal/scan-pool-pull-modal';
 import { DepartmentId } from '../../models/ids';
@@ -596,6 +598,15 @@ export default class Evrakkayit implements OnInit {
     }
     return dup;
   });
+
+  // Genel Müdürlük / GMY seçilince birim adının sağında o birimin evrak sorumlusu (otomatik zimmet kişisi) gösterilir
+  readonly #officers = toSignal(inject(AutoAllocationService).getOfficers(), { initialValue: [] });
+  readonly #officerByRoot = computed(() => officersByRoot(this.#officers()));
+  readonly #departmentById = computed(() => new Map(this.departments().map(d => [idKey(d.id) ?? '', d])));
+
+  recipientOfficer(departmentId: DepartmentModel['id'] | null | undefined): string | null {
+    return recipientOfficerName(departmentId, this.#departmentById(), this.#officerByRoot());
+  }
 
   // Nereye'de seçilebilen birimler: daire başkanlığı ve üstü (altındaki şube / birimler listelenmez)
   private readonly recipientDepartmentList = computed(() => recipientDepartments(this.departments()));

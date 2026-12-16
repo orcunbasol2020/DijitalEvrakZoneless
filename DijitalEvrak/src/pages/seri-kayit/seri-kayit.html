@@ -26,7 +26,7 @@
       </summary>
       <div class="sk-keys-panel">
         <div class="sk-keys-row"><span class="sk-keys-combo"><kbd>Ctrl</kbd>+<kbd>Enter</kbd></span> Kaydet</div>
-        <div class="sk-keys-row"><span class="sk-keys-combo"><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Enter</kbd></span> Kaydet + Yayınla</div>
+        <div class="sk-keys-row"><span class="sk-keys-combo"><kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Enter</kbd></span> Kaydet / Yayınla</div>
         <div class="sk-keys-row"><span class="sk-keys-combo"><kbd>Alt</kbd>+<kbd>→</kbd></span> İleri</div>
         <div class="sk-keys-row"><span class="sk-keys-combo"><kbd>F2</kbd></span> Numara okut (gizli evrak)</div>
       </div>
@@ -251,7 +251,7 @@
               <div class="sk-grid">
                 <div class="zm-field">
                   <label for="sk-number" class="zm-field-label">Evrak No</label>
-                  <input id="sk-number" type="text" class="form-control ok-input sk-number" formControlName="documentNumber"
+                  <input id="sk-number" type="text" class="form-control ok-input sk-number" formControlName="documentNumber" [class.is-required]="invalidKeys().has('documentNumber')"
                     (input)="onNumberInput($event)"
                     [class.is-invalid]="form.controls.documentNumber.invalid && form.controls.documentNumber.dirty">
                 </div>
@@ -263,7 +263,7 @@
                       <span class="material-symbols-outlined">keep</span>
                     </button>
                   </label>
-                  <select id="sk-security" class="form-select ok-input" formControlName="securityDegree">
+                  <select id="sk-security" class="form-select ok-input" formControlName="securityDegree" [class.is-required]="invalidKeys().has('securityDegree')">
                     @for (o of securityDegreeOptions; track o.value) {
                       <option [ngValue]="o.value">{{ o.label }}</option>
                     }
@@ -291,7 +291,7 @@
                       <span class="material-symbols-outlined">keep</span>
                     </button>
                   </label>
-                  <select id="sk-type" class="form-select ok-input" formControlName="documentTypeId">
+                  <select id="sk-type" class="form-select ok-input" formControlName="documentTypeId" [class.is-required]="invalidKeys().has('documentTypeId')">
                     <option [ngValue]="null">Seçiniz</option>
                     @for (o of documentTypeOptions(); track o.value) {
                       <option [ngValue]="o.value">{{ o.label }}</option>
@@ -300,7 +300,7 @@
                 </div>
                 <div class="zm-field">
                   <label for="sk-date" class="zm-field-label">Evrak Tarihi</label>
-                  <input id="sk-date" type="date" class="form-control ok-input" formControlName="documentDate">
+                  <input id="sk-date" type="date" class="form-control ok-input" formControlName="documentDate" [class.is-required]="invalidKeys().has('documentDate')">
                 </div>
                 <div class="zm-field">
                   <label for="sk-urgency" class="zm-field-label sk-label">
@@ -310,7 +310,7 @@
                       <span class="material-symbols-outlined">keep</span>
                     </button>
                   </label>
-                  <select id="sk-urgency" class="form-select ok-input" formControlName="urgencyDegree">
+                  <select id="sk-urgency" class="form-select ok-input" formControlName="urgencyDegree" [class.is-required]="invalidKeys().has('urgencyDegree')">
                     @for (o of urgencyDegreeOptions; track o.value) {
                       <option [ngValue]="o.value">{{ o.label }}</option>
                     }
@@ -318,17 +318,17 @@
                 </div>
                 <div class="zm-field">
                   <label for="sk-original" class="zm-field-label">Orjinal Belge No</label>
-                  <input id="sk-original" type="text" class="form-control ok-input" formControlName="orginalNo">
+                  <input id="sk-original" type="text" class="form-control ok-input" formControlName="orginalNo" [class.is-required]="invalidKeys().has('orginalNo')">
                 </div>
               </div>
 
               <div class="zm-field">
                 <label for="sk-subject" class="zm-field-label">Konusu</label>
-                <input id="sk-subject" type="text" class="form-control ok-input" formControlName="subject" maxlength="100">
+                <input id="sk-subject" type="text" class="form-control ok-input" formControlName="subject" maxlength="100" [class.is-required]="invalidKeys().has('subject')">
               </div>
 
               <!-- Nereden -->
-              <div class="zm-field" id="sk-institution">
+              <div class="zm-field" id="sk-institution" [class.is-required]="invalidKeys().has('institution')">
                 <label class="zm-field-label sk-label">
                   Nereden
                   <button type="button" class="sk-pin" tabindex="-1" [class.is-on]="isPinned('institution')" (click)="togglePin('institution')"
@@ -346,7 +346,7 @@
               </div>
 
               <!-- Nereye: birim ekle; her birimde Gereği / Bilgi -->
-              <div class="zm-field">
+              <div class="zm-field" [class.is-required]="invalidKeys().has('recipients')">
                 <label class="zm-field-label sk-label">
                   Nereye
                   @if (recipients().length) { <span class="sk-count">{{ recipients().length }}</span> }
@@ -365,6 +365,9 @@
                     @for (r of recipients(); track r.departmentId) {
                       <li class="sk-recipient">
                         <span class="sk-recipient-name" [title]="r.name">{{ r.name }}</span>
+                        @if (recipientOfficer(r.departmentId); as officer) {
+                          <span class="sk-recipient-officer" [title]="'Evrak sorumlusu: ' + officer">({{ officer }})</span>
+                        }
                         <button type="button" class="sk-action" [class.is-info]="!r.actionRequired"
                           (click)="toggleRecipientAction(r)" title="Gereği / Bilgi değiştir">
                           {{ r.actionRequired ? 'Gereği' : 'Bilgi' }}
@@ -400,10 +403,8 @@
                   [title]="publishTitle()" (click)="save(true)">
                   @if (saving() === 'publish') {
                     <span class="spinner-border spinner-border-sm"></span>
-                  } @else {
-                    <span class="zimmet-submit-icon material-symbols-outlined">publish</span>
                   }
-                  <span class="zimmet-submit-text">Kaydet + Yayınla</span>
+                  <span class="zimmet-submit-text">Kaydet / Yayınla</span>
                 </button>
               </div>
 
@@ -418,6 +419,35 @@
 
 @if (addingInstitution() !== null) {
   <app-institution-create-dialog [initialName]="addingInstitution()!" (closed)="onInstitutionCreated($event)" />
+}
+
+<!-- Eksik bilgi: Kaydet / Kaydet-Yayınla öncesi zorunlu alanlar (Evrak Kayıt ile aynı); kayıt yapılmaz -->
+@if (missingFields(); as fields) {
+  <div class="modal-overlay" (click)="closeMissing()">
+    <div class="modal-box ship-modal sk-missing-modal" role="alertdialog" aria-modal="true" aria-labelledby="sk-missing-title"
+      aria-describedby="sk-missing-sub" (click)="$event.stopPropagation()" (keydown.escape)="closeMissing()">
+      <div class="ship-head">
+        <span class="ship-head-icon"><span class="material-symbols-outlined">error</span></span>
+        <div class="ship-head-text">
+          <h5 id="sk-missing-title" class="ship-head-title">Eksik bilgi var</h5>
+          <div id="sk-missing-sub" class="ship-head-sub">Kayıt yapılmadı. Aşağıdaki alanları doldurup tekrar deneyin.</div>
+        </div>
+        <button type="button" class="ship-close" title="Kapat" aria-label="Kapat" (click)="closeMissing()">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+      <div class="ship-body">
+        <ul class="sk-missing-list">
+          @for (f of fields; track f) {
+            <li><span class="material-symbols-outlined">error</span>{{ f }}</li>
+          }
+        </ul>
+      </div>
+      <div class="ship-foot">
+        <button type="button" id="sk-missing-ok" class="btn btn-primary" (click)="closeMissing()">Tamam</button>
+      </div>
+    </div>
+  </div>
 }
 
 <!-- Belge Yükle: taranmış belgesi olmayan evraka PDF (Evrak Kayıt ile aynı pencere) -->
