@@ -1,7 +1,7 @@
 /* ============================================================
    Evrak Kayıt (QR Okut) ekranı
    Ortak zm-* / ok-* sınıfları zimmet.css ve onkayit.css'ten gelir; burada
-   yalnızca "Belge henüz taranmamış" sonucunun altındaki aksiyon kartları var.
+   yalnızca "Evrak ön kaydı oluşturulamadı" sonucunun altındaki aksiyon kartı var.
    ============================================================ */
 
 .qk-actions {

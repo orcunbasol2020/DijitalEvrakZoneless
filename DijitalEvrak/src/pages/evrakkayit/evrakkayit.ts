@@ -8,9 +8,13 @@ import GenericModel from '../../../components/generic-model/generic-model';
 import { CommonModule } from '@angular/common';
 import { BreadcrumbModel } from '../layouts/breadcrumb/breadcrumb';
 import { IncomingDocumentService } from '../../services/incomingdocument';
+import { QrDocumentLookup, QrLookupStep } from '../../services/qr-document-lookup';
+import { ScanPoolPullModal } from '../../../components/scan-pool-pull-modal/scan-pool-pull-modal';
+import { DepartmentId } from '../../models/ids';
 import { isPdfBlob, pdfObjectUrl } from '../../services/pdf-blob';
 import { ScannedDocumentService } from '../../services/scanneddocument';
 import { printSingleLabels, readLabelFormat } from '../../utils/label-print';
+import { documentYearOptions, isValidDocumentNo, normalizeDocumentNo, withDocumentYear } from '../../utils/document-number';
 import { Department, DepartmentModel, recipientDepartments } from '../../services/department';
 import { ExternalInstitutionModel, INSTITUTION_CREATOR_ROLES, INSTITUTION_MIN_SEARCH, institutionSearch } from '../../services/external-institution';
 import { InstitutionCreateDialog } from '../../components/institution-create-dialog/institution-create-dialog';
@@ -56,6 +60,36 @@ const DETAIL_DEFAULTS = {
   languageId: 1,
 } as const;
 
+// Kaydet/Yayınla sonrası sıradaki evrak taslağında dolu kalan alanlar (Seri Kayıt'taki "Sabitle" gibi); seçim tarayıcıda
+// hatırlanır, varsayılan Konu. Nereden her zaman kalır.
+// Gizlilik sabitlenmez: numara kutusundaki çivi evrak numarası sabitleniyor gibi anlaşılıyordu
+// Nereden sabitlenmez, her zaman taşınır (seri kayıtta evraklar aynı kurumdan gelir)
+type EvrakPinKey = 'subject' | 'documentTypeId' | 'urgencyDegree' | 'recipients';
+const PIN_KEYS: readonly EvrakPinKey[] = ['subject', 'documentTypeId', 'urgencyDegree', 'recipients'];
+const PINS_STORAGE_KEY = 'evrakKayit.pins.v2';
+const DEFAULT_PINS: EvrakPinKey[] = ['subject'];
+
+/**
+ * Seri gizli evrak kaydı: Kaydet/Yayınla sonrası açılan yeni evrak taslağının alanları (sabitlenen alanlar ve memurun
+ * numarayı okutmadan önce taslağa girdikleri); okutulan evrak açılınca evrakın boş alanlarına yazılır
+ */
+interface NextDocumentCarry {
+  subject: string | null;
+  institution: ExternalInstitutionModel | null;
+  securityDegree: SecurityDegreeEnum | null;
+  urgencyDegree: UrgencyDegreeEnum | null;
+  documentTypeId: DocumentTypeEnum | null;
+  documentDate: string | null;
+  orginalNo: string | null;
+  recipients: { departmentId: DepartmentId; departmentName: string; actionRequired: boolean }[];
+  /** Taslakta numara yazılıp Kaydet/Yayınla'ya basıldı: evrak açılınca alanlar yazılır ve yayına gönderilir */
+  publish?: boolean;
+}
+
+// Kaydet öncesi zorunlu alanlar (eksikse turuncu çerçeve)
+type RequiredKey = 'securityDegree' | 'documentTypeId' | 'documentDate' | 'urgencyDegree' | 'orginalNo' | 'subject'
+  | 'institution' | 'recipients';
+
 // Ek açıklaması için sunucunun kabul ettiği en fazla karakter
 const ATTACHMENT_DESCRIPTION_MAX = 1000;
 
@@ -99,7 +133,8 @@ interface AttachmentUpload {
     DragDropModule,
     AtlasTransferDetail,
     AtlasErrorDetail,
-    InstitutionCreateDialog
+    InstitutionCreateDialog,
+    ScanPoolPullModal
   ],
   templateUrl: './evrakkayit.html',
   // Görsel dil Ön Kayıt / Zimmet ekranlarıyla aynı; ortak zm-* sınıfları
@@ -125,6 +160,296 @@ export default class Evrakkayit implements OnInit {
       // Barkod (Code 128) yalnızca İngilizce harf, rakam ve işaretleri basabilir
       this.toast.showToast('Etiket basılamadı', err instanceof Error ? err.message : 'Etiket oluşturulamadı.', 'error');
     }
+  }
+
+  // ---- Sıradaki evrak (gizli evrakların art arda kaydı) ----
+  // Kaydet/Yayınla başarılı olunca kaydedilen evrak ekrandan çıkar ve form yeni evrak taslağına döner: sabitlenen
+  // Nereden ile sabitlenen alanlar (varsayılan Konu) kalır, diğerleri yeni evrak gibi gelir (Belge Tarihi bugün), numara kutusunun altında
+  // sıradaki evrak numarası alanı açılır. Numara bu ekranda QR Okut kurallarıyla aranır (QrDocumentLookup; ön kaydı
+  // yoksa kendiliğinden açılır), evrak aynı ekranda yüklenir ve taslaktaki alanlar evrakın boş alanlarına yazılır.
+  readonly nextOpen = signal(false);
+  private readonly qrLookup = inject(QrDocumentLookup);
+  /** Sıradaki evrak aranıyor / taranmış belge aktarılıyor */
+  readonly nextLoading = signal<QrLookupStep | null>(null);
+  // Numaranın birden fazla taraması varsa Taranandan Çek penceresi açılır; seçim sonrası taslak bununla aktarılır
+  readonly scanPullCode = signal<string | null>(null);
+  private scanPullCarry: NextDocumentCarry | null = null;
+  // Aynı anda iki evrak yüklenirse yalnızca sonuncunun cevabı ekrana yazılır
+  private loadSeq = 0;
+  /** Taslağa geçmeden önce kaydedilen evrakın numarası */
+  readonly nextSavedNo = signal('');
+  readonly yearOptions = documentYearOptions();
+  readonly nextYear = signal(this.yearOptions[0]);
+  /** Alandaki yazı (yalnızca yıl seçiminin görünürlüğü için) */
+  readonly nextTyped = signal('');
+  readonly nextHasYear = computed(() => this.nextTyped().includes('/'));
+  /** Alandaki numara yıl ile birlikte (alt özet ve taslaktan Kaydet/Yayınla için) */
+  readonly nextCode = computed(() => normalizeDocumentNo(withDocumentYear(this.nextTyped(), this.nextYear())));
+  readonly nextCodeValid = computed(() => isValidDocumentNo(this.nextCode()));
+  // Taslaktan Kaydet/Yayınla ile açılan evrak: alıcılar okununca kendiliğinden yayına gönderilir
+  private autoPublishPending = false;
+  // Taşınan alıcılar, evrakın kayıtlı alıcıları okunduktan sonra (alıcısı yoksa) yazılır
+  private carriedRecipients: NextDocumentCarry['recipients'] | null = null;
+
+  // ---- Sabitle ----
+  readonly pins = signal<ReadonlySet<EvrakPinKey>>(this.readPins());
+
+  isPinned(key: EvrakPinKey): boolean {
+    return this.pins().has(key);
+  }
+
+  togglePin(key: EvrakPinKey) {
+    const next = new Set(this.pins());
+    if (next.has(key)) next.delete(key); else next.add(key);
+    this.pins.set(next);
+    try { localStorage.setItem(PINS_STORAGE_KEY, JSON.stringify([...next])); } catch { /* depolama kapalı olabilir */ }
+  }
+
+  private readPins(): Set<EvrakPinKey> {
+    try {
+      const raw = localStorage.getItem(PINS_STORAGE_KEY);
+      // Eskiden kaydedilmiş, artık sabitlenemeyen alanlar (gizlilik) yok sayılır
+      return new Set(raw ? (JSON.parse(raw) as EvrakPinKey[]).filter(k => PIN_KEYS.includes(k)) : DEFAULT_PINS);
+    } catch {
+      return new Set(DEFAULT_PINS);
+    }
+  }
+
+  // Kaydedilen evrak ekrandan kaldırılır (sekmeler, önizleme, ekler, yayın durumu); form yeni evrak gibi boşalır,
+  // sabitlenen alanlar düzenlenebilir hâlde kalır. Taslakta kaydetme kapalıdır, önce numara okutulur.
+  private openNext(savedNo: string) {
+    const v = this.form.getRawValue();
+    const pinned = (key: EvrakPinKey) => this.isPinned(key);
+    const rows = pinned('recipients') ? this.recipientRows().filter(r => r.control.value?.id) : [];
+
+    this.clearLoadedDocument();
+
+    this.form.reset({
+      id: '', qrCode: '', orginalNo: '', nereden: '', nereye: '', documentDate: '', notes: '', documentName: '',
+      subject: pinned('subject') ? v.subject ?? '' : '',
+      externalInstitutionId: v.externalInstitutionId ?? null,
+      documentTypeId: pinned('documentTypeId') ? v.documentTypeId ?? null : null,
+      securityDegree: DETAIL_DEFAULTS.securityDegree,
+      urgencyDegree: pinned('urgencyDegree') ? v.urgencyDegree ?? DETAIL_DEFAULTS.urgencyDegree : DETAIL_DEFAULTS.urgencyDegree
+    });
+    this.formDetail.reset({
+      id: '', status: '', electronicCopy: DETAIL_DEFAULTS.electronicCopy, languageId: DETAIL_DEFAULTS.languageId,
+      pageCount: '', hasAttachment: null, attachmentDescription: '', ocrStatus: '', release: ''
+    });
+    // Konu boş kalır (sabitlenmediyse); okutulan evrakta boşsa "Fiziki Evrak" orada yazılır
+    this.applyNoFileDefaults(false);
+
+    this.setRecipientRows(rows.map(r => this.createRecipientRow(r.control.value, r.actionRequired)));
+    this.ensureRecipientRow();
+
+    this.nextSavedNo.set(savedNo);
+    this.nextTyped.set('');
+    this.nextOpen.set(true);
+    this.focusNextInput();
+  }
+
+  // Yüklü evrak ekrandan kaldırılır: yayın durumu, önizleme, ekler, alıcılar, sekmeler; formlar varsayılana döner
+  private clearLoadedDocument() {
+    this.loadSeq++;
+    this.resetRequired();
+    this.loadedDoc.set(null);
+    this.loadedStatus.set(null);
+    this.publishState.set(PublishStatusEnum.Yayinlanmadi);
+    this.activeStatus.set(false);
+    this.publishError.set(null);
+    this.publishRejection.set(null);
+    this.lastValidation.set(null);
+    this.setTab('general');
+    this.clearPdf();
+    this.hasDocument.set(false);
+    this.pdfSuggestions.set({});
+    this.attachments.set([]);
+    this.closeAttachmentPreview();
+    this.transactionData.set([]);
+    this.savedRecipients = [];
+    this.recipientsLoading.set(false);
+    this.recipientsLoadFailed.set(false);
+    this.setRecipientRows([]);
+    this.carriedRecipients = null;
+    this.autoPublishPending = false;
+
+    this.form.reset({
+      id: '', qrCode: '', orginalNo: '', subject: '', nereden: '', nereye: '', documentDate: '', notes: '',
+      documentName: '', externalInstitutionId: null, documentTypeId: null,
+      securityDegree: DETAIL_DEFAULTS.securityDegree, urgencyDegree: DETAIL_DEFAULTS.urgencyDegree
+    });
+    this.formDetail.reset({
+      id: '', status: '', electronicCopy: DETAIL_DEFAULTS.electronicCopy, languageId: DETAIL_DEFAULTS.languageId,
+      pageCount: '', hasAttachment: null, attachmentDescription: '', ocrStatus: '', release: ''
+    });
+  }
+
+  // Evrak sayfa değiştirmeden bu ekranda açılır (sıradaki evrak, önceki evrak, vazgeç)
+  private loadDocument(code: string, carry: NextDocumentCarry | null, noFileDefaults: boolean) {
+    this.incomingDocumentService.setSelectedIncomingDocument(code);
+    this.incomingDocumentService.setIncomingDocumentUpdateType('2');
+    this.nextOpen.set(false);
+    this.nextLoading.set(null);
+    this.clearLoadedDocument();
+    this.loadByQrCode(code, carry, noFileDefaults);
+  }
+
+  // Sıradaki evrakın numarası bu ekranda aranır; açılabiliyorsa taslakla birlikte yüklenir
+  private async lookupNext(code: string, publish: boolean) {
+    if (this.nextLoading()) return;
+    const carry: NextDocumentCarry = { ...this.draftCarry(), publish };
+
+    this.nextLoading.set('search');
+    const outcome = await this.qrLookup.resolve(code, step => this.nextLoading.set(step));
+    // Arama sürerken vazgeçildiyse (taslak kapandı) sonuç yok sayılır
+    if (!this.nextOpen()) return;
+    this.nextLoading.set(null);
+
+    switch (outcome.kind) {
+      case 'open':
+        // Kaydı yapılmış evrak sıradaki evrak olarak açılmaz; taslak kalır, başka numara okutulur
+        if (outcome.registered) {
+          this.toast.showToast('Evrak zaten kayıtlı', `${code} numaralı evrakın kaydı yapılmış. Sıradaki evrakın numarasını okutun.`, 'warning');
+          const input = document.querySelector<HTMLInputElement>('#ek-next-input');
+          if (input) input.value = '';
+          this.nextTyped.set('');
+          break;
+        }
+        this.loadDocument(code, carry, outcome.noFile);
+        return;
+      case 'choose-scan':
+        this.scanPullCarry = carry;
+        this.scanPullCode.set(code);
+        return;
+      case 'not-found':
+        this.toast.showToast('Evrak ön kaydı bulunamadı', 'Girilen numaraya ait evrak ön kaydı bulunamadı.', 'error');
+        break;
+      case 'not-scanned':
+        this.toast.showToast('Belge henüz taranmamış', 'Tarama işlemi tamamlandıktan sonra kayıt yapılabilir.', 'warning');
+        break;
+    }
+    this.focusNextInput();
+  }
+
+  onScanPulled(code: string) {
+    const carry = this.scanPullCarry;
+    this.scanPullCode.set(null);
+    this.scanPullCarry = null;
+    this.toast.showToast('Başarılı', `Taranmış belge ${code} numaralı evraka bağlandı.`, 'success');
+    this.loadDocument(code, carry, false);
+  }
+
+  closeScanPull() {
+    this.scanPullCode.set(null);
+    this.scanPullCarry = null;
+    this.focusNextInput();
+  }
+
+  // Taslaktaki alanlar sıradaki evraka aktarılır
+  private draftCarry(): NextDocumentCarry {
+    const v = this.form.getRawValue();
+    return {
+      subject: v.subject?.trim() || null,
+      institution: v.externalInstitutionId ?? null,
+      securityDegree: v.securityDegree ?? null,
+      urgencyDegree: v.urgencyDegree ?? null,
+      documentTypeId: v.documentTypeId ?? null,
+      documentDate: v.documentDate || null,
+      orginalNo: v.orginalNo?.trim() || null,
+      recipients: this.recipientRows()
+        .filter(r => r.control.value?.id)
+        .map(r => ({ departmentId: r.control.value!.id, departmentName: r.control.value!.name, actionRequired: r.actionRequired }))
+    };
+  }
+
+  // Vazgeç: taslak bırakılır, kaydedilen evrak yeniden açılır
+  closeNext() {
+    const saved = this.nextSavedNo();
+    if (saved) this.loadDocument(saved, null, false);
+    else this.nextOpen.set(false);
+  }
+
+  setNextYear(year: number | string) {
+    this.nextYear.set(Number(year));
+    this.focusNextInput();
+  }
+
+  private focusNextInput() {
+    setTimeout(() => document.querySelector<HTMLInputElement>('#ek-next-input')?.focus());
+  }
+
+  // Okuyucu '/' yerine '.' gönderse bile alanda anında '/' görünür (QR Okut'taki gibi)
+  onNextInput(event: Event) {
+    const input = event.target as HTMLInputElement;
+    const normalized = normalizeDocumentNo(input.value);
+    if (normalized !== input.value) {
+      const caret = input.selectionStart;
+      input.value = normalized;
+      input.setSelectionRange(caret, caret);
+    }
+    this.nextTyped.set(input.value);
+  }
+
+  onNextKeydown(event: KeyboardEvent) {
+    if (this.nextLoading()) {
+      event.preventDefault();
+      return;
+    }
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      this.closeNext();
+      return;
+    }
+    if (event.key !== 'Enter') return;
+    event.preventDefault();
+
+    const input = event.target as HTMLInputElement;
+    const code = normalizeDocumentNo(withDocumentYear(input.value, this.nextYear()));
+    if (!code) return;
+    // Yanlış okutulan barkod ön kayıt açtırmasın diye numara burada da denetlenir
+    if (!isValidDocumentNo(code)) {
+      this.toast.showToast('Geçerli bir evrak no girin', 'Evrak numarası yıl ve eğik çizgi ile başlar (ör. 2026/12345678).', 'warning');
+      return;
+    }
+    if (code === this.nextSavedNo()) {
+      this.toast.showToast('Bilgi', 'Bu evrak az önce kaydedildi; sıradaki evrakın numarasını okutun.', 'warning');
+      return;
+    }
+    this.lookupNext(code, false);
+  }
+
+  // Taslakta numara yazılıp Enter yerine Kaydet/Yayınla'ya basıldı: evrak açılır, taslak yazılır ve yayınlanır
+  private publishNext() {
+    const code = this.nextCode();
+    if (!this.nextCodeValid()) {
+      this.toast.showToast('Geçerli bir evrak no girin', 'Önce sıradaki evrakın numarasını okutun (ör. 2026/12345678).', 'warning');
+      this.focusNextInput();
+      return;
+    }
+    if (code === this.nextSavedNo()) {
+      this.toast.showToast('Bilgi', 'Bu evrak az önce kaydedildi; sıradaki evrakın numarasını okutun.', 'warning');
+      return;
+    }
+    this.lookupNext(code, true);
+  }
+
+  // Taşınan alanlar yalnızca evrakta boşsa yazılır (ön kayıtta girilmiş bilgi korunur)
+  private applyCarry(carry: NextDocumentCarry, doc: IncomingDocumentModel) {
+    if (carry.subject && !doc.subject?.trim()) this.form.patchValue({ subject: carry.subject });
+    const institutionId = doc.externalInstitutionId;
+    if (carry.institution && (institutionId === null || institutionId === undefined || institutionId === 0)) {
+      this.externalInstitutionControl.setValue(carry.institution);
+    }
+    // Ön kayıtta gizlilik / ivedilik girilmez; Tasnif Dışı ve Normal yalnızca varsayılandır
+    if (carry.securityDegree && (!doc.securityDegree || doc.securityDegree === SecurityDegreeEnum.Unclassified)) {
+      this.securityDegreeControl.setValue(carry.securityDegree);
+    }
+    if (carry.urgencyDegree && (!doc.urgencyDegree || doc.urgencyDegree === UrgencyDegreeEnum.Normal)) {
+      this.form.patchValue({ urgencyDegree: carry.urgencyDegree });
+    }
+    if (carry.documentTypeId && !doc.documentTypeId) this.form.patchValue({ documentTypeId: carry.documentTypeId });
+    if (carry.documentDate && !doc.documentDate) this.form.patchValue({ documentDate: carry.documentDate });
+    if (carry.orginalNo && !doc.orginalNo?.trim()) this.form.patchValue({ orginalNo: carry.orginalNo });
   }
 
   // Sol karttaki sekmeler (Bootstrap tab JS yerine sinyal ile yönetilir)
@@ -596,6 +921,7 @@ export default class Evrakkayit implements OnInit {
     this.form.controls['qrCode'].valueChanges.subscribe(v => this.documentNo.set(v ?? ''));
     this.form.controls['securityDegree'].valueChanges.subscribe(v =>
       this.selectedSecurityDegree.set(v ?? DETAIL_DEFAULTS.securityDegree));
+    this.form.valueChanges.subscribe(() => this.refreshInvalid());
     this.form.controls['documentTypeId'].valueChanges.subscribe(v =>
       this.extraDocumentType.set(extraIncomingDocumentType(v)));
 
@@ -607,50 +933,66 @@ export default class Evrakkayit implements OnInit {
       return;
     }
 
-    // QR Okut > Belge Yüklemeden Kayda Geç ile gelindiyse (işaret okununca silinir)
+    // QR Okut'tan dosyasız evrakla gelindiyse (işaret okununca silinir)
     const noFileDefaults = this.incomingDocumentService.takeNoFileDefaults();
 
     if (this.incomingDocumentService.currentIncomingDocumentUpdateType == "1") {
       this.getir(id);
     } else {
-      this.incomingDocumentService.GetByQrCode(id).subscribe(doc => {
-        if (!doc) return;
-
-        this.loadedStatus.set(doc.status ?? null);
-        this.loadedDoc.set(doc);
-        if (doc.status) this.docStatus.set(doc.status);
-        this.applyPublishState(doc);
-
-        // Belge yüklenmemiş olsa da kayıt yapılabilir; dosya sonradan eklenebilir
-        if (!doc.documentName) {
-          this.toast.showToast(
-            "Belge henüz taranmamış",
-            "Belge dosyası olmadan kayıt yapabilir, dosyayı sonradan yükleyebilirsiniz."
-          );
-        }
-
-        this.form.patchValue({
-          ...doc,
-          externalInstitutionId: null,
-          documentDate: doc.documentDate?.split('T')[0],
-          securityDegree: doc.securityDegree ?? DETAIL_DEFAULTS.securityDegree,
-          urgencyDegree: doc.urgencyDegree ?? DETAIL_DEFAULTS.urgencyDegree
-        });
-
-        this.applyDocumentFile(doc);
-
-        this.loadRecipients(doc.id);
-        this.loadAttachments(doc.id);
-        this.applyExternalInstitution(doc);
-
-        this.patchDetail(doc);
-        if (noFileDefaults) this.applyNoFileDefaults();
-        this.suggestFromPdf(doc);
-
-      });
-
+      this.loadByQrCode(id, null, noFileDefaults);
     }
 
+  }
+
+  // Evrak numarasıyla yükler. carry: sıradaki evrak taslağı (yalnızca ön kayıttaki evrakın boş alanlarına yazılır)
+  private loadByQrCode(id: string, carry: NextDocumentCarry | null, noFileDefaults: boolean) {
+    const seq = ++this.loadSeq;
+    this.incomingDocumentService.GetByQrCode(id).subscribe(doc => {
+      if (!doc || seq !== this.loadSeq) return;
+
+      this.loadedStatus.set(doc.status ?? null);
+      this.loadedDoc.set(doc);
+      if (doc.status) this.docStatus.set(doc.status);
+      this.applyPublishState(doc);
+
+      // Belge yüklenmemiş olsa da kayıt yapılabilir; dosya sonradan eklenebilir.
+      // Sıradaki evrak akışında (gizli evrak serisi) her evrakta tekrarlanmasın diye gösterilmez.
+      if (!doc.documentName && !carry) {
+        this.toast.showToast(
+          "Belge henüz taranmamış",
+          "Belge dosyası olmadan kayıt yapabilir, dosyayı sonradan yükleyebilirsiniz."
+        );
+      }
+
+      this.form.patchValue({
+        ...doc,
+        externalInstitutionId: null,
+        documentDate: doc.documentDate?.split('T')[0],
+        securityDegree: doc.securityDegree ?? DETAIL_DEFAULTS.securityDegree,
+        urgencyDegree: doc.urgencyDegree ?? DETAIL_DEFAULTS.urgencyDegree
+      });
+
+      this.applyDocumentFile(doc);
+
+      // Önceki kayıttan taşıma yalnızca ön kayıttaki evraka yapılır; kayıtlı evrakın bilgisine dokunulmaz
+      const carried = !!carry && doc.status === INCOMING_STATUS_ON_KAYIT;
+      if (carried) this.carriedRecipients = carry.recipients;
+      // Kayıtlı (ön kayıt dışı) evrak kendiliğinden yayınlanmaz; memur kontrol edip yayınlar
+      if (carry?.publish) {
+        if (carried) this.autoPublishPending = true;
+        else this.toast.showToast('Evrak zaten kayıtlı', 'Taslaktaki bilgiler aktarılmadı ve yayınlanmadı; evrakı kontrol edin.', 'warning');
+      }
+
+      this.loadRecipients(doc.id);
+      this.loadAttachments(doc.id);
+      this.applyExternalInstitution(doc);
+
+      this.patchDetail(doc);
+      if (carried) this.applyCarry(carry, doc);
+      // Sıradaki evrakta da Belge Tarihi bugün, Evrak Türü Yazı gelir (alanlar boşsa)
+      if (noFileDefaults || carried) this.applyNoFileDefaults();
+      this.suggestFromPdf(doc);
+    });
   }
 
   private loadDepartments() {
@@ -680,6 +1022,8 @@ export default class Evrakkayit implements OnInit {
     this.recipientsLoading.set(true);
     this.incomingDocumentService.getDistributions(documentId).subscribe({
       next: (list) => {
+        // Bu arada başka evrak açıldıysa cevap yok sayılır
+        if (this.loadedDoc() && this.loadedDoc()!.id !== documentId) return;
         const rows = (list ?? []).filter(d => !d.isDeleted && d.departmentId);
         this.savedRecipients = rows.map(d => ({
           departmentId: d.departmentId,
@@ -688,12 +1032,28 @@ export default class Evrakkayit implements OnInit {
         }));
         this.setRecipientRows(rows.map(d => this.createRecipientRow(
           this.departmentOf(d), d.actionRequired ?? DETAIL_DEFAULTS.actionRequired, d.notes ?? null)));
+        // Sıradaki evrak: alıcısı olmayan evraka önceki kaydın alıcıları gelir (Kaydet ile yazılır)
+        const carried = this.carriedRecipients;
+        this.carriedRecipients = null;
+        if (carried?.length && !rows.length) {
+          this.setRecipientRows(carried.map(r => this.createRecipientRow(
+            this.departments().find(x => idKey(x.id) === idKey(r.departmentId)) ?? { id: r.departmentId, name: r.departmentName },
+            r.actionRequired)));
+        }
         this.recipientsLoading.set(false);
+        this.ensureRecipientRow();
+        this.runAutoPublish();
       },
       error: (err) => {
         console.error('Alıcılar yüklenemedi:', err);
+        this.carriedRecipients = null;
         this.recipientsLoading.set(false);
         this.recipientsLoadFailed.set(true);
+        // Alıcılar yazılamayacağı için kendiliğinden yayınlanmaz
+        if (this.autoPublishPending) {
+          this.autoPublishPending = false;
+          this.toast.showToast('Yayınlanmadı', 'Nereye alıcıları okunamadı; evrakı kontrol edip yayınlayın.', 'warning');
+        }
       }
     });
   }
@@ -759,6 +1119,12 @@ export default class Evrakkayit implements OnInit {
     if (this.recipientsReadOnly()) return;
     row.sub?.unsubscribe();
     this.recipientRows.update(rows => rows.filter(r => r.key !== row.key));
+    this.ensureRecipientRow();
+  }
+
+  // Düzenlenebilir listede boş mesaj yerine her zaman en az bir "Birim seçiniz" satırı bulunur
+  private ensureRecipientRow() {
+    if (!this.recipientRows().length) this.addRecipientRow();
   }
 
   setRecipientAction(row: RecipientRow, actionRequired: boolean) {
@@ -833,6 +1199,7 @@ export default class Evrakkayit implements OnInit {
     this.attachmentsLoading.set(true);
     this.attachmentService.getByDocument(documentId, false).subscribe({
       next: (list) => {
+        if (this.loadedDoc() && this.loadedDoc()!.id !== documentId) return;
         this.attachments.set(list ?? []);
         this.attachmentsLoading.set(false);
       },
@@ -1179,7 +1546,88 @@ export default class Evrakkayit implements OnInit {
     });
   }
 
+  // ---- Zorunlu alanlar ----
+  // Kaydet ve Kaydet/Yayınla öncesi Evrak Kayıt sekmesindeki tüm alanlar dolu olmalı; eksikse kayıt yapılmaz,
+  // eksik alanlar pencerede listelenir. Pencere kapanınca ilk eksik alana odaklanılır. İlk denemeden sonra eksik
+  // alanlar turuncu çerçeveyle işaretlenir; alan doldukça işaret kalkar (evrak değişince sıfırlanır).
+  readonly missingFields = signal<string[] | null>(null);
+  private missingFocusId: string | null = null;
+  readonly invalidKeys = signal<ReadonlySet<RequiredKey>>(new Set());
+  private showRequired = false;
+
+  private missingRequired(): { key: RequiredKey; label: string; focusId: string | null }[] {
+    const v = this.form.getRawValue();
+    const missing: { key: RequiredKey; label: string; focusId: string | null }[] = [];
+    if (!v.securityDegree) missing.push({ key: 'securityDegree', label: 'Gizlilik Derecesi', focusId: 'ek-security' });
+    if (!v.documentTypeId) missing.push({ key: 'documentTypeId', label: 'Evrak Türü', focusId: 'belgeTuru' });
+    if (!v.documentDate) missing.push({ key: 'documentDate', label: 'Evrak Tarihi', focusId: 'belgeTarihi' });
+    if (!v.urgencyDegree) missing.push({ key: 'urgencyDegree', label: 'İvedilik Derecesi', focusId: 'ivedilik' });
+    if (!v.orginalNo?.toString().trim()) missing.push({ key: 'orginalNo', label: 'Orjinal Belge No', focusId: 'orjBelge' });
+    if (!v.subject?.trim()) missing.push({ key: 'subject', label: 'Konusu', focusId: 'konusu' });
+    // "Dilekçe / Talep" kurumunun kimliği -1; seçilmedi = null / 0
+    const institutionId = v.externalInstitutionId?.id;
+    if (institutionId === null || institutionId === undefined || institutionId === 0) {
+      missing.push({ key: 'institution', label: 'Nereden', focusId: null });
+    }
+    const rows = this.recipientRows();
+    if (!rows.some(r => r.control.value?.id)) missing.push({ key: 'recipients', label: 'Nereye (en az bir birim)', focusId: null });
+    else if (rows.some(r => !r.control.value?.id)) missing.push({ key: 'recipients', label: 'Nereye (birimi seçilmemiş satır var)', focusId: null });
+    return missing;
+  }
+
+  // Form ya da alıcılar değişince turuncu işaretler güncellenir (yalnızca bir kayıt denemesinden sonra)
+  private refreshInvalid() {
+    if (!this.showRequired) return;
+    this.invalidKeys.set(new Set(this.missingRequired().map(m => m.key)));
+  }
+
+  readonly #invalidOnRecipients = effect(() => {
+    this.recipientRows();
+    this.refreshInvalid();
+  });
+
+  private resetRequired() {
+    this.showRequired = false;
+    this.invalidKeys.set(new Set());
+  }
+
+  // Eksik varsa pencereyi açar, alanları işaretler ve false döner
+  private checkRequired(): boolean {
+    const missing = this.missingRequired();
+    this.showRequired = missing.length > 0;
+    this.invalidKeys.set(new Set(missing.map(m => m.key)));
+    if (!missing.length) return true;
+    this.missingFocusId = missing[0].focusId;
+    this.missingFields.set(missing.map(m => m.label));
+    setTimeout(() => document.querySelector<HTMLButtonElement>('#ek-missing-ok')?.focus());
+    return false;
+  }
+
+  closeMissing() {
+    this.missingFields.set(null);
+    const id = this.missingFocusId;
+    this.missingFocusId = null;
+    if (id) setTimeout(() => document.getElementById(id)?.focus());
+  }
+
+  // Alıcılar yerleşince (form da dolmuş olur) taslaktan istenen yayın başlatılır
+  private runAutoPublish() {
+    if (!this.autoPublishPending) return;
+    this.autoPublishPending = false;
+    setTimeout(() => {
+      this.publish.set(true);
+      this.save();
+    });
+  }
+
   save() {
+    // Sıradaki evrak taslağında kaydedilecek evrak henüz açılmadı: Kaydet/Yayınla numarayı açıp yayınlar,
+    // Enter ile örtük gönderim (gizli Kaydet) bir şey yapmaz
+    if (this.nextOpen()) {
+      if (this.publish() && this.checkRequired()) this.publishNext();
+      return;
+    }
+    if (!this.checkRequired()) return;
     if (!this.form.valid) {
       this.toast.showToast("Eksik bilgi var", "Lütfen gerekli alanları doldurun");
       return;
@@ -1283,6 +1731,9 @@ export default class Evrakkayit implements OnInit {
         if (isFirstRegistration && formData.id) {
           this.transferAllocationToMe(formData.id, userId);
         }
+
+        // Yayına alınan evraktan sonra form sıradaki evrak taslağına döner
+        if (publishing) this.openNext(this.documentNo().trim());
       },
       error: (err) => {
         console.error(err);
@@ -1381,7 +1832,7 @@ export default class Evrakkayit implements OnInit {
   // "Diğer Bilgiler" formunu belgeden doldurur; backend'de boş olan alanlar varsayılanla gelir.
   // Belgesiz kayıt varsayılanları (Evrak Türü Yazı, Belge Tarihi bugün, Konu Fiziki Evrak): yalnızca boş ve düzenlenebilir alana yazılır (yayınlanmış evrakta alanlar
   // kilitli olduğundan dokunulmaz; daha önce girilmiş tür / tarih korunur)
-  private applyNoFileDefaults() {
+  private applyNoFileDefaults(includeSubject = true) {
     const type = this.form.get('documentTypeId');
     if (type?.enabled && !type.value) type.setValue(DocumentTypeEnum.Yazi);  // null ya da 0: girilmemiş
 
@@ -1393,7 +1844,7 @@ export default class Evrakkayit implements OnInit {
     }
 
     const subject = this.form.get('subject');
-    if (subject?.enabled && !subject.value?.trim()) subject.setValue('Fiziki Evrak');
+    if (includeSubject && subject?.enabled && !subject.value?.trim()) subject.setValue('Fiziki Evrak');
   }
 
   private patchDetail(doc: IncomingDocumentModel) {

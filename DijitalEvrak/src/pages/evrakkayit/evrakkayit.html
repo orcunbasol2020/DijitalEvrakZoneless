@@ -45,26 +45,51 @@
           </button>
         </div>
 
-        <!-- Evrak numarası (salt okunur) + gizlilik derecesi -->
-        <div class="ek-lookup">
+        <!-- Evrak numarası (salt okunur) + gizlilik derecesi. Kaydet/Yayınla sonrası (sıradaki evrak taslağı) numaranın
+             yerinde okutma alanı açılır; Nereden ve sabitlenen alanlar (varsayılan Konu) bu kayıttan kalır -->
+        <div class="ek-lookup" [class.is-next]="nextOpen()">
           <span class="ek-lookup-icon">
-            <span class="material-symbols-outlined">tag</span>
+            <span class="material-symbols-outlined">{{ nextOpen() ? 'qr_code_2' : 'tag' }}</span>
           </span>
           <div class="ek-lookup-body">
-            <div class="ek-lookup-no">{{ documentNo() || '—' }}</div>
+            @if (nextOpen()) {
+              <div class="ek-next-field" [class.is-busy]="!!nextLoading()">
+                @if (!nextHasYear()) {
+                  <label class="ek-next-year" title="Numaranın yılı; yalnızca / sonrasını yazın">
+                    <select aria-label="Numaranın yılı" [disabled]="!!nextLoading()" (change)="setNextYear($any($event.target).value)">
+                      @for (y of yearOptions; track y) {
+                        <option [value]="y" [selected]="y === nextYear()">{{ y }}</option>
+                      }
+                    </select>
+                    <span aria-hidden="true">/</span>
+                  </label>
+                }
+                <input id="ek-next-input" type="text" class="ek-next-input" placeholder="Evrak no"
+                  autocomplete="off" aria-label="Sıradaki evrakın numarası; okutun ya da yazıp Enter'a basın"
+                  [readOnly]="!!nextLoading()" (keydown)="onNextKeydown($event)" (input)="onNextInput($event)">
+                @if (nextLoading(); as step) {
+                  <span class="spinner-border spinner-border-sm ek-next-spin" role="status"
+                    [title]="step === 'transfer' ? 'Taranmış belge aktarılıyor' : 'Evrak aranıyor'">
+                    <span class="visually-hidden">{{ step === 'transfer' ? 'Taranmış belge aktarılıyor' : 'Evrak aranıyor' }}</span>
+                  </span>
+                }
+                <button type="button" class="ek-next-close" title="Vazgeç, kaydedilen evraka dön (Esc)"
+                  aria-label="Vazgeç, kaydedilen evraka dön" (click)="closeNext()">
+                  <span class="material-symbols-outlined">close</span>
+                </button>
+              </div>
+            } @else {
+              <div class="ek-lookup-no">{{ documentNo() || '—' }}</div>
+            }
           </div>
-          <!-- Tek tıkla tekli etiket (TSC 40 × 30 mm): Etiket Oluştur'daki tekli baskıyla aynı; biçim oradaki son seçim -->
-          <button type="button" class="ek-lookup-print" (click)="printLabel()" [disabled]="!documentNo()"
-            title="Evrak numarasının etiketini TSC etiket yazıcısına bas" aria-label="Etiket bas">
-            <span class="material-symbols-outlined">print</span>
-            Etiket
-          </button>
           <!-- Gizlilik derecesi: form dışında durduğu için kontrol doğrudan bağlanır -->
-          <select class="form-select ok-input ek-lookup-select" [formControl]="securityDegreeControl"
+          <select id="ek-security" class="form-select ok-input ek-lookup-select" [formControl]="securityDegreeControl"
+            [class.is-required]="invalidKeys().has('securityDegree')"
             title="Gizlilik Derecesi" aria-label="Gizlilik Derecesi">
             <option *ngFor="let opt of securityDegreeOptions" [ngValue]="opt.value">{{ opt.label }}</option>
           </select>
         </div>
+
 
         <!-- ===== Evrak Kayıt ===== -->
         <form id="ekGeneralForm" [formGroup]="form" autocomplete="off" (ngSubmit)="save()"
@@ -77,45 +102,61 @@
           <div class="ek-section">
             <div class="ek-grid">
               <div class="zm-field">
-                <label for="belgeTuru" class="zm-field-label">Evrak Türü</label>
-                <select id="belgeTuru" formControlName="documentTypeId" class="form-select ok-input">
+                <label for="belgeTuru" class="zm-field-label ek-label">
+                  Evrak Türü
+                  <button type="button" class="ek-pin" tabindex="-1" [class.is-on]="isPinned('documentTypeId')" (click)="togglePin('documentTypeId')"
+                    [title]="isPinned('documentTypeId') ? 'Sabitlendi: Kaydet/Yayınla sonrası sıradaki evrakta da dolu gelir' : 'Sabitle: Kaydet/Yayınla sonrası sıradaki evrakta da dolu gelsin'"
+                    [attr.aria-pressed]="isPinned('documentTypeId')" aria-label="Sıradaki evrakta da getir">
+                    <span class="material-symbols-outlined">keep</span>
+                  </button>
+                </label>
+                <select id="belgeTuru" formControlName="documentTypeId" class="form-select ok-input" [class.is-required]="invalidKeys().has('documentTypeId')">
                   <option [ngValue]="null" disabled>Seçiniz</option>
                   <option *ngFor="let opt of documentTypeOptions()" [ngValue]="opt.value">{{ opt.label }}</option>
                 </select>
               </div>
               <div class="zm-field">
                 <label for="belgeTarihi" class="zm-field-label">Evrak Tarihi</label>
-                <input type="date" id="belgeTarihi" class="form-control ok-input" formControlName="documentDate">
+                <input type="date" id="belgeTarihi" class="form-control ok-input" formControlName="documentDate" [class.is-required]="invalidKeys().has('documentDate')">
                 @if (isPdfSuggested('documentDate')) {
                   <span class="pdf-hint"><span class="material-symbols-outlined">auto_awesome</span>Belgeden okundu, kontrol edin</span>
                 }
               </div>
               <div class="zm-field">
-                <label for="ivedilik" class="zm-field-label">İvedilik Derecesi</label>
-                <select id="ivedilik" class="form-select ok-input" formControlName="urgencyDegree">
+                <label for="ivedilik" class="zm-field-label ek-label">
+                  İvedilik Derecesi
+                  <button type="button" class="ek-pin" tabindex="-1" [class.is-on]="isPinned('urgencyDegree')" (click)="togglePin('urgencyDegree')"
+                    [title]="isPinned('urgencyDegree') ? 'Sabitlendi: Kaydet/Yayınla sonrası sıradaki evrakta da dolu gelir' : 'Sabitle: Kaydet/Yayınla sonrası sıradaki evrakta da dolu gelsin'"
+                    [attr.aria-pressed]="isPinned('urgencyDegree')" aria-label="Sıradaki evrakta da getir">
+                    <span class="material-symbols-outlined">keep</span>
+                  </button>
+                </label>
+                <select id="ivedilik" class="form-select ok-input" formControlName="urgencyDegree" [class.is-required]="invalidKeys().has('urgencyDegree')">
                   <option *ngFor="let opt of urgencyDegreeOptions" [ngValue]="opt.value">{{ opt.label }}</option>
                 </select>
               </div>
               <div class="zm-field">
                 <label for="orjBelge" class="zm-field-label">Orjinal Belge No</label>
-                <input type="text" id="orjBelge" class="form-control ok-input" formControlName="orginalNo">
+                <input type="text" id="orjBelge" class="form-control ok-input" formControlName="orginalNo" [class.is-required]="invalidKeys().has('orginalNo')">
                 @if (isPdfSuggested('orginalNo')) {
                   <span class="pdf-hint"><span class="material-symbols-outlined">auto_awesome</span>Belgeden okundu, kontrol edin</span>
                 }
               </div>
               <div class="zm-field ek-span-2">
-                <label for="konusu" class="zm-field-label">Konusu</label>
-                <input type="text" id="konusu" class="form-control ok-input" formControlName="subject">
+                <label for="konusu" class="zm-field-label ek-label">
+                  Konusu
+                  <button type="button" class="ek-pin" tabindex="-1" [class.is-on]="isPinned('subject')" (click)="togglePin('subject')"
+                    [title]="isPinned('subject') ? 'Sabitlendi: Kaydet/Yayınla sonrası sıradaki evrakta da dolu gelir' : 'Sabitle: Kaydet/Yayınla sonrası sıradaki evrakta da dolu gelsin'"
+                    [attr.aria-pressed]="isPinned('subject')" aria-label="Sıradaki evrakta da getir">
+                    <span class="material-symbols-outlined">keep</span>
+                  </button>
+                </label>
+                <input type="text" id="konusu" class="form-control ok-input" formControlName="subject" [class.is-required]="invalidKeys().has('subject')">
               </div>
 
-              <!-- Kurum / Birim: aynı kart içinde ayraçla ayrılmış grup -->
-              <div class="ek-divider" aria-hidden="true">
-                <span class="material-symbols-outlined">apartment</span>
-                KURUM / BİRİM
-              </div>
               <!-- Tab ile doğrudan Nereye'nin birim kutusuna geçilir (onInstitutionKeydown) -->
-              <div class="zm-field ek-span-2" (keydown)="onInstitutionKeydown($event)">
-                <label class="zm-field-label">
+              <div class="zm-field ek-span-2" [class.is-required]="invalidKeys().has('institution')" (keydown)="onInstitutionKeydown($event)">
+                <label class="zm-field-label ek-label">
                   <span class="material-symbols-outlined ek-label-icon">call_made</span>
                   Nereden
                 </label>
@@ -126,27 +167,26 @@
                   [searching]="institutionSearch.loading()"
                   (search)="institutionSearch.search($event)"
                   [addLabel]="canAddInstitution() ? 'Yeni kurum ekle' : null"
-                  (add)="addingInstitution.set($event)"
-                  placeholder="Kurum, misyon ya da DETSİS no arayın"></app-simple-autocomplete>
+                  (add)="addingInstitution.set($event)"></app-simple-autocomplete>
               </div>
               <!-- Nereye: birden fazla iç birim; Gereği/Bilgi ve not alıcı bazında -->
-              <div class="zm-field ek-span-2 ek-recipients">
+              <div class="zm-field ek-span-2 ek-recipients" [class.is-required]="invalidKeys().has('recipients')">
                 <div class="ek-recipients-head">
                   <span class="zm-field-label">
                     <span class="material-symbols-outlined ek-label-icon">call_received</span>
                     Nereye
                     <span class="ek-count" *ngIf="recipientRows().length">{{ recipientRows().length }}</span>
+                    <button type="button" class="ek-pin" tabindex="-1" [class.is-on]="isPinned('recipients')" (click)="togglePin('recipients')"
+                    [title]="isPinned('recipients') ? 'Sabitlendi: Kaydet/Yayınla sonrası sıradaki evrakta da dolu gelir' : 'Sabitle: Kaydet/Yayınla sonrası sıradaki evrakta da dolu gelsin'"
+                    [attr.aria-pressed]="isPinned('recipients')" aria-label="Sıradaki evrakta da getir">
+                    <span class="material-symbols-outlined">keep</span>
+                  </button>
                   </span>
                   <button type="button" class="ek-recipients-add" *ngIf="!recipientsReadOnly()"
                     [disabled]="recipientsLoading() || recipientsLoadFailed()" (click)="addRecipientRow()">
                     <span class="material-symbols-outlined">add</span>
                     Birim ekle
                   </button>
-                </div>
-
-                <div class="ek-recipients-note" *ngIf="recipientsReadOnly()">
-                  <span class="material-symbols-outlined">lock</span>
-                  Evrak Atlas aktarımında olduğu için alıcı listesi değiştirilemez.
                 </div>
 
                 <div class="ek-recipients-empty" *ngIf="recipientsLoading()">
@@ -159,13 +199,6 @@
                   Alıcılar yüklenemedi; liste değiştirilmeden kaydedilir.
                   <button type="button" class="ek-recipients-retry" (click)="loadRecipients()">Tekrar dene</button>
                 </div>
-
-                <button type="button" class="ek-recipients-empty is-action"
-                  *ngIf="!recipientsLoading() && !recipientsLoadFailed() && !recipientRows().length && !recipientsReadOnly()"
-                  (click)="addRecipientRow()">
-                  <span class="material-symbols-outlined">group_add</span>
-                  Henüz birim eklenmedi. Evrak birden fazla birime gönderilebilir.
-                </button>
 
                 <div class="ek-recipients-empty"
                   *ngIf="!recipientsLoading() && !recipientsLoadFailed() && !recipientRows().length && recipientsReadOnly()">
@@ -504,27 +537,22 @@
         </div>
       </div>
 
-      <!-- Alt şerit: özet + aksiyonlar (sekmeye göre) -->
+      <!-- Alt şerit: aksiyonlar (sekmeye göre); evrak numarası üstteki kutuda gösterilir -->
       <div class="card-footer zm-footer mt-auto" *ngIf="activeTab() === 'general' || activeTab() === 'detail'">
-        <div class="zm-summary" [class.is-ready]="documentNo()">
-          <span class="zm-summary-docs">
-            <span class="material-symbols-outlined">description</span>
-            {{ documentNo() || 'Evrak sayısı yok' }}
-          </span>
-        </div>
-
         <div class="zm-footer-actions" *ngIf="activeTab() === 'general'">
           <span class="ek-test-note" *ngIf="atlasTestMode()" [title]="testModeNote">
             <span class="material-symbols-outlined">science</span>
             {{ testModeNote }}
           </span>
-          <button type="submit" form="ekGeneralForm" class="btn btn-light zm-back-btn"
-            [disabled]="activeStatus() || attachmentsBusy()" (click)="publish.set(false)">
+          <!-- Kaydet butonu gösterilmez; formun ilk submit butonu olarak kalır, böylece alanda Enter'a
+               basılınca (örtük gönderim) Kaydet/Yayınla değil yayınsız kayıt çalışır -->
+          <button type="submit" form="ekGeneralForm" class="btn btn-light zm-back-btn" hidden
+            [disabled]="activeStatus() || attachmentsBusy() || (nextOpen() && (!nextCodeValid() || !!nextLoading()))" (click)="publish.set(false)">
             <span class="material-symbols-outlined">save</span>
             Kaydet
           </button>
           <button type="submit" form="ekGeneralForm" class="btn btn-primary zimmet-submit-btn" data-mode="self"
-            [disabled]="activeStatus() || attachmentsBusy()" [title]="mappingNote" (click)="publish.set(true)">
+            [disabled]="activeStatus() || attachmentsBusy() || (nextOpen() && (!nextCodeValid() || !!nextLoading()))" [title]="mappingNote" (click)="publish.set(true)">
             <span class="zimmet-submit-icon material-symbols-outlined">publish</span>
             <span class="zimmet-submit-text">Kaydet/Yayınla</span>
           </button>
@@ -576,9 +604,15 @@
             <span class="material-symbols-outlined">open_in_new</span>
             <span>Yeni Sekmede</span>
           </a>
+          <!-- Tek tıkla tekli etiket (TSC 40 × 30 mm): Etiket Oluştur'daki tekli baskıyla aynı; biçim oradaki son seçim -->
+          <button type="button" class="zm-pill-btn ek-head-print-btn" (click)="printLabel()" [disabled]="!documentNo()"
+            title="Evrak numarasının etiketini TSC etiket yazıcısına bas" aria-label="Etiket bas">
+            <span class="material-symbols-outlined">print</span>
+            <span>Etiket</span>
+          </button>
           <!-- Belge yüklenmemişse başlığın sağında yükleme butonu; Gizli / Çok Gizli / Kripto evrakta
                belgenin tamamı yerine kapak yazısı da yüklenebilir -->
-          <button type="button" class="ek-head-upload-btn" *ngIf="!hasDocument() && canUploadDocument()"
+          <button type="button" class="ek-head-upload-btn" *ngIf="!hasDocument() && canUploadDocument() && !nextOpen()"
             (click)="openUpload()">
             <span class="material-symbols-outlined">upload_file</span>
             {{ showSecurityStamp() ? 'Kapak Yazısı / Belge Yükle' : 'Belge Yükle' }}
@@ -614,8 +648,8 @@
         <!-- Belge yüklenmemiş: "belge sahnesi" — masa üstünde boş bir sayfa silueti,
              (Gizli / Çok Gizli / Kripto seçiliyse üzerinde mühür), durum hapı ve üç adım -->
         <div class="ek-stage" *ngIf="!hasDocument()">
-          <button type="button" class="ek-sheet" [class.is-clickable]="canUploadDocument()"
-            [disabled]="!canUploadDocument()"
+          <button type="button" class="ek-sheet" [class.is-clickable]="canUploadDocument() && !nextOpen()"
+            [disabled]="!canUploadDocument() || nextOpen()"
             [title]="canUploadDocument() ? (showSecurityStamp() ? 'Kapak yazısı / belge yükle' : 'Belge yükle') : 'Belge henüz yüklenmedi'"
             (click)="openUpload()">
             <span class="ek-sheet-head">
@@ -665,6 +699,43 @@
 @if (addingInstitution() !== null) {
   <app-institution-create-dialog [initialName]="addingInstitution()!" (closed)="onInstitutionCreated($event)" />
 }
+
+<!-- Eksik bilgi: Kaydet / Kaydet-Yayınla öncesi zorunlu alanlar; kayıt yapılmaz -->
+@if (missingFields(); as fields) {
+  <div class="modal-overlay" (click)="closeMissing()">
+    <div class="modal-box ship-modal ek-missing-modal" role="alertdialog" aria-modal="true" aria-labelledby="ek-missing-title"
+      aria-describedby="ek-missing-sub" (click)="$event.stopPropagation()" (keydown.escape)="closeMissing()">
+      <div class="ship-head">
+        <span class="ship-head-icon"><span class="material-symbols-outlined">error</span></span>
+        <div class="ship-head-text">
+          <h5 id="ek-missing-title" class="ship-head-title">Eksik bilgi var</h5>
+          <div id="ek-missing-sub" class="ship-head-sub">Kayıt yapılmadı. Aşağıdaki alanları doldurup tekrar deneyin.</div>
+        </div>
+        <button type="button" class="ship-close" title="Kapat" aria-label="Kapat" (click)="closeMissing()">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+      <div class="ship-body">
+        <ul class="ek-missing-list">
+          @for (f of fields; track f) {
+            <li><span class="material-symbols-outlined">error</span>{{ f }}</li>
+          }
+        </ul>
+      </div>
+      <div class="ship-foot">
+        <button type="button" id="ek-missing-ok" class="btn btn-primary" (click)="closeMissing()">Tamam</button>
+      </div>
+    </div>
+  </div>
+}
+
+<!-- Sıradaki evrakın numarası birden fazla taranmışsa: önizle ve evraka bağla -->
+<app-scan-pool-pull-modal
+  [open]="!!scanPullCode()"
+  [initialCode]="scanPullCode() ?? ''"
+  [userId]="user()?.id"
+  (transferred)="onScanPulled($event)"
+  (cancelled)="closeScanPull()" />
 
 <app-upload-document-modal
   [document]="uploadDoc()"
