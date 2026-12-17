@@ -23,6 +23,7 @@ import {
 } from '../../services/keycloak-auth';
 import { UserModel } from '../users/users';
 import { APP_VERSION } from '../../app-version';
+import { clearDiagSteps, describeLoginError, DiagStatus, DiagStep, logDiagStep, readDiagSteps } from '../../services/login-diagnostics';
 
 /**
  * checking:        giriş seçenekleri alınıyor / otomatik (Windows ya da Keycloak) giriş deneniyor
@@ -68,6 +69,47 @@ export default class Login {
 
   readonly version = APP_VERSION;
 
+  // ---- Gizli giriş tanısı: logoya 2 sn içinde 5 kez tıklanınca adımlar ve hatalar gösterilir ----
+  readonly diagSteps = signal<DiagStep[]>(readDiagSteps());
+  readonly diagDialog = viewChild<ElementRef<HTMLDialogElement>>('diagDialog');
+  readonly diagCopied = signal(false);
+  #logoClicks: number[] = [];
+
+  onLogoClick(): void {
+    const now = Date.now();
+    this.#logoClicks = [...this.#logoClicks.filter(t => now - t < 2000), now];
+    if (this.#logoClicks.length < 5) return;
+    this.#logoClicks = [];
+    this.diagSteps.set(readDiagSteps());
+    this.diagCopied.set(false);
+    this.diagDialog()?.nativeElement.showModal();
+  }
+
+  closeDiag(): void {
+    this.diagDialog()?.nativeElement.close();
+  }
+
+  clearDiag(): void {
+    clearDiagSteps();
+    this.diagSteps.set([]);
+  }
+
+  /** Adımlar düz metin olarak panoya (status.txt'e yapıştırmak için) */
+  copyDiag(): void {
+    const lines = this.diagSteps().map(s =>
+      `[${s.at}] ${s.status.toUpperCase()} ${s.step}${s.ms != null ? ` (${s.ms} ms)` : ''}${s.detail ? ` — ${s.detail}` : ''}`);
+    const text = [`Dijital Evrak giriş tanısı · ${this.version} · ${location.host}`, ...lines].join('\n');
+    navigator.clipboard?.writeText(text).then(() => this.diagCopied.set(true), () => this.diagCopied.set(false));
+  }
+
+  #diag(step: string, status: DiagStatus, detail?: string | null, ms?: number | null): void {
+    this.diagSteps.set(logDiagStep(step, status, detail, ms));
+  }
+
+  #since(started: number): number {
+    return Math.round(performance.now() - started);
+  }
+
   /** Marka bloğu: başlık ve alt başlık harf harf dağıtılarak bakanlık adıyla aynı genişliğe yayılır. */
   readonly titleChars = 'DİJİTAL EVRAK'.split('').map((ch, i) => ({ ch, accent: i > 7 }));
   readonly subtitleChars = 'TAKİP SİSTEMİ'.split('');
@@ -93,8 +135,13 @@ export default class Login {
 
   // ---- Giriş yolu seçimi (GetLoginOptions) ----
   #loadOptions(autoStart = true): void {
+    const started = performance.now();
     this.#userService.getLoginOptions().subscribe({
       next: (options) => {
+        const onOff = (v: boolean | undefined) => v ? 'açık' : 'kapalı';
+        this.#diag('Giriş seçenekleri alındı', 'ok',
+          `Keycloak ${onOff(options?.keycloakEnabled)}, Windows ${onOff(options?.windowsLoginEnabled)}, form ${onOff(options?.formLoginEnabled)}`,
+          this.#since(started));
         this.formEnabled.set(!!options?.formLoginEnabled);
         this.windowsEnabled.set(!!options?.windowsLoginEnabled);
         this.keycloak.set(
@@ -119,7 +166,8 @@ export default class Login {
         }
       },
       // Uç noktayı bilmeyen eski sunucu ya da ağ hatası: bugünkü form
-      error: () => {
+      error: (err: HttpErrorResponse) => {
+        this.#diag('Giriş seçenekleri alınamadı', 'fail', describeLoginError(err), this.#since(started));
         if (!autoStart) return;
         this.formEnabled.set(true);
         this.windowsEnabled.set(false);
@@ -146,8 +194,12 @@ export default class Login {
     this.autoLogin.set('keycloak');
     this.errorMessage.set(null);
     this.mode.set('checking');
+    this.#diag('Keycloak giriş sayfasına yönlendiriliyor', 'info', hostOf(options.authority));
     // Sayfa Keycloak'a gider; yalnızca yönlendirme hazırlanamazsa (ör. https olmayan adreste crypto.subtle yok) hata
-    startKeycloakLogin(options, this.#returnUrl()).catch(() => this.mode.set('keycloak-failed'));
+    startKeycloakLogin(options, this.#returnUrl()).catch((e: unknown) => {
+      this.#diag('Keycloak yönlendirmesi hazırlanamadı', 'fail', e instanceof Error ? e.message : String(e));
+      this.mode.set('keycloak-failed');
+    });
   }
 
   #finishKeycloakLogin(query: URLSearchParams): void {
@@ -157,20 +209,28 @@ export default class Login {
     let callback: KeycloakCallbackResult;
     try {
       callback = readKeycloakCallback(query);
-    } catch {
+    } catch (e: unknown) {
+      this.#diag('Keycloak dönüşü okunamadı', 'fail', e instanceof Error ? e.message : String(e));
       this.mode.set('keycloak-failed');
       return;
     }
+    this.#diag('Keycloak giriş sayfasından dönüldü', 'ok', 'Kod alındı, sunucuda doğrulanıyor');
 
+    const started = performance.now();
     this.#userService.keycloakLogin(callback.code).subscribe({
       next: (res) => {
+        this.#diag('Sunucu girişi tamamlandı', res?.isActive ? 'ok' : 'fail',
+          res?.isActive ? null : 'Kullanıcı pasif', this.#since(started));
         if (!res?.isActive) {
           this.mode.set('denied');
           return;
         }
         this.#complete(res, 'keycloak', true, callback.returnUrl);
       },
-      error: (err: HttpErrorResponse) => this.mode.set(err.status === 403 ? 'denied' : 'keycloak-failed')
+      error: (err: HttpErrorResponse) => {
+        this.#diag('Sunucu girişi başarısız', 'fail', describeLoginError(err), this.#since(started));
+        this.mode.set(err.status === 403 ? 'denied' : 'keycloak-failed');
+      }
     });
   }
 
@@ -183,8 +243,11 @@ export default class Login {
     // Form ekranındaki düğmeden denenirken form yerinde kalır; diğer durumlarda bekleme ekranı görünür
     if (this.mode() !== 'form') this.mode.set('checking');
 
+    const started = performance.now();
     this.#userService.windowsLogin().subscribe({
       next: (res) => {
+        this.#diag('Windows girişi tamamlandı', res?.isActive ? 'ok' : 'fail',
+          res?.isActive ? null : 'Kullanıcı pasif', this.#since(started));
         this.windowsLoading.set(false);
         if (!res?.isActive) {
           this.mode.set('denied');
@@ -194,6 +257,7 @@ export default class Login {
         this.#complete(res, 'windows', true);
       },
       error: (err: HttpErrorResponse) => {
+        this.#diag('Windows girişi başarısız', 'fail', describeLoginError(err), this.#since(started));
         this.windowsLoading.set(false);
         if (err.status === 403) {
           this.mode.set('denied');
@@ -277,4 +341,9 @@ export default class Login {
   #safeUrl(url: string | null): string {
     return url && url.startsWith('/') && !url.startsWith('//') && !url.startsWith('/login') ? url : '/';
   }
+}
+
+/** Keycloak adresinin yalnızca sunucu adı (tanı penceresinde) */
+function hostOf(url: string): string {
+  try { return new URL(url).host; } catch { return url; }
 }

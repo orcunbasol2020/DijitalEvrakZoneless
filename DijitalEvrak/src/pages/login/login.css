@@ -647,3 +647,67 @@
     font-size: 1.3rem;
   }
 }
+
+/* ===== Gizli giriş tanısı (logoya 5 tık) ===== */
+.login-diag {
+  width: min(640px, calc(100vw - 32px));
+  max-height: min(80vh, 720px);
+  padding: 0;
+  border: 1px solid var(--login-card-border);
+  border-radius: 14px;
+  background: var(--login-card-bg);
+  color: var(--login-text);
+  box-shadow: var(--login-card-shadow);
+  overflow: hidden;
+}
+.login-diag[open] { display: flex; flex-direction: column; }
+.login-diag::backdrop { background: rgba(15, 23, 42, 0.45); }
+.login-diag-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--login-card-border);
+}
+.login-diag-title { margin: 0; font-size: 1rem; font-weight: 700; color: var(--login-heading); }
+.login-diag-meta { font-size: 0.75rem; color: var(--login-muted); }
+.login-diag-close {
+  margin-left: auto;
+  display: inline-flex;
+  padding: 4px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--login-muted);
+  cursor: pointer;
+}
+.login-diag-close:hover { background: var(--login-input-bg); color: var(--login-heading); }
+.login-diag-list { list-style: none; margin: 0; padding: 8px 16px; overflow-y: auto; }
+.login-diag-item {
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  gap: 2px 10px;
+  padding: 8px 0 8px 10px;
+  border-left: 3px solid var(--login-input-border);
+  font-size: 0.8125rem;
+}
+.login-diag-item + .login-diag-item { margin-top: 4px; }
+.login-diag-item.is-ok { border-left-color: #16a34a; }
+.login-diag-item.is-fail { border-left-color: var(--login-danger); }
+.login-diag-item.is-info { border-left-color: var(--login-accent); }
+.login-diag-time { color: var(--login-muted); font-variant-numeric: tabular-nums; }
+.login-diag-step { color: var(--login-heading); font-weight: 600; }
+.login-diag-ms { margin-left: 6px; font-weight: 400; color: var(--login-muted); font-variant-numeric: tabular-nums; }
+.login-diag-detail { grid-column: 2; color: var(--login-text); overflow-wrap: anywhere; }
+.login-diag-item.is-fail .login-diag-detail { color: var(--login-danger); }
+.login-diag-empty { margin: 0; padding: 20px 16px; color: var(--login-muted); font-size: 0.875rem; }
+.login-diag-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--login-card-border);
+}
+.login-diag-actions .login-link { margin: 0; }
+.login-diag-copy { width: auto; margin: 0; padding-inline: 16px; }

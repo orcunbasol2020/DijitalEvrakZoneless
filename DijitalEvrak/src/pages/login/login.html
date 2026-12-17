@@ -7,8 +7,9 @@
       <!-- SOL TARAF: Giriş formu -->
       <div class="login-left">
         <div class="login-brand">
+          <!-- Logoya 2 sn içinde 5 kez tıklamak gizli giriş tanısı penceresini açar -->
           <img class="login-brand-logo" src="assets/images/mfa_logo.png"
-               width="96" height="96" alt="T.C. Dışişleri Bakanlığı" />
+               width="96" height="96" alt="T.C. Dışişleri Bakanlığı" (click)="onLogoClick()" />
           <div class="login-brand-mobile">
             <span class="login-brand-title">DİJİTAL <span class="login-brand-accent">EVRAK</span></span>
             <span class="login-brand-subtitle">Takip Sistemi</span>
@@ -240,4 +241,38 @@
 
     </div>
   </div>
+
+  <!-- Gizli giriş tanısı: adımlar, süreler ve sunucunun bildirdiği aşama / hata türü -->
+  <dialog #diagDialog class="login-diag" aria-labelledby="login-diag-title">
+    <div class="login-diag-head">
+      <h2 id="login-diag-title" class="login-diag-title">Giriş tanısı</h2>
+      <span class="login-diag-meta">{{ version }}</span>
+      <button type="button" class="login-diag-close" aria-label="Kapat" (click)="closeDiag()">
+        <span class="material-symbols-outlined" aria-hidden="true">close</span>
+      </button>
+    </div>
+    @if (diagSteps().length) {
+      <ol class="login-diag-list">
+        @for (s of diagSteps(); track $index) {
+          <li class="login-diag-item" [class]="'is-' + s.status">
+            <span class="login-diag-time">{{ s.at.substring(11, 19) }}</span>
+            <span class="login-diag-step">
+              {{ s.step }}
+              @if (s.ms != null) { <span class="login-diag-ms">{{ s.ms }} ms</span> }
+            </span>
+            @if (s.detail) { <span class="login-diag-detail">{{ s.detail }}</span> }
+          </li>
+        }
+      </ol>
+    } @else {
+      <p class="login-diag-empty">Bu sekmede kayıtlı adım yok.</p>
+    }
+    <div class="login-diag-actions">
+      <button type="button" class="login-link" (click)="clearDiag()">Temizle</button>
+      <button type="button" class="btn-login btn-login-secondary login-diag-copy" (click)="copyDiag()">
+        <span class="material-symbols-outlined" aria-hidden="true">{{ diagCopied() ? 'check' : 'content_copy' }}</span>
+        <span>{{ diagCopied() ? 'Kopyalandı' : 'Kopyala' }}</span>
+      </button>
+    </div>
+  </dialog>
 </div>
