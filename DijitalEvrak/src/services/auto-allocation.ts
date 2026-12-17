@@ -3,31 +3,76 @@ import { HttpContext } from '@angular/common/http';
 import { Observable, catchError, of } from 'rxjs';
 import { HttpService } from './http';
 import { SKIP_ERROR_TOAST } from '../interceptors/error-interceptor';
-import { DepartmentId, idKey } from '../models/ids';
+import { DepartmentId, idKey, sameId } from '../models/ids';
 import { DepartmentModel } from './department';
 
 const GENERAL_DIRECTORATE_LEVEL = 4;
 const DEPUTY_GENERAL_DIRECTORATE_LEVEL = 5;
 const MAX_DEPTH = 30;
 
+/** gm: kök birimden yukarı ilk Genel Müdürlük; top: GM'siz, makam birimine doğrudan bağlı üst birim (ör. BÖZK); self: ikisi de yok */
+export type ScopeRootKind = 'gm' | 'top' | 'self';
+
+const officeKeysCache = new WeakMap<ReadonlyMap<string, DepartmentModel>, Set<string>>();
+
 /**
- * Birimin evrak sorumlusu kapsamının kökü: birimden yukarı ilk Genel Müdürlük (seviye 4); üstünde GM yoksa birimin
- * kendisi. Backend ManagementRecipients.FindManagementUnits / DepartmentService.GetScopeAsync ile aynı kural.
+ * Makam birimleri (Bakan, Bakan Yardımcılıkları): en az bir Genel Müdürlüğün üst zincirinde olan, kendisi GM olmayan
+ * birimler; ada göre değil ağaçtan bulunur. Aynı harita için bir kez hesaplanır.
  */
-export function scopeRootId(departmentId: DepartmentId, byId: ReadonlyMap<string, DepartmentModel>): DepartmentId {
-  let current = byId.get(idKey(departmentId) ?? '');
-  for (let depth = 0; current && depth < MAX_DEPTH; depth++) {
-    if (current.level === GENERAL_DIRECTORATE_LEVEL) return current.id;
-    if (current.level != null && current.level < GENERAL_DIRECTORATE_LEVEL) break;
-    current = current.parentId != null ? byId.get(idKey(current.parentId) ?? '') : undefined;
+function managementOfficeKeys(byId: ReadonlyMap<string, DepartmentModel>): Set<string> {
+  let keys = officeKeysCache.get(byId);
+  if (keys) return keys;
+  keys = new Set<string>();
+  for (const gm of byId.values()) {
+    if (gm.level !== GENERAL_DIRECTORATE_LEVEL) continue;
+    let current = gm.parentId != null ? byId.get(idKey(gm.parentId) ?? '') : undefined;
+    for (let depth = 0; current && depth < MAX_DEPTH; depth++) {
+      const key = idKey(current.id) ?? '';
+      if (current.level === GENERAL_DIRECTORATE_LEVEL || keys.has(key)) break;
+      keys.add(key);
+      current = current.parentId != null ? byId.get(idKey(current.parentId) ?? '') : undefined;
+    }
   }
-  return departmentId;
+  officeKeysCache.set(byId, keys);
+  return keys;
 }
 
 /**
- * "Nereye"de Genel Müdürlük ya da Genel Müdür Yardımcılığı seçilince birim adının yanında gösterilen evrak sorumlusu:
- * birimin kapsam kökündeki (GM) otomatik zimmet kişisi (Birim Sorumluları ekranında yıldızlı; yayınlanan evrak ona
- * zimmetlenir). Diğer birimlerde, kişi seçilmemişse ya da artık geçerli değilse null.
+ * Birimin evrak sorumlusu kapsamının kökü: birimden yukarı ilk Genel Müdürlük (seviye 4); GM yoksa makam birimine
+ * (Bakan, Bakan Yardımcılığı) doğrudan bağlı ata (BÖZK, Teftiş Kurulu, Diplomasi Akademisi ...); o da yoksa birimin
+ * kendisi. Backend DepartmentScopeRoot.Find / DepartmentService.GetScopeAsync ile aynı kural.
+ */
+export function scopeRoot(
+  departmentId: DepartmentId,
+  byId: ReadonlyMap<string, DepartmentModel>
+): { id: DepartmentId; kind: ScopeRootKind } {
+  const parentOf = (d: DepartmentModel) => d.parentId != null ? byId.get(idKey(d.parentId) ?? '') : undefined;
+
+  let current = byId.get(idKey(departmentId) ?? '');
+  for (let depth = 0; current && depth < MAX_DEPTH; depth++) {
+    if (current.level === GENERAL_DIRECTORATE_LEVEL) return { id: current.id, kind: 'gm' };
+    if (current.level != null && current.level < GENERAL_DIRECTORATE_LEVEL) break;
+    current = parentOf(current);
+  }
+
+  const offices = managementOfficeKeys(byId);
+  if (offices.has(idKey(departmentId) ?? '')) return { id: departmentId, kind: 'self' };
+  current = byId.get(idKey(departmentId) ?? '');
+  for (let depth = 0; current && depth < MAX_DEPTH; depth++) {
+    if (current.parentId != null && offices.has(idKey(current.parentId) ?? '')) return { id: current.id, kind: 'top' };
+    current = parentOf(current);
+  }
+  return { id: departmentId, kind: 'self' };
+}
+
+export function scopeRootId(departmentId: DepartmentId, byId: ReadonlyMap<string, DepartmentModel>): DepartmentId {
+  return scopeRoot(departmentId, byId).id;
+}
+
+/**
+ * "Nereye"de Genel Müdürlük, Genel Müdür Yardımcılığı ya da GM'siz üst birim (ör. BÖZK) seçilince birim adının
+ * yanında gösterilen evrak sorumlusu: birimin kapsam kökündeki otomatik zimmet kişisi (Birim Sorumluları ekranında
+ * yıldızlı; yayınlanan evrak ona zimmetlenir). Diğer birimlerde, kişi seçilmemişse ya da artık geçerli değilse null.
  */
 export function recipientOfficerName(
   departmentId: DepartmentId | null | undefined,
@@ -35,8 +80,11 @@ export function recipientOfficerName(
   officerByRoot: ReadonlyMap<string, string>
 ): string | null {
   const dept = departmentId != null ? byId.get(idKey(departmentId) ?? '') : undefined;
-  if (!dept || (dept.level !== GENERAL_DIRECTORATE_LEVEL && dept.level !== DEPUTY_GENERAL_DIRECTORATE_LEVEL)) return null;
-  return officerByRoot.get(idKey(scopeRootId(dept.id, byId)) ?? '') ?? null;
+  if (!dept) return null;
+  const root = scopeRoot(dept.id, byId);
+  const shown = dept.level === GENERAL_DIRECTORATE_LEVEL || dept.level === DEPUTY_GENERAL_DIRECTORATE_LEVEL
+    || (root.kind === 'top' && sameId(root.id, dept.id));
+  return shown ? officerByRoot.get(idKey(root.id) ?? '') ?? null : null;
 }
 
 /** Geçerli otomatik zimmet kişileri: kapsam kökü (GM) → ad soyad */

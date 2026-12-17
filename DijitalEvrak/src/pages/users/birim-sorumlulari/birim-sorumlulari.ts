@@ -12,15 +12,12 @@ import { DepartmentModel } from '../../../services/department';
 import { UserService } from '../../../services/user';
 import { UserRoleService } from '../../../services/user-role';
 import { incomingErrorMessage } from '../../../services/incomingdocument';
-import { AutoAllocationOfficerModel, AutoAllocationService } from '../../../services/auto-allocation';
+import { AutoAllocationOfficerModel, AutoAllocationService, scopeRoot } from '../../../services/auto-allocation';
 import { normalizeRoleName, RoleService } from '../../../services/role-service';
 import { getUserInitials } from '../../../services/user-avatar';
-import { DepartmentId, sameId } from '../../../models/ids';
+import { DepartmentId, idKey, sameId } from '../../../models/ids';
 import { RoleModel } from '../role/role';
 import { UserModel } from '../users';
-
-/** Makam seviyesi: Genel Müdürlük (bkz. DepartmentModel.level) */
-const GENERAL_DIRECTORATE_LEVEL = 4;
 
 /** Birim adında ya da kısa adında geçer mi; q küçük harfe çevrilmiş (tr) olmalı */
 function matchesDepartment(d: DepartmentModel, q: string): boolean {
@@ -136,16 +133,17 @@ export default class BirimSorumlulari {
   });
 
   readonly #deptById = computed(() => new Map((this.departmentsResult.value() ?? []).map(d => [d.id, d])));
+  readonly #deptByKey = computed(() => new Map((this.departmentsResult.value() ?? []).map(d => [idKey(d.id) ?? '', d])));
 
-  /** Birimin bağlı olduğu genel müdürlük (kendisi ya da ParentId zincirinde ilk Level 4); yoksa null */
+  /**
+   * Birimin kapsam kökü (scopeRoot): kendisi ya da üstündeki ilk genel müdürlük; GM'ye bağlı değilse makam birimine
+   * (Bakan, Bakan Yardımcılığı) doğrudan bağlı üst birim (ör. BÖZK). İkisi de yoksa (makam birimlerinin kendisi) null.
+   * Ekranda "genel müdürlük" denen satırlar bu köklerdir.
+   */
   gmOf(id: DepartmentId | null | undefined): DepartmentId | null {
-    const map = this.#deptById();
-    let d = id != null ? map.get(id) : undefined;
-    for (let guard = 0; d && guard < 20; guard++) {
-      if (d.level === GENERAL_DIRECTORATE_LEVEL) return d.id;
-      d = d.parentId != null ? map.get(d.parentId) : undefined;
-    }
-    return null;
+    if (id == null || !this.#deptById().has(id)) return null;
+    const root = scopeRoot(id, this.#deptByKey());
+    return root.kind === 'self' ? null : root.id;
   }
 
   /** Kullanıcının genel müdürlüğü; birimi kaynakta silinmişse birim kodundan (güncel olmayan birimler) */
@@ -180,8 +178,8 @@ export default class BirimSorumlulari {
   readonly gms = computed<GmRow[]>(() => {
     const counts = this.#countsByGm();
     return (this.departmentsResult.value() ?? [])
-      .filter(d => d.level === GENERAL_DIRECTORATE_LEVEL)
-      // Genel müdürlükler ada göre alfabetik
+      // Genel müdürlükler ve GM'siz üst birimler (BÖZK, Teftiş Kurulu ...); ada göre alfabetik
+      .filter(d => sameId(this.gmOf(d.id), d.id))
       .sort((a, b) => a.name.localeCompare(b.name, 'tr'))
       .map(dept => ({ dept, bes: counts.get(dept.id)?.bes ?? 0, by: counts.get(dept.id)?.by ?? 0 }));
   });
@@ -205,9 +203,9 @@ export default class BirimSorumlulari {
     const matches = new Map<DepartmentId, string[]>();
     if (q.length < 2) return matches;
     for (const d of this.departmentsResult.value() ?? []) {
-      if (d.level === GENERAL_DIRECTORATE_LEVEL || !matchesDepartment(d, q)) continue;
+      if (!matchesDepartment(d, q)) continue;
       const gm = this.gmOf(d.id);
-      if (gm == null) continue;
+      if (gm == null || sameId(gm, d.id)) continue;
       const list = matches.get(gm) ?? [];
       list.push(d.shortName || d.name);
       matches.set(gm, list);
