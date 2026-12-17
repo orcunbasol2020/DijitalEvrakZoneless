@@ -43,7 +43,6 @@ import { DegreeTip, DegreeTipState, degreeTipAt } from '../../../components/degr
 import { isPublished, isPublishFailed, isPublishing, isSentToPublish, publishStatusLabel } from '../../models/publishstatus.model';
 import { FormsModule } from '@angular/forms';
 import { DocumentTypeLabels, isNotaType } from '../../models/documenttype.model';
-import { actionRequiredBadgeClass, actionRequiredIcon, actionRequiredLabel } from '../../models/actionrequired.model';
 import { Department } from '../../services/department';
 import { DocumentTransaction } from '../../services/documenttransaction';
 import {
@@ -56,7 +55,7 @@ import { isPdfBlob, pdfObjectUrl } from '../../services/pdf-blob';
 // İşleme Al yalnızca dosyası olan ve Ön Kayıt / Kayıt Tamamlandı / Eşleştirme durumundaki evrakta yapılır
 const PROCESSABLE_STATUSES: ReadonlySet<number> = new Set([1, 2, 4]);
 
-// Evrak Bilgileri popup'ında gösterilen akış durumu (status) metinleri
+// Akış durumu (status) metinleri: satırdaki Bilgiler düğmesinin ipucunda kullanılır
 const DOCUMENT_STATUS_LABELS: Record<number, string> = {
   1: 'Ön Kayıt',
   2: 'Kayıt Tamamlandı',
@@ -65,12 +64,6 @@ const DOCUMENT_STATUS_LABELS: Record<number, string> = {
   5: 'OCR',
   6: 'Kayıt Tamamlandı',
   10: 'Kayıt Tamamlandı'
-};
-
-const OCR_STATUS_LABELS: Record<number, string> = {
-  0: 'Bekliyor',
-  1: 'Tamamlandı',
-  2: 'Hatalı'
 };
 
 // Atama popup'ında yalnızca evrak kaydı yapabilen (Gelen Evrak rolündeki) personel listelenir.
@@ -400,6 +393,11 @@ export default class Scanlist {
     const start = (this.currentPage() - 1) * this.pageSize();
     return this.filteredRows().slice(start, start + this.pageSize());
   });
+  /**
+   * Sayfada birincil düğmeli satır var mı: varsa düğmesiz satırlara boş yuva konur ki ikon çubukları alt alta hizalı
+   * kalsın; hiç yoksa yuva konmaz, ikon çubukları sütunun sağına ("İşlemler" başlığının altına) yaslanır.
+   */
+  readonly anyPrimary = computed(() => this.pagedRows().some(item => this.primaryAction(item).kind !== 'info'));
   readonly rangeLabel = computed(() => {
     const total = this.filteredRows().length;
     if (!total) return '0';
@@ -1318,7 +1316,6 @@ export default class Scanlist {
       ? new Date(v).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
       : '-';
     const languages: Record<number, string> = { 1: 'Türkçe', 2: 'İngilizce' };
-    const ocr = d.ocrStatus ?? 0;
 
     return {
       qrCode: text(d.qrCode),
@@ -1338,11 +1335,6 @@ export default class Scanlist {
         initial: (d.urgencyDegree != null && this.urgencyDegreeInitialMap[d.urgencyDegree]) || '-',
         tier: (d.urgencyDegree != null && this.urgencyDegreeBadgeClassMap[d.urgencyDegree]) || 'degree-tier-1'
       },
-      action: {
-        label: actionRequiredLabel(d.actionRequired),
-        icon: actionRequiredIcon(d.actionRequired),
-        cls: actionRequiredBadgeClass(d.actionRequired)
-      },
 
       from: text(d.externalInstitutionName || null),
       // Nereye: tüm alıcı birimler (distributions) kısa adla, Bilgi alıcıları "(B)" ekiyle;
@@ -1359,12 +1351,10 @@ export default class Scanlist {
 
       // Başlıktaki durum çipleri; tone renk tonunu belirler
       status: [
-        { label: 'Durum', value: text(DOCUMENT_STATUS_LABELS[d.status]), tone: d.status === 3 ? 'success' : d.status === 1 ? 'info' : 'neutral' },
         {
           label: 'Yayın', value: publishStatusLabel(d),
           tone: isPublished(d) ? 'success' : isPublishFailed(d) ? 'danger' : isPublishing(d) ? 'warning' : 'neutral'
-        },
-        { label: 'OCR', value: OCR_STATUS_LABELS[ocr] ?? '-', tone: ocr === 1 ? 'success' : ocr === 2 ? 'danger' : 'warning' }
+        }
       ],
 
       // En altta küçük bilgi satırı

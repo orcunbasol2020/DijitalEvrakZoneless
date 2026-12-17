@@ -27,7 +27,6 @@ import { Common } from '../../services/common';
 import { SecurityDegreeLabels, SecurityDegreeIcons, SecurityDegreeBadgeClass, SecurityDegreeInitials } from '../../models/securitydegree.model';
 import { UrgencyDegreeEnum, UrgencyDegreeLabels, UrgencyDegreeInitials, UrgencyDegreeBadgeClass } from '../../models/urgencydegree.model';
 import { DocumentTypeLabels } from '../../models/documenttype.model';
-import { actionRequiredBadgeClass, actionRequiredIcon, actionRequiredLabel } from '../../models/actionrequired.model';
 import { Department } from '../../services/department';
 import { ExternalInstitution } from '../../services/external-institution';
 import { UserModel } from '../users/users';
@@ -988,11 +987,6 @@ export default class Documentlist {
         label: text(d.urgencyDegree != null ? this.urgencyDegreeMap[d.urgencyDegree] : null),
         initial: (d.urgencyDegree != null && this.urgencyDegreeInitialMap[d.urgencyDegree]) || '-',
         tier: (d.urgencyDegree != null && this.urgencyDegreeBadgeClassMap[d.urgencyDegree]) || 'degree-tier-1'
-      },
-      action: {
-        label: actionRequiredLabel(d.actionRequired),
-        icon: actionRequiredIcon(d.actionRequired),
-        cls: actionRequiredBadgeClass(d.actionRequired)
       },
 
       from: text(this.fromName(d)),

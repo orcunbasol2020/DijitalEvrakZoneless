@@ -583,9 +583,11 @@
 <!-- Evrak Bilgileri Popup: işleme alınamayan evrakın tüm bilgileri (salt okunur) -->
 @if (infoVisible()) {
   <div class="modal-overlay" (click)="closeInfo()">
-    <div class="modal-box ei-modal" (click)="$event.stopPropagation()" role="dialog" aria-label="Evrak Bilgileri">
+    <!-- sl-info: Gelen Evraklar'daki Evrak Bilgileri ile aynı düzen (stiller scanlist.css'te) -->
+    <div class="modal-box ei-modal sl-info" (click)="$event.stopPropagation()" role="dialog" aria-label="Evrak Bilgileri">
       @if (infoView(); as v) {
-        <!-- Koyu bant: başlık (evrak no + konu, sağda durum çipleri) ve altında sekmeler tek parça -->
+        <!-- Koyu bant: başlıkta yalnızca evrak no (konu gövdede, Nereden/Nereye'nin üstünde) ve altında sekmeler tek parça;
+             yayın durumu sağda (etiketi yok, üzerine gelince çıkar) -->
         <div class="ei-top">
         <header class="ei-head">
           <app-doc-no-copy-button [value]="v.qrCode" />
@@ -596,16 +598,6 @@
                 <span class="spinner-border ei-spinner" title="Güncel bilgiler getiriliyor"></span>
               }
             </div>
-            <div class="ei-subject" [class.is-empty]="!v.subject" [title]="v.subject">
-              {{ v.subject || 'Konu girilmemiş' }}
-            </div>
-          </div>
-          <div class="ei-states">
-            @for (s of v.status; track s.label) {
-              <div class="ei-state" [attr.data-tone]="s.tone" [title]="s.label + ' durumu'">
-                <span class="ei-state-value"><i class="ei-state-dot"></i>{{ s.value }}</span>
-              </div>
-            }
           </div>
           <button type="button" class="ei-close" title="Kapat" (click)="closeInfo()">
             <span class="material-symbols-outlined">close</span>
@@ -629,6 +621,13 @@
             <span class="material-symbols-outlined">history</span>
             Zimmet Geçmişi
           </button>
+          <div class="ei-states">
+            @for (s of v.status; track s.label) {
+              <div class="ei-state" [attr.data-tone]="s.tone" [title]="s.label + ' durumu'">
+                <span class="ei-state-value"><i class="ei-state-dot"></i>{{ s.value }}</span>
+              </div>
+            }
+          </div>
           @if (infoTab() === 'process') {
             <button type="button" class="ei-tab-link" title="Süreçler sayfasında aç" (click)="openInfoProcessPage()">
               <span class="material-symbols-outlined">open_in_new</span>
@@ -647,31 +646,14 @@
             <ng-container *ngTemplateOutlet="zimmetTimeline" />
           </div>
         } @else {
-        <!-- Sınıflandırma şeridi -->
-        <div class="ei-tags">
-          <span class="ei-tag">
-            <span class="material-symbols-outlined">category</span>
-            {{ v.documentType }}
-          </span>
-          <span class="ei-tag">
-            <span class="degree-badge-circle security-badge ei-tag-badge {{ v.security.tier }}">
-              <span class="material-symbols-outlined">{{ v.security.icon }}</span>
-            </span>
-            {{ v.security.label }}
-          </span>
-          <span class="ei-tag">
-            <span class="degree-badge-circle urgency-badge ei-tag-badge {{ v.urgency.tier }}">{{ v.urgency.initial }}</span>
-            {{ v.urgency.label }}
-          </span>
-          <span class="badge rounded-pill ei-action {{ v.action.cls }}">
-            <span class="material-symbols-outlined">{{ v.action.icon }}</span>
-            {{ v.action.label }}
-          </span>
-        </div>
-
         <div class="ei-body">
-          <!-- Sol: yazışma yönü ve künye -->
+          <!-- Sol: konu, yazışma yönü ve künye -->
           <div class="ei-main">
+            <div class="ei-topic">
+              <span class="ei-label">Konu</span>
+              <p [class.is-empty]="!v.subject">{{ v.subject || 'Konu girilmemiş' }}</p>
+            </div>
+
             <div class="ei-route">
               <div class="ei-route-card">
                 <span class="ei-route-icon"><span class="material-symbols-outlined">call_made</span></span>
@@ -759,6 +741,24 @@
             <!-- Elektronik ekler (PDF): GetById cevabında gelmez, ayrıca okunur; tıklanınca yeni sekmede açılır -->
             <app-incoming-attachments-view class="ei-attachments" [documentId]="infoDoc()?.id" [hideWhenEmpty]="true" />
           </aside>
+        </div>
+
+        <!-- Sınıflandırma şeridi: gövdenin altında, alt bilgi satırının üstünde -->
+        <div class="ei-tags is-bottom">
+          <span class="ei-tag">
+            <span class="material-symbols-outlined">category</span>
+            {{ v.documentType }}
+          </span>
+          <span class="ei-tag">
+            <span class="degree-badge-circle security-badge ei-tag-badge {{ v.security.tier }}">
+              <span class="material-symbols-outlined">{{ v.security.icon }}</span>
+            </span>
+            {{ v.security.label }}
+          </span>
+          <span class="ei-tag">
+            <span class="degree-badge-circle urgency-badge ei-tag-badge {{ v.urgency.tier }}">{{ v.urgency.initial }}</span>
+            {{ v.urgency.label }}
+          </span>
         </div>
 
         <!-- Alt bilgi satırı: atanan personel ve tarihler -->

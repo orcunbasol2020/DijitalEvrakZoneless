@@ -193,7 +193,7 @@
 
     <!-- Liste -->
     <!-- Yayın etiketi sütunu yalnızca yayınlanan evrak içerebilen kuyruklarda açılır -->
-    <div class="sq-list is-table" [class.is-busy]="loading() && scanListData().length" [class.extra-1]="canUploadDocument() && !canDeleteDocuments()"
+    <div class="sq-list is-table" [class.has-primary]="anyPrimary()" [class.is-busy]="loading() && scanListData().length" [class.extra-1]="canUploadDocument() && !canDeleteDocuments()"
       [class.extra-2]="canUploadDocument() && canDeleteDocuments()"
       [class.has-publish]="activeQueue() === 'published' || activeQueue() === 'all'"
       [class.is-compact]="compact()"
@@ -226,17 +226,18 @@
       } @else {
         <!-- Sütun başlıkları: satırla aynı ızgara, aynı hücre sırası -->
         <div class="sq-row sq-colhead" aria-hidden="true">
-          <span>Evrak No · Nereden</span>
+          <span>Evrak No</span>
+          <span>Nereden</span>
           <span class="sq-type-cell">Tür</span>
           <span class="sq-colhead-center" title="İvedilik">İVD.</span>
           <span class="sq-colhead-center" title="Gizlilik">Giz.</span>
           <span class="sq-date">Belge Tarihi</span>
-          <span class="sq-publish">Yayın</span>
           <span class="sq-date sq-created">Kayıt Tarihi</span>
+          <span class="sq-publish">Yayın</span>
           <span class="sq-colhead-actions">İşlemler</span>
         </div>
         @for (item of pagedRows(); track item.id) {
-          <ng-container *ngTemplateOutlet="docRow; context: { $implicit: item }" />
+          <ng-container *ngTemplateOutlet="docRow; context: { $implicit: item, slot: anyPrimary() }" />
         }
       }
     </div>
@@ -303,7 +304,7 @@
 </div>
 
 <!-- Evrak satırı: ana liste ve OCR Hataları penceresi aynı satırı kullanır -->
-<ng-template #docRow let-item>
+<ng-template #docRow let-item let-slot="slot">
   @let act = primaryAction(item);
   @let mine = isMine(item);
   @let from = institutionName(item);
@@ -314,17 +315,19 @@
     tabindex="0" [attr.aria-label]="(item.qrCode || 'Evrak') + ' evrak bilgilerini aç'"
     (click)="hideRowTip(); openInfo(item)" (keydown)="onRowKey($event, item)"
     (mousemove)="onRowPointer($event)" (mouseleave)="hideRowTip()">
-    <!-- Sol: üstte evrak no, altta gönderen kurum; başka personeldeki evrakta kimde olduğu -->
+    <!-- Evrak no -->
     <div class="sq-main">
       <div class="sq-head">
         <span class="sq-no">{{ item.qrCode || '-' }}</span>
       </div>
-      <div class="sq-sub">
-        <span class="sq-from" [class.is-empty]="!from" [title]="from ? 'Nereden: ' + from : 'Gönderen kurum girilmemiş'">{{ from || 'Kurum belirtilmemiş' }}</span>
-        @if (queueOf(item) === 'others' && item.currentAssignmentUser) {
-          <span class="sq-owner" [title]="'Evrak şu an ' + item.currentAssignmentUser + ' üzerinde'">Kimde: <strong>{{ item.currentAssignmentUser }}</strong></span>
-        }
-      </div>
+    </div>
+
+    <!-- Nereden: gönderen kurum (esnek sütun); başka personeldeki evrakta altında kimde olduğu -->
+    <div class="sq-from-cell">
+      <span class="sq-from" [class.is-empty]="!from" [title]="from ? 'Nereden: ' + from : 'Gönderen kurum girilmemiş'">{{ from || 'Kurum belirtilmemiş' }}</span>
+      @if (queueOf(item) === 'others' && item.currentAssignmentUser) {
+        <span class="sq-owner" [title]="'Evrak şu an ' + item.currentAssignmentUser + ' üzerinde'">Kimde: <strong>{{ item.currentAssignmentUser }}</strong></span>
+      }
     </div>
 
     <!-- Evrak türü, ivedilik, gizlilik ve belge tarihi: ayrı, sabit genişlikli sütunlar ki satırlar arasında hizalı dursun -->
@@ -368,7 +371,13 @@
       {{ item.documentDate ? (item.documentDate | date:'dd.MM.yyyy') : '–' }}
     </div>
 
-    <!-- Yayın etiketi: Kayıt Tarihi'nin solunda, esnek sütunda sağa yaslı -->
+    <!-- Kayıt tarihi (evrak kaydının oluşturulduğu an), esnek sütunda sağa yaslı; liste varsayılan olarak buna göre
+         yeniden eskiye sıralı -->
+    <div class="sq-date sq-created" [class.is-empty]="!item.createdDate" title="Kayıt tarihi">
+      {{ item.createdDate ? (item.createdDate | date:'dd.MM.yyyy HH:mm') : '–' }}
+    </div>
+
+    <!-- Yayın etiketi: Kayıt Tarihi'nin sağında, düğmelerin hemen solunda -->
     <div class="sq-publish">
       @if (isPublished(item)) {
         <span class="sq-tag is-ok" title="Atlas'ta yayınlandı"><span class="material-symbols-outlined">cloud_done</span>Yayınlandı</span>
@@ -380,12 +389,6 @@
           <span class="material-symbols-outlined">cloud_upload</span>
         </span>
       }
-    </div>
-
-    <!-- Kayıt tarihi (evrak kaydının oluşturulduğu an), düğmelerin hemen solunda; liste varsayılan olarak buna göre
-         yeniden eskiye sıralı -->
-    <div class="sq-date sq-created" [class.is-empty]="!item.createdDate" title="Kayıt tarihi">
-      {{ item.createdDate ? (item.createdDate | date:'dd.MM.yyyy HH:mm') : '–' }}
     </div>
 
     <!-- Dosya, OCR ve atanan personel satırda gösterilmez; Evrak Bilgileri popup'ında yer alır -->
@@ -422,8 +425,9 @@
           <span class="material-symbols-outlined">{{ act.icon }}</span>
           <span>{{ act.label }}</span>
         </button>
-      } @else {
-        <!-- Düğmesiz satırda boş yuva: ikon çubukları sağa yaslı listede hizalı kalsın -->
+      } @else if (slot) {
+        <!-- Düğmesiz satırda boş yuva: ikon çubukları sağa yaslı listede hizalı kalsın (sayfada düğmeli satır yoksa
+             yuva konmaz, ikonlar başlığın altına yaslanır) -->
         <span class="sq-primary-slot" aria-hidden="true"></span>
       }
     </div>
@@ -448,7 +452,7 @@
       </header>
       <div class="sq-ocr-body">
         @for (item of ocrErrorRows(); track item.id) {
-          <ng-container *ngTemplateOutlet="docRow; context: { $implicit: item }" />
+          <ng-container *ngTemplateOutlet="docRow; context: { $implicit: item, slot: true }" />
         } @empty {
           <div class="sq-empty">
             <span class="sq-empty-icon"><span class="material-symbols-outlined">task_alt</span></span>
@@ -589,9 +593,10 @@
 <!-- Evrak Bilgileri Popup: işleme alınamayan evrakın tüm bilgileri (salt okunur) -->
 @if (infoVisible()) {
   <div class="modal-overlay" (click)="closeInfo()">
-    <div class="modal-box ei-modal" (click)="$event.stopPropagation()" role="dialog" aria-label="Evrak Bilgileri">
+    <div class="modal-box ei-modal sl-info" (click)="$event.stopPropagation()" role="dialog" aria-label="Evrak Bilgileri">
       @if (infoView(); as v) {
-        <!-- Koyu bant: başlık (evrak no + konu, sağda durum çipleri) ve altında sekmeler tek parça -->
+        <!-- Koyu bant: başlıkta yalnızca evrak no (konu gövdede, Nereden/Nereye'nin üstünde) ve altında sekmeler tek parça; yayın durumu sekme satırının sağında
+             (etiketi yok, üzerine gelince çıkar) -->
         <div class="ei-top">
         <header class="ei-head">
           <app-doc-no-copy-button [value]="v.qrCode" />
@@ -602,17 +607,6 @@
                 <span class="spinner-border ei-spinner" title="Güncel bilgiler getiriliyor"></span>
               }
             </div>
-            <div class="ei-subject" [class.is-empty]="!v.subject" [title]="v.subject">
-              {{ v.subject || 'Konu girilmemiş' }}
-            </div>
-          </div>
-          <div class="ei-states">
-            @for (s of v.status; track s.label) {
-              <div class="ei-state" [attr.data-tone]="s.tone">
-                <span class="ei-state-label">{{ s.label }}</span>
-                <span class="ei-state-value"><i class="ei-state-dot"></i>{{ s.value }}</span>
-              </div>
-            }
           </div>
           <button type="button" class="ei-close" title="Kapat" (click)="closeInfo()">
             <span class="material-symbols-outlined">close</span>
@@ -636,6 +630,13 @@
             <span class="material-symbols-outlined">history</span>
             Zimmet Geçmişi
           </button>
+          <div class="ei-states">
+            @for (s of v.status; track s.label) {
+              <div class="ei-state" [attr.data-tone]="s.tone" [title]="s.label + ' durumu'">
+                <span class="ei-state-value"><i class="ei-state-dot"></i>{{ s.value }}</span>
+              </div>
+            }
+          </div>
           @if (infoTab() === 'process') {
             <button type="button" class="ei-tab-link" title="Süreçler sayfasında aç" (click)="openInfoProcessPage()">
               <span class="material-symbols-outlined">open_in_new</span>
@@ -654,31 +655,14 @@
             <ng-container *ngTemplateOutlet="zimmetTimeline" />
           </div>
         } @else {
-        <!-- Sınıflandırma şeridi -->
-        <div class="ei-tags">
-          <span class="ei-tag">
-            <span class="material-symbols-outlined">category</span>
-            {{ v.documentType }}
-          </span>
-          <span class="ei-tag">
-            <span class="degree-badge-circle security-badge ei-tag-badge {{ v.security.tier }}">
-              <span class="material-symbols-outlined">{{ v.security.icon }}</span>
-            </span>
-            {{ v.security.label }}
-          </span>
-          <span class="ei-tag">
-            <span class="degree-badge-circle urgency-badge ei-tag-badge {{ v.urgency.tier }}">{{ v.urgency.initial }}</span>
-            {{ v.urgency.label }}
-          </span>
-          <span class="badge rounded-pill ei-action {{ v.action.cls }}">
-            <span class="material-symbols-outlined">{{ v.action.icon }}</span>
-            {{ v.action.label }}
-          </span>
-        </div>
-
         <div class="ei-body">
-          <!-- Sol: yazışma yönü ve künye -->
+          <!-- Sol: konu, yazışma yönü ve künye -->
           <div class="ei-main">
+            <div class="ei-topic">
+              <span class="ei-label">Konu</span>
+              <p [class.is-empty]="!v.subject">{{ v.subject || 'Konu girilmemiş' }}</p>
+            </div>
+
             <div class="ei-route">
               <div class="ei-route-card">
                 <span class="ei-route-icon"><span class="material-symbols-outlined">call_made</span></span>
@@ -766,6 +750,24 @@
             <!-- Elektronik ekler (PDF): GetById cevabında gelmez, ayrıca okunur; tıklanınca yeni sekmede açılır -->
             <app-incoming-attachments-view class="ei-attachments" [documentId]="infoDoc()?.id" [hideWhenEmpty]="true" />
           </aside>
+        </div>
+
+        <!-- Sınıflandırma şeridi: gövdenin altında, alt bilgi satırının üstünde -->
+        <div class="ei-tags is-bottom">
+          <span class="ei-tag">
+            <span class="material-symbols-outlined">category</span>
+            {{ v.documentType }}
+          </span>
+          <span class="ei-tag">
+            <span class="degree-badge-circle security-badge ei-tag-badge {{ v.security.tier }}">
+              <span class="material-symbols-outlined">{{ v.security.icon }}</span>
+            </span>
+            {{ v.security.label }}
+          </span>
+          <span class="ei-tag">
+            <span class="degree-badge-circle urgency-badge ei-tag-badge {{ v.urgency.tier }}">{{ v.urgency.initial }}</span>
+            {{ v.urgency.label }}
+          </span>
         </div>
 
         <!-- Alt bilgi satırı: atanan personel ve tarihler -->
