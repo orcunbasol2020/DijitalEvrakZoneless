@@ -602,8 +602,7 @@
           </div>
           <div class="ei-states">
             @for (s of v.status; track s.label) {
-              <div class="ei-state" [attr.data-tone]="s.tone">
-                <span class="ei-state-label">{{ s.label }}</span>
+              <div class="ei-state" [attr.data-tone]="s.tone" [title]="s.label + ' durumu'">
                 <span class="ei-state-value"><i class="ei-state-dot"></i>{{ s.value }}</span>
               </div>
             }

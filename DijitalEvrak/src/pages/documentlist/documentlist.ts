@@ -56,12 +56,6 @@ const DOCUMENT_STATUS_LABELS: Record<number, string> = {
   10: 'Kayıt Tamamlandı'
 };
 
-const OCR_STATUS_LABELS: Record<number, string> = {
-  0: 'Bekliyor',
-  1: 'Tamamlandı',
-  2: 'Hatalı'
-};
-
 const STATUS_DELIVERED = 3;
 const STATUS_PRE_RECORD = 1;
 
@@ -976,7 +970,6 @@ export default class Documentlist {
       ? new Date(v).toLocaleString('tr-TR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })
       : '-';
     const languages: Record<number, string> = { 1: 'Türkçe', 2: 'İngilizce' };
-    const ocr = d.ocrStatus ?? 0;
 
     return {
       qrCode: text(d.qrCode),
@@ -1015,12 +1008,10 @@ export default class Documentlist {
       hasFile: !!d.documentName,
 
       status: [
-        { label: 'Durum', value: text(DOCUMENT_STATUS_LABELS[d.status]), tone: d.status === 3 ? 'success' : d.status === 1 ? 'info' : 'neutral' },
         {
           label: 'Yayın', value: publishStatusLabel(d),
           tone: isPublished(d) ? 'success' : isPublishFailed(d) ? 'danger' : isPublishing(d) ? 'warning' : 'neutral'
-        },
-        { label: 'OCR', value: OCR_STATUS_LABELS[ocr] ?? '-', tone: ocr === 1 ? 'success' : ocr === 2 ? 'danger' : 'warning' }
+        }
       ],
 
       meta: [
