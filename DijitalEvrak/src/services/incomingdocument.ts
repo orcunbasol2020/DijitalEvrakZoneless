@@ -108,7 +108,7 @@ export class IncomingDocumentService {
   get currentZimmetDocumentId(): string | null { return this.zimmetDocumentId(); }
   clearZimmetIncomingDocument() { this.zimmetDocumentId.set(null); }
 
-  // QR Okut > "Belge Yüklemeden Kayda Geç": Evrak Kayıt açılınca boş Evrak Türü (Yazı), Belge Tarihi (bugün) ve Konu (Fiziki Evrak)
+  // QR Okut > "Belge Yüklemeden Kayda Geç": Evrak Kayıt açılınca boş Evrak Türü (Yazı), Belge Tarihi (bugün), Orjinal Belge No (-) ve Konu (Fiziki Evrak)
   // doldurulur. Evrak Kayıt okuyunca işareti siler (takeNoFileDefaults); başka yoldan açılışta etkisi olmaz.
   private noFileDefaults = false;
   requestNoFileDefaults() { this.noFileDefaults = true; }

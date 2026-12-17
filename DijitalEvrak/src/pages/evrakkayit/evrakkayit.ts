@@ -89,10 +89,11 @@ interface NextDocumentCarry {
 }
 
 // Konu en fazla bu kadar karakter (belgeden okunan konu da backend'de bu sınıra kısaltılır)
-const SUBJECT_MAX = 100;
+const SUBJECT_MAX = 300;
 
 // Belgesiz kayıtta boş Konu'ya yazılan varsayılan; belgeden okunan konu bunun yerine geçebilir
 const NO_FILE_SUBJECT = 'Fiziki Evrak';
+const NO_FILE_ORIGINAL_NO = '-';
 
 // Kaydet öncesi zorunlu alanlar (eksikse turuncu çerçeve)
 type RequiredKey = 'securityDegree' | 'documentTypeId' | 'documentDate' | 'urgencyDegree' | 'orginalNo' | 'subject'
@@ -689,8 +690,10 @@ export default class Evrakkayit implements OnInit {
       // Bu arada başka evrak açıldıysa ya da alanlar düzenlemeye kapalıysa (yayınlanmış) dokunulmaz
       if (!fields || this.loadedDoc()?.id !== id) return;
 
+      // Orijinal belge no boşsa ya da yalnızca belgesiz kayıt varsayılanı ("-") duruyorsa belgedeki numara yazılır
       const orginalNo = this.form.get('orginalNo');
-      if (fields.originalNo && orginalNo?.enabled && !String(orginalNo.value ?? '').trim()) {
+      const currentNo = String(orginalNo?.value ?? '').trim();
+      if (fields.originalNo && orginalNo?.enabled && (!currentNo || currentNo === NO_FILE_ORIGINAL_NO)) {
         orginalNo.setValue(fields.originalNo);
       }
       const documentDate = this.form.get('documentDate');
@@ -1838,7 +1841,7 @@ export default class Evrakkayit implements OnInit {
   }
 
   // "Diğer Bilgiler" formunu belgeden doldurur; backend'de boş olan alanlar varsayılanla gelir.
-  // Belgesiz kayıt varsayılanları (Evrak Türü Yazı, Belge Tarihi bugün, Konu Fiziki Evrak): yalnızca boş ve düzenlenebilir alana yazılır (yayınlanmış evrakta alanlar
+  // Belgesiz kayıt varsayılanları (Evrak Türü Yazı, Belge Tarihi bugün, Orjinal Belge No "-", Konu Fiziki Evrak): yalnızca boş ve düzenlenebilir alana yazılır (yayınlanmış evrakta alanlar
   // kilitli olduğundan dokunulmaz; daha önce girilmiş tür / tarih korunur)
   private applyNoFileDefaults(includeSubject = true) {
     const type = this.form.get('documentTypeId');
@@ -1850,6 +1853,9 @@ export default class Evrakkayit implements OnInit {
       const pad = (n: number) => String(n).padStart(2, '0');
       date.setValue(`${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`);
     }
+
+    const orginalNo = this.form.get('orginalNo');
+    if (orginalNo?.enabled && !String(orginalNo.value ?? '').trim()) orginalNo.setValue(NO_FILE_ORIGINAL_NO);
 
     const subject = this.form.get('subject');
     if (includeSubject && subject?.enabled && !subject.value?.trim()) subject.setValue(NO_FILE_SUBJECT);
