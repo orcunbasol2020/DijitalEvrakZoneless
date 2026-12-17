@@ -1366,6 +1366,10 @@
    koyu temadaki kural geçerli kalır */
 .sl-info .ei-meta { background: #fff; }
 
+/* Tarihler (oluşturulma, son güncelleme) satırın sağında; Evrak Listesi'ndeki "Evrakı Sil" onların hemen sağında */
+.sl-info .ei-meta-item.is-push { margin-left: auto; }
+.sl-info .ei-meta-item.is-push ~ .ei-delete { margin-left: 0; }
+
 /* Evrak Bilgileri: evrak no'nun solundaki kopyalama ikonu %20 küçük (48 → 38px, simge 26 → 21px) */
 .sl-info .ei-head-icon {
     width: 38px;

@@ -744,10 +744,10 @@
           </span>
         </div>
 
-        <!-- Alt bilgi satırı: atanan personel ve tarihler -->
+        <!-- Alt bilgi satırı: solda atanan personel, sağda oluşturulma ve son güncelleme (is-push) -->
         <footer class="ei-meta">
-          @for (m of v.meta; track m.label) {
-            <span class="ei-meta-item" [title]="m.label">
+          @for (m of v.meta; track m.label; let i = $index) {
+            <span class="ei-meta-item" [class.is-push]="i === 1" [title]="m.label">
               <span class="material-symbols-outlined">{{ m.icon }}</span>
               {{ m.label }}
               <strong>{{ m.value }}</strong>
