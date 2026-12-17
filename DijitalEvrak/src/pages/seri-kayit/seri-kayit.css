@@ -101,6 +101,36 @@
 .sk-stat strong { font-variant-numeric: tabular-nums; }
 .sk-stat.is-done .material-symbols-outlined { color: #16a34a; }
 
+/* Sıra kaynağı: şerit üstünde bölümlü düğme */
+.sk-source-switch {
+    display: inline-flex;
+    padding: 3px;
+    gap: 2px;
+    border: 1px solid var(--sk-accent-border);
+    border-radius: 10px;
+    background: var(--sk-accent-soft);
+}
+
+.sk-source-opt {
+    height: 28px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--sk-text);
+    font-size: 0.82rem;
+    font-weight: 600;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+.sk-source-opt:hover:not(:disabled):not(.is-on) { background: rgba(255, 255, 255, 0.14); }
+.sk-source-opt.is-on { background: #fff; color: #0369a1; box-shadow: 0 1px 3px rgba(15, 23, 42, 0.18); }
+.sk-source-opt:disabled { cursor: default; opacity: 0.7; }
+.sk-source-opt:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+
+[data-theme="dark"] .sk-source-opt.is-on { background: rgba(125, 211, 252, 0.22); color: #f0f9ff; box-shadow: none; }
+
 
 
 /* ---- Kısayollar: açılır panel ---- */

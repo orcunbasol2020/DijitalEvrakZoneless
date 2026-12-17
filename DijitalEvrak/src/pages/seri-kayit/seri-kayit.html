@@ -8,6 +8,15 @@
       Sırada <strong>{{ remainingTotal() ?? '–' }}</strong>
     </span>
 
+    <!-- Sıra kaynağı: seçilen kaynağın belgeleri gelir; değişince açık belge sıraya bırakılır -->
+    <div class="sk-source-switch" role="radiogroup" aria-label="Sıra kaynağı">
+      @for (o of sourceOptions; track o.value) {
+        <button type="button" role="radio" class="sk-source-opt" [class.is-on]="queueSource() === o.value"
+          [attr.aria-checked]="queueSource() === o.value" [title]="o.hint"
+          [disabled]="busy() || openingByNumber()" (click)="setSource(o.value)">{{ o.label }}</button>
+      }
+    </div>
+
     <!-- Numara ile aç: taranmayacak (gizli) evrakın zarfındaki QR okutulur (F2 ile odak) -->
     <label class="sk-open" title="Taranmayacak (gizli) evrakı zarfındaki QR'ı okutarak açın (F2)">
       <span class="material-symbols-outlined" [class.sk-spin]="openingByNumber()">
@@ -324,7 +333,7 @@
 
               <div class="zm-field">
                 <label for="sk-subject" class="zm-field-label">Konusu</label>
-                <input id="sk-subject" type="text" class="form-control ok-input" formControlName="subject" maxlength="100" [class.is-required]="invalidKeys().has('subject')">
+                <input id="sk-subject" type="text" class="form-control ok-input" formControlName="subject" [attr.maxlength]="subjectMax" [class.is-required]="invalidKeys().has('subject')">
               </div>
 
               <!-- Nereden -->

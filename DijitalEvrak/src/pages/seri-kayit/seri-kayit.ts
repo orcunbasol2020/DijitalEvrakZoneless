@@ -22,7 +22,7 @@ import { InstitutionCreateDialog } from '../../components/institution-create-dia
 import { IncomingDocumentService } from '../../services/incomingdocument';
 import { ScannedDocumentService } from '../../services/scanneddocument';
 import {
-  SerialQueueItem, SerialRecipient, SerialRegisterRequest, SerialRegistrationService, SerialRemaining,
+  SerialQueueItem, SerialRecipient, SerialRegisterRequest, SerialRegistrationService, SerialRemaining, SerialSource,
   isLeaseLost, serialErrorMessage
 } from '../../services/serial-registration';
 import { ATLAS_MAPPING_NOTE, ATLAS_TEST_MODE_NOTE, AtlasTransferService } from '../../services/atlas-transfer';
@@ -36,7 +36,7 @@ import { printSingleLabels, readLabelFormat } from '../../utils/label-print';
 /** Evrak numarası biçimi (Atlas): 2026/45678923 */
 const DOCUMENT_NO_PATTERN = /^\d{4}\/\d+$/;
 /** Konu en fazla bu kadar karakter (belgeden okunan konu da backend'de bu sınıra kısaltılır) */
-const SUBJECT_MAX = 100;
+const SUBJECT_MAX = 300;
 /** Konu belgeden okunamazsa nota taramalarına yazılan konu; kurum evrakında boş kalır */
 const NOTA_SUBJECT = 'Nota';
 /** Kaydet öncesi zorunlu alanlar (eksikse turuncu çerçeve) */
@@ -47,6 +47,8 @@ const RECENT_MAX = 8;
 /** Sabitlenen alanlar tarayıcıda hatırlanır */
 // v2: Nereden / Nereye çivileri varsayılan kapalı başlasın diye eski kayıtlı tercihler okunmaz; kullanıcı isterse açar
 const PINS_STORAGE_KEY = 'seriKayit.pins.v2';
+/** Sıra kaynağı seçimi (kişiye özel, tarayıcıda); varsayılan kurum evrakı */
+const SOURCE_STORAGE_KEY = 'seriKayit.source';
 /**
  * Kilit: açılan belge 1 dk boyunca başkasına gösterilmez ve uzatılmaz; süre dolunca başkalarının sırasına "kimde"
  * bilgisiyle döner (Kilidi Aç). Önceden alınan sıradaki belge bu süreden eskiyse kullanılmaz, yeniden alınır.
@@ -168,6 +170,7 @@ export default class SeriKayit implements OnInit, OnDestroy {
   readonly departmentsLoading = signal(true);
 
   // ---- Form ----
+  readonly subjectMax = SUBJECT_MAX;
   readonly form = this.fb.group({
     documentNumber: ['', [Validators.required, Validators.pattern(DOCUMENT_NO_PATTERN)]],
     institution: new FormControl<ExternalInstitutionModel | null>(null),
@@ -415,6 +418,37 @@ export default class SeriKayit implements OnInit, OnDestroy {
 
   // ========== Sıra ==========
 
+  // ---- Sıra kaynağı: tek sıra en eski önce olduğundan eski notalar kurum evrakının önüne geçiyordu; memur seçer ----
+  readonly sourceOptions: { value: SerialSource; label: string; hint: string }[] = [
+    { value: 'evrak', label: 'Kurum Evrakı', hint: 'Kurum evrakı taramaları ve taraması bağlı ön kayıtlar' },
+    { value: 'nota', label: 'Nota', hint: 'Nota kaynağından taranan belgeler' },
+    { value: 'all', label: 'Tümü', hint: 'Kurum evrakı ve nota birlikte, en eski önce' }
+  ];
+  readonly queueSource = signal<SerialSource>(this.readSource());
+
+  /** Kaynak değişince açık ve önceden alınmış belge sıraya bırakılır, seçilen kaynaktan yeniden alınır */
+  setSource(source: SerialSource): void {
+    if (source === this.queueSource() || this.busy() || this.openingByNumber()) return;
+    this.queueSource.set(source);
+    try { localStorage.setItem(SOURCE_STORAGE_KEY, source); } catch { /* depolama kapalı olabilir */ }
+    this.releaseOpenLeases();
+    this.revoke(this.current());
+    this.current.set(null);
+    this.remaining.set(null);
+    this.skipped.clear();
+    this.skippedCount.set(0);
+    this.start();
+  }
+
+  private readSource(): SerialSource {
+    try {
+      const raw = localStorage.getItem(SOURCE_STORAGE_KEY);
+      return raw === 'nota' || raw === 'all' ? raw : 'evrak';
+    } catch {
+      return 'evrak';
+    }
+  }
+
   /** Sıra bitince: atlanan belgeler yeniden sıraya katılır ve tekrar bakılır */
   recheck(): void {
     this.skipped.clear();
@@ -506,7 +540,7 @@ export default class SeriKayit implements OnInit, OnDestroy {
     const currentKey = this.current()?.item.key;
     if (currentKey) exclude.push(currentKey);
     const request = ++this.remainingRequest;
-    this.service.countRemaining(userId, exclude).pipe(catchError(() => of(null))).subscribe(result => {
+    this.service.countRemaining(userId, exclude, this.queueSource()).pipe(catchError(() => of(null))).subscribe(result => {
       if (result && request === this.remainingRequest) this.remaining.set(result);
     });
   }
@@ -519,7 +553,7 @@ export default class SeriKayit implements OnInit, OnDestroy {
     const currentKey = this.current()?.item.key;
     if (currentKey) exclude.push(currentKey);
 
-    return this.service.claimNext(userId, exclude).pipe(
+    return this.service.claimNext(userId, exclude, this.queueSource()).pipe(
       switchMap(result => result.item ? this.withPdf(result.item) : of(null))
     );
   }

@@ -43,6 +43,9 @@ export interface SerialQueueItem {
   lockedAtUtc?: string | null;
 }
 
+/** Sırada hangi kaynağın taramaları gelir: kurum evrakı (taraması bağlı ön kayıtlar dahil), nota ya da tümü */
+export type SerialSource = 'evrak' | 'nota' | 'all';
+
 export interface SerialRemaining {
   scans: number;
   documents: number;
@@ -88,8 +91,8 @@ export class SerialRegistrationService {
   private readonly baseUrl = 'api/SerialRegistration/';
   private readonly skipToast = () => ({ context: new HttpContext().set(SKIP_ERROR_TOAST, true) });
 
-  claimNext(userId: string, exclude: string[]): Observable<SerialClaimResult> {
-    return this.httpService.post<SerialClaimResult>(`${this.baseUrl}ClaimNext`, { userId, exclude }, this.skipToast())
+  claimNext(userId: string, exclude: string[], source: SerialSource = 'all'): Observable<SerialClaimResult> {
+    return this.httpService.post<SerialClaimResult>(`${this.baseUrl}ClaimNext`, { userId, exclude, source }, this.skipToast())
       .pipe(map(r => ({
         item: r?.item ?? null,
         remaining: { scans: r?.remaining?.scans ?? 0, documents: r?.remaining?.documents ?? 0 }
@@ -112,8 +115,8 @@ export class SerialRegistrationService {
    * "Sırada N": bu kullanıcıya gelebilecek belgeler (ClaimNext'in seçim kuralıyla aynı); exclude: ekrandaki,
    * bu oturumda kaydedilen ve İleri ile geçilen belgelerin anahtarları. Ekrandaki sayının tek kaynağı budur.
    */
-  countRemaining(userId: string, exclude: string[]): Observable<SerialRemaining> {
-    return this.httpService.post<SerialRemaining>(`${this.baseUrl}Remaining`, { userId, exclude }, this.skipToast())
+  countRemaining(userId: string, exclude: string[], source: SerialSource = 'all'): Observable<SerialRemaining> {
+    return this.httpService.post<SerialRemaining>(`${this.baseUrl}Remaining`, { userId, exclude, source }, this.skipToast())
       .pipe(map(r => ({ scans: r?.scans ?? 0, documents: r?.documents ?? 0 })));
   }
 
