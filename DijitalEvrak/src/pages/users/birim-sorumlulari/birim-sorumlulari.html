@@ -220,12 +220,11 @@
             }
           }
           <!-- Güncel olmayan birimler: birimi kaynakta silinmiş personel (birim kodundan bu genel müdürlüğe bağlanır);
-               aktif birimlerden sonra en altta. Rol atanabilir, ama birimi düzeltilene kadar genel müdürlük kapsamı çalışmaz -->
+               aktif birimlerden sonra en altta -->
           @if (staleGroups().length) {
             <div class="bs-stale-head">
               <span class="material-symbols-outlined" aria-hidden="true">history</span>
               <span class="bs-stale-title">Güncel olmayan birimler</span>
-              <span class="bs-stale-note">Kaynakta kaldırılmış eski birimler. Rol verilebilir, ancak kişinin birimi düzeltilmeden genel müdürlük evrakını göremez; "Birimini düzelt" ile güncel birimi seçin.</span>
             </div>
             @for (group of staleGroups(); track group.name) {
               <ng-container *ngTemplateOutlet="unitGroup; context: { $implicit: group, gm: gm, stale: true }" />
@@ -299,9 +298,6 @@
         }
         @if (c.wasAutoOfficer && !c.lastOfficer) {
           <li class="is-warn"><span class="material-symbols-outlined">star_half</span>Otomatik zimmet kişisiydi; yayınlanan evrak bundan sonra en az zimmetli sorumluya gider.</li>
-        }
-        @if (c.staleUnit) {
-          <li class="is-warn"><span class="material-symbols-outlined">history</span>Kişinin birimi <strong>güncel değil</strong>; birimi düzeltilene kadar genel müdürlüğün evrakını göremez ve otomatik zimmet almaz.</li>
         }
         @if (c.lastOfficer) {
           <li class="is-danger"><span class="material-symbols-outlined">warning</span>Bu genel müdürlükte <strong>başka Birim Evrak Sorumlusu kalmayacak</strong>; yayınlanan evrak otomatik zimmetlenemez.</li>

@@ -73,8 +73,6 @@ interface RoleConfirm {
   becomesAutoOfficer: boolean;
   wasAutoOfficer: boolean;
   lastOfficer: boolean;
-  /** Kişinin birimi kaynakta silinmiş: rol verilir ama birimi düzeltilene kadar genel müdürlük kapsamı çalışmaz */
-  staleUnit: boolean;
 }
 
 interface UnitGroup {
@@ -148,12 +146,20 @@ export default class BirimSorumlulari {
     return null;
   }
 
+  /** Kullanıcının genel müdürlüğü; birimi kaynakta silinmişse birim kodundan (güncel olmayan birimler) */
+  gmOfUser(u: UserModel): DepartmentId | null {
+    if (u.departmentId == null) return null;
+    if (this.#deptById().has(u.departmentId)) return this.gmOf(u.departmentId);
+    const code = unitCode(u.departmentName);
+    return code ? this.#gmByCode().get(code) ?? null : null;
+  }
+
   readonly #countsByGm = computed(() => {
     const counts = new Map<DepartmentId, { bes: number; by: number }>();
     const add = (users: UserModel[] | undefined, key: UnitRoleKey) => {
       for (const u of users ?? []) {
         if (!u.isActive) continue;
-        const gm = this.gmOf(u.departmentId);
+        const gm = this.gmOfUser(u);
         if (gm == null) continue;
         const c = counts.get(gm) ?? { bes: 0, by: 0 };
         c[key]++;
@@ -240,8 +246,8 @@ export default class BirimSorumlulari {
 
   readonly #people = computed<PersonRow[]>(() => (this.peopleResult.value() ?? []).map(toPersonRow));
 
-  /** Seçili GM'de mevcut sorumlular (üstte kart olarak) */
-  readonly holders = computed(() => this.#people().filter(p => p.has.bes || p.has.by));
+  /** Seçili GM'de mevcut sorumlular (üstte kart olarak); güncel olmayan birimdekiler dahil */
+  readonly holders = computed(() => [...this.#people(), ...this.#stalePeople()].filter(p => p.has.bes || p.has.by));
 
   readonly groups = computed<UnitGroup[]>(() => {
     const map = this.#deptById();
@@ -257,7 +263,7 @@ export default class BirimSorumlulari {
   // ---- Güncel olmayan birimler ----
   // Birimi kaynakta silinmiş (eski yapıdan kalmış) kullanıcılar birim ağacında olmadığından genel müdürlüğün
   // personel listesine gelmez. Ayrı istekle alınır, birim kodundan genel müdürlüğe bağlanır ve aktif birimlerden
-  // sonra en altta gösterilir; rol buradan da atanır, birim "Birimini düzelt" ile güncellenir.
+  // sonra en altta gösterilir; rol buradan da atanır, genel müdürlük kapsamı backend'de aynı koddan çalışır.
   readonly staleResult = httpResource<UserModel[]>(() =>
     this.selectedGmId() ? this.#userService.listUrl({ staleDepartment: true }) : undefined);
 
@@ -273,17 +279,20 @@ export default class BirimSorumlulari {
     return map;
   });
 
-  readonly staleGroups = computed<UnitGroup[]>(() => {
+  /** Seçili genel müdürlüğe birim kodundan bağlanan güncel olmayan birimlerdeki kişiler */
+  readonly #stalePeople = computed<PersonRow[]>(() => {
     const gmId = this.selectedGmId();
     if (gmId == null) return [];
-    const byCode = this.#gmByCode();
     const current = this.#deptById();
-    const people = (this.staleResult.value() ?? [])
+    return (this.staleResult.value() ?? [])
       // Birimi güncel ağaçta olan kişi bu bölüme girmez (backend süzgeci yoksa gelen sıradan liste de elenir)
-      .filter(u => u.departmentId != null && !current.has(u.departmentId))
-      .filter(u => { const code = unitCode(u.departmentName); return !!code && byCode.get(code) === gmId; })
+      .filter(u => u.departmentId != null && !current.has(u.departmentId) && this.gmOfUser(u) === gmId)
       .map(toPersonRow);
-    return this.#groupByUnit(people)
+  });
+
+  readonly staleGroups = computed<UnitGroup[]>(() => {
+    if (this.selectedGmId() == null) return [];
+    return this.#groupByUnit(this.#stalePeople())
       .sort((a, b) => a.name.localeCompare(b.name, 'tr'))
       .map(({ name, people: list }) => ({ dept: null, name, people: list }));
   });
@@ -346,7 +355,6 @@ export default class BirimSorumlulari {
       wasAutoOfficer: !adding && isBes && this.isAutoOfficer(p),
       // Son Evrak Sorumlusu kaldırılıyorsa: bu GM'ye yayınlanan evrak artık otomatik zimmetlenemez
       lastOfficer: !adding && isBes && !this.holders().some(h => h.has.bes && !sameId(h.user.id, userId)),
-      staleUnit: adding && p.user.departmentId != null && !this.#deptById().has(p.user.departmentId),
     });
     this.confirmDialog()?.nativeElement.showModal();
   }

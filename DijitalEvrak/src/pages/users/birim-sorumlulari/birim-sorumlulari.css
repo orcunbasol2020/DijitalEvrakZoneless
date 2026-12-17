@@ -985,11 +985,9 @@ dialog.bs-confirm-dialog::backdrop {
 
 .bs-stale-head .material-symbols-outlined { font-size: 18px; }
 .bs-stale-title { font-size: 13px; font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase; }
-.bs-stale-note { flex-basis: 100%; font-size: 12px; color: #a16207; }
 
 [data-theme="dark"] .bs-group-head.bs-lv-stale { --lv: #fbbf24; --lv-bg: rgba(245, 158, 11, 0.12); }
 [data-theme="dark"] .bs-stale-head { border-top-color: rgba(251, 191, 36, 0.4); color: #fcd34d; }
-[data-theme="dark"] .bs-stale-note { color: #fde68a; }
 
 .bs-group-head .material-symbols-outlined {
     font-size: 18px;
