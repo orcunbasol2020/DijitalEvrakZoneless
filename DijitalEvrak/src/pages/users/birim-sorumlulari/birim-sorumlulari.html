@@ -124,7 +124,7 @@
                 @if (o.isValid) {
                   Otomatik zimmet: <strong>{{ o.userFullName }}</strong>
                 } @else {
-                  <span class="is-warn">Otomatik zimmet kişisi ({{ o.userFullName }}) artık sorumlu değil; evrak en az zimmetli sorumluya gider.</span>
+                  <span class="is-warn">Otomatik zimmet kişisi ({{ o.userFullName }}) artık sorumlu değil; evrak birimi genel müdürlüğe en yakın sorumluya gider.</span>
                 }
                 @if (canAssign) {
                   <button type="button" class="bs-auto-clear" [disabled]="officerPending()" (click)="clearAutoOfficer()">Kaldır</button>
@@ -294,10 +294,10 @@
           <li><span class="material-symbols-outlined">inbox</span>Genel müdürlüğün tamamına gelen evrakı görür ve teslim alır.</li>
         }
         @if (c.becomesAutoOfficer) {
-          <li class="is-auto"><span class="material-symbols-outlined">star</span>Bu genel müdürlüğün <strong>otomatik zimmet kişisi</strong> olur; yayınlanan evrak ona zimmetlenir.</li>
+          <li class="is-auto"><span class="material-symbols-outlined">star</span>Bu genel müdürlüğün <strong>otomatik zimmet kişisi</strong> olur@if (c.replacesOfficer) { ({{ c.replacesOfficer }} yerine, birimi genel müdürlüğe daha yakın)}; genel müdürlüğe ve kendi sorumlusu olmayan alt birimlerine yayınlanan evrak ona zimmetlenir.</li>
         }
         @if (c.wasAutoOfficer && !c.lastOfficer) {
-          <li class="is-warn"><span class="material-symbols-outlined">star_half</span>Otomatik zimmet kişisiydi; yayınlanan evrak bundan sonra en az zimmetli sorumluya gider.</li>
+          <li class="is-warn"><span class="material-symbols-outlined">star_half</span>Otomatik zimmet kişisiydi; yayınlanan evrak bundan sonra birimi genel müdürlüğe en yakın sorumluya gider.</li>
         }
         @if (c.lastOfficer) {
           <li class="is-danger"><span class="material-symbols-outlined">warning</span>Bu genel müdürlükte <strong>başka Birim Evrak Sorumlusu kalmayacak</strong>; yayınlanan evrak otomatik zimmetlenemez.</li>

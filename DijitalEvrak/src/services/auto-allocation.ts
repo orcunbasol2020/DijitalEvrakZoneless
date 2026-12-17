@@ -50,7 +50,7 @@ export interface AutoAllocationOfficerModel {
   departmentId: DepartmentId;
   userId: string;
   userFullName: string;
-  /** false: kişi artık bu GM'nin aktif Birim Evrak Sorumlusu değil; backend yedek kurala (en az zimmetli) düşer */
+  /** false: kişi artık bu GM'nin aktif Birim Evrak Sorumlusu değil; backend yedek kurala düşer (birimi GM'ye en yakın sorumlu, eşitlikte en az zimmetli) */
   isValid: boolean;
 }
 

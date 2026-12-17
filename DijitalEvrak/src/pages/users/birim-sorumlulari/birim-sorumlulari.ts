@@ -71,6 +71,8 @@ interface RoleConfirm {
   adding: boolean;
   gmName: string;
   becomesAutoOfficer: boolean;
+  /** Atanınca yıldızı devraldığı mevcut otomatik zimmet kişisi (birimi genel müdürlüğe daha uzak olan) */
+  replacesOfficer: string | null;
   wasAutoOfficer: boolean;
   lastOfficer: boolean;
 }
@@ -347,10 +349,12 @@ export default class BirimSorumlulari {
     const gm = this.selectedGm()?.dept.name ?? 'genel müdürlük';
     const officer = this.selectedOfficer();
     const isBes = key === 'bes';
+    const takesOver = adding && isBes && this.#takesOverAutoOfficer(p);
     this.confirmState.set({
       person: p, key, roleName: role.name, roleIcon: role.icon, adding, gmName: gm,
-      // Atanınca GM'nin otomatik zimmet kişisi olacak mı (geçerli kişi yoksa)
-      becomesAutoOfficer: adding && isBes && this.autoAllocationAvailable() && (!officer || !officer.isValid),
+      // Atanınca GM'nin otomatik zimmet kişisi olacak mı (geçerli kişi yoksa ya da birimi genel müdürlüğe daha yakınsa)
+      becomesAutoOfficer: takesOver,
+      replacesOfficer: takesOver && officer?.isValid ? officer.userFullName : null,
       // Kaldırılan kişi otomatik zimmet kişisiyse yedek kurala geçilir
       wasAutoOfficer: !adding && isBes && this.isAutoOfficer(p),
       // Son Evrak Sorumlusu kaldırılıyorsa: bu GM'ye yayınlanan evrak artık otomatik zimmetlenemez
@@ -387,6 +391,8 @@ export default class BirimSorumlulari {
     if (!roleId || !userId) return;
     const role = UNIT_ROLES.find(r => r.key === key)!;
     const who = `${p.user.name} ${p.user.surname}`;
+    // İstekten önce hesaplanır: yanıt gelince liste yenilenmeden önceki duruma göre karar verilir
+    const takesOver = adding && key === 'bes' && this.#takesOverAutoOfficer(p);
     {
       const token = `${userId}:${key}`;
       this.pending.update(s => new Set(s).add(token));
@@ -397,11 +403,10 @@ export default class BirimSorumlulari {
         next: () => {
           this.#done(token);
           this.#toast.showToast('Başarılı', adding ? `${who}: ${role.name} atandı` : `${who}: ${role.name} kaldırıldı`, 'success');
-          // Yeni Evrak Sorumlusu, GM'de geçerli bir otomatik zimmet kişisi yoksa doğrudan o olur (yıldız dolu gelir);
-          // geçerli kişi varsa ezilmez
-          const officer = this.selectedOfficer();
+          // Yeni Evrak Sorumlusu, GM'de geçerli bir otomatik zimmet kişisi yoksa ya da birimi genel müdürlüğe daha
+          // yakınsa o olur (yıldız dolu gelir); aynı ya da daha yakın birimdeki geçerli kişi ezilmez
           const gmId = this.selectedGmId();
-          if (adding && key === 'bes' && gmId != null && this.autoAllocationAvailable() && (!officer || !officer.isValid)) {
+          if (gmId != null && takesOver) {
             this.#autoAllocation.set(gmId, userId).subscribe({
               next: () => this.#reload(),
               // Rol atandı; yalnızca otomatik zimmet kişisi yapılamadı (yıldızla elle seçilebilir)
@@ -452,6 +457,34 @@ export default class BirimSorumlulari {
     return (this.officersResult.value() ?? []).find(o => sameId(o.departmentId, gm)) ?? null;
   });
   readonly officerPending = signal(false);
+
+  /**
+   * Birimin genel müdürlüğe uzaklığı: genel müdürlüğün kendisi 0, GMY 1, daire başkanlığı 2 ...; ağaçta olmayan
+   * (güncel olmayan) birimler en uzak sayılır. Backend yedek kuralı da aynı sırayla seçer: önce GM'nin kendi
+   * personeli, yoksa alt birimler.
+   */
+  #depthInGm(u: UserModel): number {
+    const map = this.#deptById();
+    const gmId = this.selectedGmId();
+    let d = u.departmentId != null ? map.get(u.departmentId) : undefined;
+    for (let depth = 0; d && depth < 20; depth++) {
+      if (sameId(d.id, gmId)) return depth;
+      d = d.parentId != null ? map.get(d.parentId) : undefined;
+    }
+    return Number.POSITIVE_INFINITY;
+  }
+
+  /**
+   * Yeni Evrak Sorumlusu otomatik zimmet kişisi olur mu: geçerli kişi yoksa ya da birimi genel müdürlüğe mevcut
+   * kişininkinden daha yakınsa (ör. GMY'deki kişi yıldızlıyken genel müdürlüğün kendi personeline atanınca)
+   */
+  #takesOverAutoOfficer(p: PersonRow): boolean {
+    if (!this.autoAllocationAvailable()) return false;
+    const officer = this.selectedOfficer();
+    if (!officer || !officer.isValid) return true;
+    const current = this.holders().find(h => sameId(h.user.id, officer.userId));
+    return !!current && this.#depthInGm(p.user) < this.#depthInGm(current.user);
+  }
 
   isAutoOfficer(p: PersonRow): boolean {
     const o = this.selectedOfficer();
