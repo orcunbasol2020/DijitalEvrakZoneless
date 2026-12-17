@@ -19,11 +19,6 @@
         </span>
         <span class="sq-queue-count">
           {{ loading() && !scanListData().length ? '–' : queueCounts()[q.key] }}
-          @if (queueUrgentCounts()[q.key] && q.key !== 'all') {
-            <span class="sq-queue-urgent" [title]="queueUrgentCounts()[q.key] + ' evrak acil (Yıldırım, Günlüdür, Çok Acele, Acele)'">
-              <span class="material-symbols-outlined">bolt</span>{{ queueUrgentCounts()[q.key] }}
-            </span>
-          }
         </span>
       </button>
     }
@@ -152,10 +147,12 @@
               Taranandan Çek
             </button>
           }
-          <button type="button" class="sq-tool sq-tool-primary" (click)="openNewUpload()">
-            <span class="material-symbols-outlined">upload_file</span>
-            Evrak Yükle
-          </button>
+          @if (uploadVisible) {
+            <button type="button" class="sq-tool sq-tool-primary" (click)="openNewUpload()">
+              <span class="material-symbols-outlined">upload_file</span>
+              Evrak Yükle
+            </button>
+          }
         }
       </div>
     </div>
@@ -228,9 +225,8 @@
         <div class="sq-row sq-colhead" aria-hidden="true">
           <span>Evrak No</span>
           <span>Nereden</span>
+          <span class="sq-to-cell">Nereye</span>
           <span class="sq-type-cell">Tür</span>
-          <span class="sq-colhead-center" title="İvedilik">İVD.</span>
-          <span class="sq-colhead-center" title="Gizlilik">Giz.</span>
           <span class="sq-date">Belge Tarihi</span>
           <span class="sq-date sq-created">Kayıt Tarihi</span>
           <span class="sq-publish">Yayın</span>
@@ -294,9 +290,6 @@
     </div>
   </section>
 
-  <!-- İvedilik / gizlilik bilgi kartı (ortak bileşen): rozetin üzerine gelince açılır -->
-  <app-degree-tip [tip]="degreeTip()" />
-
   <!-- Satırın üzerinde imlecin yanında çıkan bilgi kutusu: satıra tıklayınca evrak detayı açılır -->
   @if (rowTip(); as tip) {
     <div class="sq-row-tip" role="tooltip" [style.left.px]="tip.x" [style.top.px]="tip.y">Evrak detayını görmek için tıklayınız</div>
@@ -330,7 +323,13 @@
       }
     </div>
 
-    <!-- Evrak türü, ivedilik, gizlilik ve belge tarihi: ayrı, sabit genişlikli sütunlar ki satırlar arasında hizalı dursun -->
+    <!-- Nereye: alıcı birimler kısa adla (Bilgi alıcıları "(B)"); tam adlar alt alta title'da -->
+    @let to = recipientCell(item);
+    <div class="sq-to-cell">
+      <span class="sq-to" [class.is-empty]="!to" [title]="to ? 'Nereye:\n' + recipientTitle(item) : 'Alıcı birim girilmemiş'">{{ to || '–' }}</span>
+    </div>
+
+    <!-- Evrak türü ve belge tarihi: ayrı, sabit genişlikli sütunlar ki satırlar arasında hizalı dursun -->
     @let typeLabel = item.documentTypeId ? documentTypeLabels[item.documentTypeId] : '';
     <div class="sq-type-cell">
       @if (typeLabel) {
@@ -340,32 +339,7 @@
       }
     </div>
 
-    <!-- İvedilik ve gizlilik rozetleri; üzerine gelince bilgi kartı (showDegreeTip). Girilmemişse boş rozet
-         yerine tür ve tarihteki gibi soluk çizgi -->
-    <div class="sq-degree">
-      @if (urgencyDegreeMap[item.urgencyDegree]) {
-        <span class="degree-badge-circle urgency-badge {{ urgencyDegreeBadgeClassMap[item.urgencyDegree] || 'degree-tier-1' }}"
-          [attr.aria-label]="'İvedilik: ' + urgencyDegreeMap[item.urgencyDegree]"
-          (mouseenter)="showDegreeTip($event, 'urgency', item.urgencyDegree)" (mouseleave)="hideDegreeTip()">
-          {{ urgencyDegreeInitialMap[item.urgencyDegree] || '-' }}
-        </span>
-      } @else {
-        <span class="sq-none" title="İvedilik girilmemiş">–</span>
-      }
-    </div>
-    <div class="sq-degree">
-      @if (securityDegreeMap[item.securityDegree]) {
-        <span class="degree-badge-circle security-badge {{ securityDegreeBadgeClassMap[item.securityDegree] || 'degree-tier-1' }}"
-          [attr.aria-label]="'Gizlilik: ' + securityDegreeMap[item.securityDegree]"
-          (mouseenter)="showDegreeTip($event, 'security', item.securityDegree)" (mouseleave)="hideDegreeTip()">
-          <span class="material-symbols-outlined">{{ securityDegreeIconMap[item.securityDegree] || 'help' }}</span>
-        </span>
-      } @else {
-        <span class="sq-none" title="Gizlilik girilmemiş">–</span>
-      }
-    </div>
-
-    <!-- Belge tarihi: gizlilik rozetinin sağında -->
+    <!-- Belge tarihi: tür sütununun sağında -->
     <div class="sq-date" [class.is-empty]="!item.documentDate"
       [title]="item.documentDate ? 'Belge tarihi' : 'Belge tarihi girilmemiş'">
       {{ item.documentDate ? (item.documentDate | date:'dd.MM.yyyy') : '–' }}

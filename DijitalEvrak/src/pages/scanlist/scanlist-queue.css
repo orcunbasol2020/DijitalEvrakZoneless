@@ -162,20 +162,6 @@ dialog.sq-confirm-dialog {
     color: var(--sq-q);
 }
 
-.sq-queue-urgent {
-    display: inline-flex;
-    align-items: center;
-    gap: 1px;
-    padding: 1px 6px 1px 3px;
-    border-radius: 999px;
-    background: #fee2e2;
-    color: #b91c1c;
-    font-size: var(--sq-fs-xs);
-    font-weight: 600;
-}
-
-.sq-queue-urgent .material-symbols-outlined { font-size: 13px; }
-
 /* Seçili kuyruk: düz kurum rengi */
 .sq-queue.is-active {
     background: var(--sq-premium);
@@ -497,22 +483,22 @@ dialog.sq-confirm-dialog {
 .sq-row {
     --sq-stripe: transparent;
     display: grid;
-    /* Evrak no sabit, Nereden esnek sütunda (boşluğu o alır); tür, ivedilik, gizlilik, belge tarihi, kayıt tarihi, yayın etiketi ve
+    /* Evrak no sabit, Nereden esnek sütunda (boşluğu o alır); Nereye, tür, belge tarihi, kayıt tarihi, yayın etiketi ve
        düğmeler sabit genişlikte sağda. Her satır ayrı ızgara olduğundan sütunlar sabit genişliktedir (satırlar arası
        hiza); genişlikler içeriğe göre ölçüldü (tarih metinleri, en uzun yayın etiketi, ikon çubuğu). Sütunlar arasında
        tek aralık (--sq-col-gap), hücrelere ayrıca iç boşluk verilmez. Tarihler sola yaslı; uzunluğu değişen tür ve
-       yayın etiketleri ile rozetler ortada; düğmeler sağda. */
+       yayın etiketleri ortada; düğmeler sağda. */
     --sq-col-gap: 24px;
     --sq-c-no: 124px;       /* 2026/123456789 */
     --sq-c-type: 96px;      /* uzun türler "…" ile kısalır, tamamı title'da */
-    --sq-c-degree: 44px;    /* 28px rozet */
-    --sq-c-date: 76px;      /* "BELGE TARİHİ" başlığı / dd.MM.yyyy */
+    --sq-c-to: 100px;       /* kısa birim adları; sığmayan "…" ile kısalır, tam liste title'da */
+    --sq-c-date: 86px;      /* "BELGE TARİHİ" başlığı / dd.MM.yyyy */
     --sq-c-created: 104px;  /* dd.MM.yyyy HH:mm */
     --sq-c-publish: 110px;  /* en uzun etiket "Aktarım hatalı" */
     --sq-iconbar: 68px;     /* Önizle + Zimmetleme; .extra-1 / .extra-2 düğme başına +32px */
     --sq-primary-w: 0px;    /* sayfada birincil düğme varsa (.has-primary) 128px düğme + 10px aralık */
     --sq-c-actions: calc(var(--sq-iconbar) + var(--sq-primary-w));
-    grid-template-columns: var(--sq-c-no) minmax(0, 1fr) var(--sq-c-type) var(--sq-c-degree) var(--sq-c-degree)
+    grid-template-columns: var(--sq-c-no) minmax(0, 1fr) var(--sq-c-to) var(--sq-c-type)
         var(--sq-c-date) var(--sq-c-created) var(--sq-c-actions);
     align-items: center;
     gap: 14px var(--sq-col-gap);
@@ -548,18 +534,6 @@ dialog.sq-confirm-dialog {
 
 .sq-date.is-empty { color: var(--sq-muted); }
 
-
-.sq-degree {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-}
-
-.sq-degree .degree-badge-circle.security-badge {
-    width: 28px;
-    height: 28px;
-}
-
 .sq-main {
     display: flex;
     flex-direction: column;
@@ -585,7 +559,7 @@ dialog.sq-confirm-dialog {
 
 .sq-no {
     font-variant-numeric: tabular-nums; /* uygulama yazısı; rakamlar eşit genişlikte, numaralar hizalı */
-    font-size: calc(var(--sq-fs-lg) - 1px);
+    font-size: calc(var(--sq-fs-lg) - 2px);
     font-weight: 700;
     letter-spacing: 0.02em;
     color: var(--sq-text);
@@ -604,8 +578,24 @@ dialog.sq-confirm-dialog {
 
 .sq-from-cell > .sq-owner { font-size: var(--sq-fs-sm); color: var(--sq-muted); }
 
+/* Nereye sütunu: alıcı birimlerin kısa adları tek satırda, sığmazsa "…"; tam adlar title'da */
+.sq-to-cell {
+    min-width: 0;
+    white-space: nowrap;
+}
+
+.sq-to {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: var(--sq-fs-sm);
+    color: var(--sq-text-2);
+    font-weight: 500;
+}
+
+.sq-to.is-empty { color: var(--sq-muted); opacity: 0.7; }
+
 /* Evrak türü sütunu: uzun ad (ör. Nato Hizmete Özel e-Yazı) kısalır, tamamı title'da */
-/* Etiket sağa yaslı ve 12px içeride: ivedilik rozetine uzaklığı, gizlilik ile tarih arası kadar (26px) */
 .sq-type-cell {
     display: flex;
     justify-content: center;
@@ -616,16 +606,13 @@ dialog.sq-confirm-dialog {
     max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
-    padding: 1px 7px;
-    border: 1px solid var(--sq-border);
-    border-radius: 6px;
     color: var(--sq-muted);
-    font-size: var(--sq-fs-xs);
+    font-size: var(--sq-fs-sm); /* Nereden / Nereye ile aynı */
     font-weight: 600;
     white-space: nowrap;
 }
 
-/* Girilmemiş alan (tür, ivedilik, gizlilik): soluk çizgi */
+/* Girilmemiş alan (tür): soluk çizgi */
 .sq-none { font-size: var(--sq-fs-md); color: var(--sq-muted); opacity: 0.7; }
 
 /* Yayın etiketi sütunu yalnızca .has-publish listelerde (Yayınlanan, Tümü) vardır; Kayıt Tarihi'nin sağında,
@@ -633,7 +620,7 @@ dialog.sq-confirm-dialog {
 .sq-publish { display: none; }
 
 .sq-list.has-publish .sq-row:not(.is-skeleton) {
-    grid-template-columns: var(--sq-c-no) minmax(0, 1fr) var(--sq-c-type) var(--sq-c-degree) var(--sq-c-degree)
+    grid-template-columns: var(--sq-c-no) minmax(0, 1fr) var(--sq-c-to) var(--sq-c-type)
         var(--sq-c-date) var(--sq-c-created) var(--sq-c-publish) var(--sq-c-actions);
 }
 
@@ -1016,11 +1003,11 @@ dialog.sq-confirm-dialog {
     .sq-queue-hint { display: none; }
     .sq-search { max-width: none; flex-basis: 100%; }
     .sq-tools { margin-left: 0; }
-    .sq-type-cell { display: none; }
+    .sq-type-cell, .sq-to-cell { display: none; }
     .sq-created { display: none; }
-    .sq-row { grid-template-columns: minmax(0, 1fr) var(--sq-c-degree) var(--sq-c-degree) var(--sq-c-date); }
+    .sq-row { grid-template-columns: minmax(0, 1fr) var(--sq-c-date); }
     .sq-list.has-publish .sq-row:not(.is-skeleton) {
-        grid-template-columns: minmax(0, 1fr) var(--sq-c-degree) var(--sq-c-degree) var(--sq-c-date);
+        grid-template-columns: minmax(0, 1fr) var(--sq-c-date);
     }
     /* Kurum numaranın altında tam satır; yayın etiketi ve düğmeler sonraki satırlarda */
     .sq-from-cell { grid-row: 2; grid-column: 1 / -1; }

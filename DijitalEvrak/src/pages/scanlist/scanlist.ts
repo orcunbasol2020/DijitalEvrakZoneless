@@ -20,7 +20,7 @@ import GenericModel from '../../../components/generic-model/generic-model';
 import { CommonModule } from '@angular/common';
 import { FlexiToastService } from 'flexi-toast';
 import { IncomingDocumentService, incomingErrorMessage } from '../../services/incomingdocument';
-import { IncomingDocumentModel, incomingRecipientNames } from '../../models/incoming-document/incoming-document.model';
+import { IncomingDocumentModel, incomingRecipientNames, summarizeRecipientNames } from '../../models/incoming-document/incoming-document.model';
 import { DocumentAssignmentService } from '../../services/documentassignment';
 import { Common } from '../../services/common';
 import { RoleService } from '../../services/role-service';
@@ -39,7 +39,6 @@ import { UPLOAD_DOCUMENT_ROLES, UploadDocumentModal } from '../../../components/
 import { DocumentNumberUploadError, DocumentUploadFlow } from '../../services/document-upload-flow';
 import { ScanPoolPullModal } from '../../../components/scan-pool-pull-modal/scan-pool-pull-modal';
 import { DocNoCopyButton } from '../../../components/doc-no-copy-button/doc-no-copy-button';
-import { DegreeTip, DegreeTipState, degreeTipAt } from '../../../components/degree-tip/degree-tip';
 import { isPublished, isPublishFailed, isPublishing, isSentToPublish, publishStatusLabel } from '../../models/publishstatus.model';
 import { FormsModule } from '@angular/forms';
 import { DocumentTypeLabels, isNotaType } from '../../models/documenttype.model';
@@ -142,8 +141,7 @@ function writeStored(key: string, value: string): void {
     FormsModule,
     UploadDocumentModal,
     ScanPoolPullModal,
-    DocNoCopyButton,
-    DegreeTip
+    DocNoCopyButton
   ],
   templateUrl: './scanlist.html',
   // scanlist.css popup stilleri (pa-, zh-, ei-) Yönetici ve Birim listeleriyle ortaktır;
@@ -152,7 +150,7 @@ function writeStored(key: string, value: string): void {
   encapsulation: ViewEncapsulation.None,
   changeDetection: ChangeDetectionStrategy.OnPush,
   host: {
-    '(window:scroll)': 'hideDegreeTip(); hideRowTip()',
+    '(window:scroll)': 'hideRowTip()',
     '(document:keydown.escape)': 'onEscape()',
     '(document:keydown)': 'onPageKey($event)'
   }
@@ -308,21 +306,6 @@ export default class Scanlist {
     return counts;
   });
 
-  // Kuyruktaki dikkat gerektiren (Yıldırım, Günlüdür, Çok Acele, Acele) evrak sayısı;
-  // kuyruk kartında küçük bir sinyal olarak gösterilir.
-  readonly queueUrgentCounts = computed(() => {
-    const counts: Record<QueueView, number> = { waiting: 0, mine: 0, others: 0, published: 0, all: 0 };
-    for (const d of this.liveData()) {
-      if (d.urgencyDegree == null || !ATTENTION_URGENCIES.has(d.urgencyDegree)) continue;
-      const q = this.queueOf(d);
-      // Yayına gönderilmiş evrak artık kayıt işi beklemez; sinyal yalnızca açık kuyruklarda
-      if (q === 'published') continue;
-      counts[q]++;
-      counts.all++;
-    }
-    return counts;
-  });
-
   // Seçili kuyruktaki evraklar (süzgeçlerden önce): Personel listesi bundan çıkarılır
   private readonly queueRows = computed(() => {
     const q = this.activeQueue();
@@ -440,6 +423,16 @@ export default class Scanlist {
     return d.externalInstitutionName || '';
   }
 
+  // Nereye sütunu: alıcı birimler (distributions) kısa adla, Bilgi alıcıları "(B)"; çok alıcıda "X ve N birim daha".
+  // Tam adlar alt alta title'da ("(Bilgi)" ekiyle)
+  recipientCell(d: IncomingDocumentModel): string {
+    return summarizeRecipientNames(incomingRecipientNames(d, id => this.departmentNames()[idKey(id)!]?.short));
+  }
+
+  recipientTitle(d: IncomingDocumentModel): string {
+    return incomingRecipientNames(d, id => this.departmentNames()[idKey(id)!]?.name, 'Bilgi').join('\n');
+  }
+
   setQueue(q: QueueView): void {
     this.activeQueue.set(q);
     this.personFilter.set(null);
@@ -492,12 +485,13 @@ export default class Scanlist {
   exportCsv(): void {
     const rows = this.filteredRows();
     if (!rows.length) return;
-    const header = ['Evrak No', 'Konu', 'Nereden', 'Belge Tarihi', 'İvedilik', 'Gizlilik', 'Atanan Personel', 'Dosya', 'Yayın Durumu'];
+    const header = ['Evrak No', 'Konu', 'Nereden', 'Nereye', 'Belge Tarihi', 'İvedilik', 'Gizlilik', 'Atanan Personel', 'Dosya', 'Yayın Durumu'];
     const cell = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
     const lines = rows.map(d => [
       d.qrCode,
       d.subject,
       this.institutionName(d),
+      this.recipientTitle(d).replace(/\n/g, ', '),
       d.documentDate ? new Date(d.documentDate).toLocaleDateString('tr-TR') : '',
       d.urgencyDegree != null ? this.urgencyDegreeMap[d.urgencyDegree] : '',
       this.securityDegreeMap[d.securityDegree] ?? '',
@@ -1064,6 +1058,9 @@ export default class Scanlist {
   /** "Taranandan Çek" düğmesi: şimdilik gizli; açmak için true */
   readonly scanPullVisible = false;
 
+  /** "Evrak Yükle" düğmesi: şimdilik gizli; açmak için true */
+  readonly uploadVisible = false;
+
   openScanPull(): void {
     if (!this.canUploadDocument()) return;
     this.scanPullOpen.set(true);
@@ -1203,21 +1200,10 @@ export default class Scanlist {
     if (row) this.#takeIfFree(row);
   }
 
-  // ---- İvedilik / gizlilik bilgi kartı (ortak DegreeTip bileşeni) ----
-  readonly degreeTip = signal<DegreeTipState | null>(null);
-
-  showDegreeTip(event: Event, kind: DegreeTipState['kind'], value: number): void {
-    this.degreeTip.set(degreeTipAt(event, kind, value));
-  }
-
-  hideDegreeTip(): void {
-    if (this.degreeTip()) this.degreeTip.set(null);
-  }
-
   // ---- Satır bilgi kutusu ----
   // İmleç satırda kısa bir süre durunca yanında "Evrak detayını görmek için tıklayınız" kutusu çıkar ve imleci
-  // izler. Liste taranırken yanıp sönmesin diye gecikmeyle açılır. İmleç düğmelerde ya da ivedilik / gizlilik
-  // rozetlerindeyken (kendi işlevleri / bilgi kartları var) çıkmaz. OCR Hataları penceresindeki satırlarda da
+  // izler. Liste taranırken yanıp sönmesin diye gecikmeyle açılır. İmleç düğmelerdeyken (kendi işlevleri
+  // var) çıkmaz. OCR Hataları penceresindeki satırlarda da
   // çıkmaz: kutu sayfada, pencere üst katmanda olduğundan arkada kalırdı.
   readonly rowTip = signal<{ x: number; y: number } | null>(null);
   private rowTipTimer?: ReturnType<typeof setTimeout>;
@@ -1227,7 +1213,7 @@ export default class Scanlist {
 
   onRowPointer(event: MouseEvent): void {
     const target = event.target as HTMLElement | null;
-    if (target?.closest('.sq-actions, .sq-degree, dialog')) {
+    if (target?.closest('.sq-actions, dialog')) {
       this.hideRowTip();
       return;
     }
@@ -1298,7 +1284,6 @@ export default class Scanlist {
 
   // Esc açık Evrak Bilgileri penceresini kapatır (önizleme ve onay pencereleri dialog, Esc'i kendileri işler)
   onEscape(): void {
-    this.hideDegreeTip();
     this.hideRowTip();
     // Bilgiler üzerinde açılmış bir dialog (önizleme, onay) varsa Esc yalnızca onu kapatır
     if (this.infoVisible() && !document.querySelector('dialog[open]')) this.closeInfo();
